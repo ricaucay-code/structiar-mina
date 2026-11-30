@@ -309,7 +309,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
 
       <!-- GERENCIA -->
       <section class="view" id="v-gerencia" hidden>
-        <div class="vhead"><div><div class="eyebrow">Gerencia</div><h2 id="gTit">Resumen de la mina</h2><p id="gSem"></p></div></div>
+        <div class="vhead"><div><div class="eyebrow">Gerencia</div><h2 id="gTit">Resumen de la mina</h2><p id="gSem"></p></div><div class="tools"><button class="btn" type="button" data-act="pdfSemana">Informe semanal PDF</button></div></div>
         <div class="stack"><div class="gk" id="gKpis"></div>
           <div class="g2"><div class="panel"><div class="ph"><h3>Avance semanal</h3><small>metros · 8 semanas</small></div><div id="gSem8"></div></div>
             <div class="panel"><div class="ph"><h3>Frentes contra su meta del mes</h3><a class="r btn ghost sm" href="#plan">Plan</a></div><div id="gFr"></div></div></div>
@@ -1226,7 +1226,7 @@ function polvorin(conteo,ingresos,disparos,hoy,ventana){
   ingresos.forEach(function(x){if(x.fecha>=desde&&x.fecha<=hoy)ing+=x.kg});
   disparos.forEach(function(d){var kg=num(d.kg);if(!(kg>0))return;if(d.fecha>=desde&&d.fecha<=hoy)cons+=kg;if(d.fecha>=d7&&d.fecha<=hoy){var k=calc(d);cons7+=kg;av7+=num(d.avance);vol7+=k.vol;n7++}});
   var saldo=(c?c.kg:0)+ing-cons,dia=cons7/7;
-  return {conteo:c,desde:desde,ing:ing,cons:cons,saldo:saldo,cons7:cons7,n7:n7,kgm7:av7>0?cons7/av7:null,fc7:vol7>0?cons7/vol7:null,dias:dia>0&&saldo>0?saldo/dia:null,viejo:!!c&&c.fecha<ventana,neg:saldo<-0.05}}
+  return {conteo:c,desde:desde,ing:ing,cons:cons,saldo:saldo,cons7:cons7,n7:n7,kgm7:av7>0?cons7/av7:null,fc7:vol7>0?cons7/vol7:null,dias:dia>0&&saldo>0?saldo/dia:null,viejo:!!c&&c.fecha<ventana,neg:(!!c||ing>0)&&saldo<-0.05}}
 function polIngresos(){var r=[];arr('turnos').forEach(function(t){(t.ing||[]).forEach(function(x){r.push(Object.assign({fecha:t.fecha,i:t.i,tid:t.id},x))})});return r.sort(function(a,b){return (b.fecha+(b.ts||0)).localeCompare(a.fecha+(a.ts||0))})}
 function renderPol(full){
   var hoy=ymd(new Date()),ven=addDays(hoy,-60),P=polvorin(cfg().polv,polIngresos(),arr('disparos'),hoy,ven);
@@ -1574,6 +1574,54 @@ function csvData(k){var rows=[];
     arr('paradas').sort(function(a,b){return String(a.inicio).localeCompare(String(b.inicio))}).forEach(function(x){var e=D.equipos[x.equipo]||{},a=Date.parse(x.inicio),b=x.fin?Date.parse(x.fin):Date.now();rows.push([e.nombre||'',e.tipo||'',x.inicio||'',x.fin||'',isFinite(b-a)?Math.round((b-a)/36e4)/10:'',x.causa||'',x.nota||''])})}
   if(rows.length<2){toast('Todavía no hay datos para exportar.');return}
   saveFile('Structiar-'+k+'-'+nowShift().fecha+'.csv','\ufeff'+rows.map(function(r){return r.map(csvCell).join(';')}).join('\n'))}
+/* ---------- informe semanal de gerencia: los últimos 7 días en una sola hoja ---------- */
+function semanaData(hoy){var ini=addDays(hoy,-6),P=pro(),dias=[];for(var k=0;k<7;k++)dias.push(addDays(ini,k));
+  var sh=arr('disparos').filter(function(d){return d.fecha>=ini&&d.fecha<=hoy}),perf=0,av=0,kg=0,vol=0,bajo=0,porFr={};
+  sh.forEach(function(d){var c=calc(d);perf+=num(d.perf);av+=num(d.avance);kg+=num(d.kg);vol+=c.vol;if(num(d.perf)>0&&c.eff<85)bajo++;
+    var r=porFr[d.frente]||(porFr[d.frente]={fr:d.frente,n:0,av:0,perf:0,kg:0});r.n++;r.av+=num(d.avance);r.perf+=num(d.perf);r.kg+=num(d.kg)});
+  var metaAv=0,metaT=0,ext=0,turnos=0,segOk=0,segReg=0;
+  dias.forEach(function(f){sNames().forEach(function(_,i){var t=D.turnos[tk(f,i)],r=realOf(f,i);if(t){metaAv+=num(t.plan&&t.plan.av);metaT+=num(t.plan&&t.plan.t);var e=segEstado(t);if(e.n>0){segReg++;if(e.n===e.N)segOk++}}
+    if(t||r.dis||r.ctrls.length)turnos++;ext+=r.t})});
+  var agg={},hp=0;arr('controles').forEach(function(c){if(c.fecha>=ini&&c.fecha<=hoy&&c.causa&&num(c.min)>0){agg[c.causa]=(agg[c.causa]||0)+num(c.min);hp+=num(c.min)}});
+  var causas=Object.keys(agg).sort(function(a,b){return agg[b]-agg[a]}).slice(0,3).map(function(k){return {causa:k,h:agg[k]/60,pct:hp?agg[k]/hp*100:0}});
+  var ks=arr('equipos').map(function(e){return {nombre:e.nombre,k:eqKpi(e.id),estado:e.estado}}),df=ks.length?avg(ks.map(function(x){return x.k.DF})):null,ut=ks.length?avg(ks.map(function(x){return x.k.UT})):null;
+  var tar=arr('tareas'),cerr=tar.filter(function(x){return x.col==='hecho'&&x.hechoTs&&x.hechoTs>=new Date(ini+'T00:00:00').getTime()}),bloq=tar.filter(function(x){return x.bloq&&x.col!=='hecho'});
+  var qw=(qaWeeks(null).W||[]).slice(-1)[0]||{},pol=polvorin(cfg().polv,polIngresos(),arr('disparos'),hoy,addDays(hoy,-60));
+  return {ini:ini,fin:hoy,P:P,n:sh.length,perf:perf,av:av,kg:kg,vol:vol,eff:perf>0?av/perf*100:null,fc:vol>0?kg/vol:null,kgm:av>0?kg/av:null,bajo:bajo,
+    metaAv:metaAv,metaT:metaT,ext:ext,turnos:turnos,segOk:segOk,segReg:segReg,hp:hp/60,causas:causas,df:df,ut:ut,eqRep:ks.filter(function(x){return x.estado==='rep'}).map(function(x){return x.nombre}),nEq:ks.length,
+    cerr:cerr.length,bloq:bloq,qconf:qw.n?qw.conf:null,qn:qw.n||0,pol:pol,frentes:Object.keys(porFr).map(function(k){return porFr[k]}).sort(function(a,b){return b.av-a.av})}}
+async function pdfSemana(){var hoy=nowShift().fecha,S=semanaData(hoy);toast('Preparando el informe…');var J;try{J=await loadJsPDF()}catch(e){toast('No se pudo cargar el generador de PDF. Revisa la conexión.');return}
+  var doc=new J({unit:'mm',format:'a4'}),W=210,M=16,y=32;
+  doc.setFillColor(11,42,64);doc.rect(0,0,W,22,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('STRUCT',M,13);doc.setTextColor(0,171,181);doc.text('IAR',M+doc.getTextWidth('STRUCT'),13);
+  doc.setTextColor(200,222,228);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text(pdfTxt('Gestión de mina · Informe semanal de gerencia'),M,18);doc.text(pdfTxt(cfg().nombre),W-M,13,{align:'right'});doc.setTextColor(12,30,42);
+  function h2(x){if(y>262){doc.addPage();y=20}doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(pdfTxt(x),M,y);y+=2;doc.setDrawColor(0,124,133);doc.setLineWidth(0.5);doc.line(M,y,W-M,y);y+=6;doc.setFont('helvetica','normal');doc.setFontSize(10)}
+  function ln(x,b){doc.splitTextToSize(pdfTxt(x),W-2*M).forEach(function(q){if(y>280){doc.addPage();y=20}doc.setFont('helvetica',b?'bold':'normal');doc.text(q,M,y);y+=5.2})}
+  function row(cols,ws,b){if(y>280){doc.addPage();y=20}var x=M;doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(9.5);cols.forEach(function(q,i){doc.text(pdfTxt(String(q)).slice(0,Math.floor(ws[i]/1.7)),x,y);x+=ws[i]});y+=5.4;if(b){doc.setDrawColor(200,210,215);doc.setLineWidth(0.2);doc.line(M,y-3.6,W-M,y-3.6)}}
+  function pc(a,b){return b>0?f0(a/b*100)+' %':'-'}
+  doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(pdfTxt('Semana del '+fDate(S.ini)+' al '+fDate(S.fin)),M,y);y+=6;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(90,110,120);
+  doc.text(pdfTxt(S.turnos+' turnos con registro · '+S.n+' disparos'+(meProf&&meProf.name?' · Elaborado por '+meProf.name:'')),M,y);doc.setTextColor(12,30,42);y+=10;
+  h2('Indicadores clave');var ws=[70,38,38,32];row(['Indicador','Real','Meta','Cumplimiento'],ws,1);
+  row(['Avance (m)',f1(S.av),S.metaAv?f1(S.metaAv):'-',pc(S.av,S.metaAv)],ws);
+  row(['Extracción (t)',f0(S.ext),S.metaT?f0(S.metaT):'-',pc(S.ext,S.metaT)],ws);
+  row(['Eficiencia de avance',S.eff!=null?f0(S.eff)+' %':'-',f0(S.P.tolEff)+' %',S.eff!=null?(S.eff>=S.P.tolEff?'En meta':'Bajo meta'):'-'],ws);
+  row(['Disparos bajo 85 %',S.bajo+' de '+S.n,'0','-'],ws);
+  row(['Factor de carga (kg/m3)',S.fc!=null?f2(S.fc):'-','-','-'],ws);
+  row(['Explosivo por metro (kg/m)',S.kgm!=null?f1(S.kgm):'-','-','-'],ws);
+  row(['Horas perdidas',f1(S.hp),'-','-'],ws);
+  row(['Disponibilidad de equipos',S.df!=null?f0(S.df*100)+' %':'-','90 %',S.df!=null?(S.df*100>=90?'En meta':'Bajo meta'):'-'],ws);
+  row(['Seguridad al inicio del turno',S.segReg?S.segOk+' de '+S.segReg+' completos':'sin registro','100 %',S.segReg?pc(S.segOk,S.segReg):'-'],ws);
+  row(['Conformidad QAQC',S.qconf!=null?f0(S.qconf)+' %':'-',f0(S.P.metaConf)+' %',S.qn?S.qn+' evaluados':'-'],ws);y+=4;
+  h2('Avance por frente');if(S.frentes.length){var w2=[70,24,30,30,28];row(['Frente','Disparos','Avance m','Eficiencia','Explosivo kg'],w2,1);S.frentes.forEach(function(r){row([frName(r.fr),r.n,f1(r.av),r.perf>0?f0(r.av/r.perf*100)+' %':'-',f1(r.kg)],w2)})}else ln('Sin disparos registrados en la semana.');y+=4;
+  h2('Demoras: las 3 causas mayores');if(S.causas.length){S.causas.forEach(function(c,i){ln((i+1)+'. '+c.causa+': '+f1(c.h)+' h ('+f0(c.pct)+' % del tiempo perdido)')})}else ln('Sin demoras registradas.');y+=4;
+  h2('Polvorín');var P=S.pol;ln('Consumo de la semana: '+f1(P.cons7)+' kg.'+(P.conteo||P.ing?' Saldo estimado: '+f1(P.saldo)+' kg'+(P.dias!=null?' (alcanza para unos '+f0(P.dias)+' días).':'.'):' Sin conteo físico registrado.'));
+  if(P.neg)ln('Atención: el saldo dio negativo; falta registrar un ingreso o hay kilos mal anotados.',1);y+=4;
+  h2('Equipos y acciones');ln(!S.nEq?'Sin equipos registrados.':S.eqRep.length?'Parados ahora: '+S.eqRep.join(', ')+'.':'Todos los equipos operativos.');ln('Tareas cerradas en la semana: '+S.cerr+'.');
+  if(S.bloq.length){ln('Bloqueos abiertos:',1);S.bloq.slice(0,8).forEach(function(x){ln('- '+x.titulo+' ('+frName(x.frente)+'): '+x.bloq)})}y+=4;
+  h2('Lectura rápida');var L=[];if(S.metaAv)L.push(S.av>=S.metaAv?'El avance cumplió la meta de la semana.':'El avance quedó en '+pc(S.av,S.metaAv)+' de la meta.');
+  if(S.bajo)L.push(S.bajo+' disparo(s) bajo 85 % de eficiencia: revisar arranque y paralelismo.');if(S.causas[0])L.push('La mayor pérdida fue "'+S.causas[0].causa+'": asignar responsable y fecha.');
+  if(S.segReg&&S.segOk<S.segReg)L.push('Hubo turnos sin la verificación de seguridad completa.');if(!L.length)L.push('Sin alertas en la semana.');L.forEach(function(x){ln('- '+x)});
+  doc.setFontSize(8);doc.setTextColor(90,110,120);doc.text(pdfTxt('Generado con Structiar Mina · '+new Date().toLocaleString('es-EC')),M,290);
+  saveFile('Informe-semanal-'+S.ini+'-a-'+S.fin+'.pdf',doc.output('blob'))}
 async function pdfTurno(){var c=curT(),t=tGet(c.f,c.i),r=realOf(c.f,c.i);toast('Preparando el PDF…');var J;try{J=await loadJsPDF()}catch(e){toast('No se pudo cargar el generador de PDF. Revisa la conexión.');return}
   var doc=new J({unit:'mm',format:'a4'}),W=210,M=16,y=32;
   doc.setFillColor(11,42,64);doc.rect(0,0,W,22,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('STRUCT',M,13);doc.setTextColor(0,171,181);doc.text('IAR',M+doc.getTextWidth('STRUCT'),13);
@@ -1733,6 +1781,7 @@ document.addEventListener('click',function(e){
   case 'infPer':ui.infPer=b.dataset.v;renderInf();return;
   case 'pdfQA':pdfQA();return;
   case 'pdfTurno':pdfTurno();return;
+  case 'pdfSemana':pdfSemana();return;
   case 'csvDisp':csvData('disparos');return;
   case 'csvCtrl':csvData('controles');return;
   case 'csvPar':csvData('paradas');return;
