@@ -103,6 +103,7 @@ section.view[hidden]{display:none!important}
 .kpi svg.spark{width:100%;height:30px;display:block;margin-top:4px}
 .spark .a{fill:var(--accent-soft)}.spark .l2{fill:none;stroke:var(--accent);stroke-width:1.6}.spark .d{fill:var(--accent)}
 .segl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 16px}.segi{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer}.segi input{width:20px;min-height:20px;height:20px;flex:none;margin-top:0;accent-color:var(--ok)}.segi input:checked+span{color:var(--mute)}
+.onb{border-left:5px solid var(--accent)}.onb ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}.onb li{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start}.onb .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--surface2);border:1px solid var(--line)}.onb li.ok .n{background:var(--ok);color:#fff;border-color:var(--ok)}.onb li.ok b{text-decoration:line-through;opacity:.7}.onb .row{flex-wrap:wrap;gap:8px;margin-top:6px}.onb input{max-width:150px}
 .pill{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:999px;font:600 12px var(--f-body);white-space:nowrap}
 .pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.n{background:var(--surface2);color:var(--mute);border:1px solid var(--line)}
 .btn{font:600 14px var(--f-body);background:var(--accent);color:var(--on-accent);border:1px solid var(--accent);border-radius:6px;padding:8px 14px;cursor:pointer;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
@@ -289,6 +290,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
       <section class="view" id="v-control" hidden>
         <div class="vhead"><div><div class="eyebrow" id="cEye">Centro de control</div><h2 id="cTitle">Turno</h2><p>Plan contra real del turno en curso, demoras, equipos y lo que hizo cada persona del equipo.</p></div></div>
         <div class="stack">
+          <div class="panel onb" id="cOnb" hidden></div>
           <div class="kpis" id="cKpis"></div>
           <div class="g-wide">
             <div class="panel chart"><div class="ph"><h3>Avance del turno</h3><small id="cCurveSub"></small></div><div id="cCurve"></div>
@@ -876,7 +878,28 @@ function spark(vals){var v=vals.map(function(x){return x==null?0:x}),mx=Math.max
   var line=pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ');
   var last=pts[pts.length-1];
   return '<svg class="spark" viewBox="0 0 '+W+' '+Hh+'" preserveAspectRatio="none" aria-hidden="true"><polygon class="a" points="0,'+Hh+' '+line+' '+W+','+Hh+'"/><polyline class="l2" points="'+line+'" vector-effect="non-scaling-stroke"/><circle class="d" cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="2.2"/></svg>'}
-function renderControl(){
+/* ---------- primeros pasos: una mina nueva ve su primer resultado en 5 minutos ---------- */
+function onbKey(){var m=window.__mina&&window.__mina.id;return 'sm-onb-'+(m||'local')}
+function onbOff(){try{return localStorage.getItem(onbKey())==='1'}catch(e){return false}}
+function onbPasos(){var n=nowShift(),t=D.turnos[tk(n.fecha,n.idx)],metas=arr('turnos').some(function(x){return num(x.plan&&x.plan.av)>0});
+  return [{k:'fr',ok:arr('frentes').length>0},{k:'meta',ok:metas||!!(t&&num(t.plan&&t.plan.av)>0)},{k:'dis',ok:arr('disparos').length>0}]}
+function renderOnb(){var el=$('#cOnb');if(!el)return;var P=onbPasos(),hechos=P.filter(function(p){return p.ok}).length;
+  if(!canWrite||cfg().demo||onbOff()||hechos===3){el.hidden=true;el.innerHTML='';return}
+  if(el.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
+  var fr=arr('frentes')[0],n=nowShift();
+  function li(i,ok,tit,cuerpo){return '<li class="'+(ok?'ok':'')+'"><span class="n">'+(ok?'✓':i)+'</span><div><b>'+tit+'</b>'+(ok?'':cuerpo)+'</div></li>'}
+  el.hidden=false;el.innerHTML='<div class="ph"><h3>Primeros pasos · '+hechos+' de 3</h3><button class="r btn ghost sm" type="button" data-act="onbOff">Ocultar</button></div>'+
+   '<p class="note" style="margin:0">Tres pasos y ves el resultado de tu primer turno.</p><ol>'+
+   li(1,P[0].ok,'Crea tu primer frente','<div class="row"><input id="onbFrN" maxlength="80" placeholder="Ej.: Galería 2 Norte"><input id="onbFrA" type="number" step="0.1" min="0" placeholder="Ancho m"><input id="onbFrH" type="number" step="0.1" min="0" placeholder="Alto m"><button class="btn sm" type="button" data-act="onbFr">Crear frente</button></div>')+
+   li(2,P[1].ok,'Pon la meta de este turno','<div class="row"><input id="onbMeta" type="number" step="0.1" min="0" placeholder="Avance en m"><button class="btn sm" type="button" data-act="onbMeta">Guardar meta</button><span class="note">'+esc(sLabel(n.idx))+' de hoy</span></div>')+
+   li(3,P[2].ok,'Registra tu primer disparo','<div class="row"><a class="btn sm" href="#voladura"'+(fr?'':' aria-disabled="true"')+'>Ir a Voladura</a><span class="note">largo perforado y avance medido: la app calcula la eficiencia</span></div>')+
+   '</ol>'}
+function onbFr(){var nm=$('#onbFrN').value.trim(),a=num($('#onbFrA').value),h=num($('#onbFrH').value);if(!nm){toast('Escribe el nombre del frente');$('#onbFrN').focus();return}
+  if(!(a>0)||!(h>0)||a>30||h>30){toast('Escribe ancho y alto en metros');$('#onbFrA').focus();return}
+  put('frentes',{id:uid(),nombre:nm.slice(0,80),tipo:'Galería',ancho:a,alto:h,activo:true});vDraft=null;toast('Frente creado');if(document.activeElement)document.activeElement.blur();renderOnb()}
+function onbMeta(){var v=num($('#onbMeta').value);if(!(v>0)||v>500){toast('Escribe la meta de avance en metros');$('#onbMeta').focus();return}
+  var n=nowShift(),t=Object.assign({},tGet(n.fecha,n.idx));t.plan=Object.assign({av:0,t:0,dis:0},t.plan||{},{av:v});put('turnos',t);toast('Meta guardada');if(document.activeElement)document.activeElement.blur();renderOnb()}
+function renderControl(){renderOnb();
   var n=nowShift(),t=tGet(n.fecha,n.idx),r=realOf(n.fecha,n.idx),frac=Math.max(n.horas,0.5)/H();
   $('#cEye').textContent='Centro de control · '+fDate(n.fecha);$('#cTitle').textContent=sLabel(n.idx)+' · '+sHours(n.idx);
   var days=[];for(var d=-6;d<=0;d++)days.push(dayTotals(addDays(n.fecha,d)));
@@ -1807,6 +1830,9 @@ document.addEventListener('click',function(e){
   case 'copyCierre':copy($('#tResumen').value,$('#tResumen'));return;
   case 'askDelShot':ui.confirm='shot'+id;schedule();return;
   case 'delShot':del('disparos',id);ui.confirm=null;toast('Disparo borrado');return;
+  case 'onbFr':onbFr();return;
+  case 'onbMeta':onbMeta();return;
+  case 'onbOff':try{localStorage.setItem(onbKey(),'1')}catch(e){}renderOnb();return;
   case 'newFrente':ui.editFr='new';ui.confirm=null;frForm();$('#frN').focus();return;
   case 'editFr':ui.editFr=id;ui.confirm=null;frForm();$('#frForm').scrollIntoView({block:'center',behavior:'smooth'});return;
   case 'cancelFr':ui.editFr=null;ui.confirm=null;frForm();return;
