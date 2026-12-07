@@ -1,0 +1,186 @@
+<title>Constante c v2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical paper for mining engineers and reviewers
+   IDEA a leader page of a technical weekly: finding first, then evidence in ruled panels
+   PICTURE large log-scale chart of c̄ against Q for three RCS, v1 dashed vs v2 solid, Langefors band
+   COLOUR white, ink #121212, red #e3120b (v2), slate #2e6f8e (v1), pale panels #e3ecf0
+   TYPE Source Serif 4 display + Inter text
+   LAYOUT laptop: headline full width, chart wide with key figures at right; phone: title, chart, figures */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef0);--mut:light-dark(#4d5a61,#a9b6bc);--red:light-dark(#e3120b,#ff5a4f);--sl:light-dark(#2e6f8e,#6fb3d3);--pan:light-dark(#e3ecf0,#18262d);--rule:light-dark(#cfd8dc,#2c3b42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.58 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;margin-bottom:14px}
+h1{font:700 clamp(32px,4.6vw,50px)/1.06 "Source Serif 4",Georgia,serif;letter-spacing:-.02em;margin:0 0 14px;max-width:30ch}
+h2{font:600 clamp(23px,2.4vw,30px)/1.15 "Source Serif 4",Georgia,serif;letter-spacing:-.01em;margin:0 0 10px}
+h3{font-size:17px;margin:0 0 6px}
+.lead{font-size:18px;max-width:68ch;margin:0}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;margin-top:22px;align-items:stretch}
+.fig{position:relative;min-height:400px;border-top:2px solid var(--ink)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.kp{border-top:2px solid var(--ink);display:grid;gap:0;align-content:start}
+.k{border-bottom:1px solid var(--rule);padding:12px 0}
+.k b{display:block;font:700 34px/1.05 "Source Serif 4",serif;white-space:nowrap}
+.k span{font-size:14px;color:var(--mut)}
+.eq{background:var(--pan);padding:16px 18px;font:600 clamp(17px,2vw,21px)/1.4 "Source Serif 4",serif;margin:14px 0;overflow-wrap:anywhere}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;border-top:1px solid var(--rule);padding-top:18px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+p{margin:0 0 12px;max-width:70ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;border-bottom:2px solid var(--ink)}
+.bad{color:var(--sl);font-weight:600}.good{color:var(--red);font-weight:600}
+.calc{background:var(--pan);padding:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:14px;align-items:end}
+.calc label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.calc input{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--mut);background:var(--bg);color:var(--ink);width:100%}
+.out b{display:block;font:700 30px/1.05 "Source Serif 4",serif}.out span{font-size:13px;color:var(--mut)}
+ol{padding-left:20px;max-width:70ch}li{margin-bottom:8px}
+.note{font-size:14px;color:var(--mut)}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin-top:8px}
+.key i{display:inline-block;width:22px;height:0;border-top:3px solid var(--red);vertical-align:middle;margin-right:6px}
+.key i.d{border-top:3px dashed var(--sl)}.key i.b{border-top:10px solid var(--pan)}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font:13px Inter,sans-serif;fill:var(--ink)}
+@media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}.kp{grid-template-columns:repeat(auto-fit,minmax(9em,1fr));column-gap:18px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.fig{min-height:320px}}
+</style>
+
+<div class="band"><div class="wrap">
+ <span class="tab">Estudio técnico · Voladura Pro</span>
+ <h1>Una constante c de Langefors con Q de Barton y RCS que no se dispara</h1>
+ <p class="lead">La propuesta original (v1) captaba bien el efecto de la RCS, pero casi ignoraba Q en roca de mina y se salía del rango físico desde Q ≈ 137. La v2 conserva el punto de calibración del autor, da a Q el peso que muestran tres fuentes independientes y queda acotada entre 0,20 y 1,00.</p>
+ <div class="top">
+  <div><div class="fig" id="fg"></div>
+   <div class="key"><span><i></i>v2 (nueva)</span><span><i class="d"></i>v1 (original)</span><span><i class="b"></i>rango práctico de Langefors 0,20–1,00</span></div></div>
+  <div class="kp">
+   <div class="k"><b>Q ≈ 137</b><span>v1 supera c̄ 1,05 con RCS 90 MPa; con Q 400 da 10,3</span></div>
+   <div class="k"><b>2 %</b><span>peso de Q en v1 entre Q 0,01 y 10 (elasticidad 0,002–0,024)</span></div>
+   <div class="k"><b>0 de 235</b><span>diseños de v2 fuera de rango; v1: 45 de 235</span></div>
+   <div class="k"><b>80 %</b><span>de diseños v2 dentro del rango bibliográfico de barrenos; v1: 53 %</span></div>
+  </div>
+ </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <h2>La ecuación propuesta (v2)</h2>
+ <div class="eq">c̄ = 0,635 · (Q / 10)<sup>0,08</sup> · (RCS / 90)<sup>0,20</sup> &nbsp;&nbsp;acotada a 0,20 ≤ c̄ ≤ 1,00 &nbsp;·&nbsp; c = c̄ − 0,05</div>
+ <p>Q de Barton entre 0,001 y 1000; RCS en MPa entre 5 y 300. El 0,635 es el valor de la hoja original del autor para Q 10 y RCS 90 MPa: se respeta su calibración en el punto donde la tenía y se corrige la forma alrededor.</p>
+ <div class="calc" id="calc">
+  <label for="iq">Q de Barton<input id="iq" type="number" value="10" min="0.001" max="1000" step="any"></label>
+  <label for="ir">RCS (MPa)<input id="ir" type="number" value="90" min="5" max="300" step="any"></label>
+  <div class="out"><b class="good" id="o2">–</b><span>c̄ v2</span></div>
+  <div class="out"><b class="bad" id="o1">–</b><span>c̄ v1 original</span></div>
+  <div class="out"><b id="oa">–</b><span>c̄ motor (RMR = 9 ln Q + 44)</span></div>
+ </div>
+</div></div>
+
+<div class="band" style="background:var(--pan)"><div class="wrap">
+ <h2>Qué fallaba en la v1</h2>
+ <div class="cols">
+  <div><h3>Q casi no cuenta donde está la mina</h3><p>El término 0,1257·e<sup>0,0109·Q</sup> vale 0,126 a 0,140 entre Q 0,01 y 10. Q recién pesa más del 5 % desde Q ≈ 21. En ese tramo c̄ depende solo de la RCS.</p></div>
+  <div><h3>Explota con Q alto</h3><p>Desde Q ≈ 137 sale del rango de Langefors. Con Q 200 da 1,61 y con Q 1000 da 6.810. La app aceptaba Q hasta 1000, así que un dato alto daba un diseño sin sentido.</p></div>
+  <div><h3>La escala de Q no es lineal</h3><p>Q recorre seis órdenes de magnitud. Las correlaciones clásicas lo usan en logaritmo (Barton: Vp = 3500 + 1000·log Qc; Bieniawski: RMR = 9 ln Q + 44). Una exponencial en Q lineal no respeta esa escala.</p></div>
+ </div>
+ <p class="note" style="margin-top:8px">Lo que la v1 hacía bien se conserva: c̄ crece con la calidad de la roca, y su sensibilidad a la RCS (elasticidad 0,17) coincide con la del motor (0,14) y queda dentro del intervalo final (0,15–0,26).</p>
+</div></div>
+
+<div class="band"><div class="wrap two">
+ <div>
+  <h2>Base física</h2>
+  <p>c es la carga específica que pide la roca para romper en condiciones de referencia: una medida de energía por volumen. Depende de dos cosas: la resistencia del material intacto (RCS) y la fábrica del macizo (Q). Barton (2002) las combina en Q<sub>c</sub> = Q·RCS/100 y de ahí obtiene el módulo E<sub>m</sub> = 10·Q<sub>c</sub><sup>1/3</sup> GPa y la resistencia del macizo σ<sub>cm</sub> = 5·γ·Q<sub>c</sub><sup>1/3</sup> MPa.</p>
+  <p><b>Techo físico.</b> Si toda la energía fuera a deformar el macizo hasta romperlo, u = σ<sub>cm</sub>²/(2E<sub>m</sub>) ∝ Q<sub>c</sub><sup>1/3</sup>. Ningún exponente puede superar 1/3. Los de v2 (0,08 y 0,20) están por debajo, como corresponde a una voladura real, donde parte de la energía se pierde por las discontinuidades.</p>
+  <p><b>Fragmentación.</b> En Kuz-Ram (Cunningham, 1983) la X50 depende de A·K<sup>−0,8</sup>; para la misma fragmentación, K ∝ A<sup>1,25</sup>, con A = 0,06·(RMD + JF + RDI + HF) de Lilly (1986). Es la tercera vía para medir cuánto debe subir c con la RCS y con la calidad del macizo.</p>
+ </div>
+ <div>
+  <h2>Ajuste con tres fuentes</h2>
+  <p>Se ajustó ln c̄ = ln c̄₀ + α·ln(Q/10) + β·ln(RCS/90) a 221 puntos por fuente (Q 0,1–40, RCS 20–250), normalizados al punto de referencia. Intervalos al 90 % por bootstrap (2.000 réplicas).</p>
+  <div class="scroll"><table>
+   <thead><tr><th>Fuente</th><th>α (Q)</th><th>β (RCS)</th><th>R²</th></tr></thead>
+   <tbody>
+    <tr><td>v1 original del autor</td><td>0,013</td><td>0,184</td><td>0,98</td></tr>
+    <tr><td>Motor (RMR y RCS, Kr²)</td><td>0,080</td><td>0,141</td><td>1,00</td></tr>
+    <tr><td>Kuz-Ram / Lilly</td><td>0,147</td><td>0,275</td><td>0,92</td></tr>
+    <tr><th>Conjunto (v2)</th><th>0,08</th><th>0,20</th><th>0,71</th></tr>
+    <tr><td>Intervalo 90 %</td><td>0,03–0,13</td><td>0,15–0,26</td><td></td></tr>
+    <tr><td>Techo de energía</td><td>&lt; 0,33</td><td>&lt; 0,33</td><td>cumple</td></tr>
+   </tbody></table></div>
+  <p class="note" style="margin-top:10px">El R² conjunto (0,71) mide cuánto discrepan las fuentes entre sí, no la calidad de la forma: cada fuente sola sigue la ley de potencias con R² de 0,92 a 1,00.</p>
+ </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <h2>Prueba en el motor de diseño</h2>
+ <p>235 diseños por modo: secciones 2,4, 3,5 y 5 m; RCS de 20 a 250 MPa; Q de 0,01 a 1000; más barridos de RCS de 10 a 300 MPa con Q fijo. Malla automática.</p>
+ <div class="scroll"><table>
+  <thead><tr><th>Modo de c</th><th>Monotonía rota</th><th>Saltos bruscos</th><th>c̄ fuera de rango</th><th>c̄ mín–máx</th><th>En rango bibliográfico</th></tr></thead>
+  <tbody>
+   <tr><td class="good">v2 con Q y RCS</td><td>0</td><td>0</td><td>0</td><td>0,27–1,06*</td><td>187 (80 %)</td></tr>
+   <tr><td class="bad">v1 original</td><td>0</td><td>7</td><td>45</td><td>0,48–1,58**</td><td>124 (53 %)</td></tr>
+   <tr><td>Motor, RMR y RCS</td><td>0</td><td>0</td><td>0</td><td>0,25–0,77</td><td>166 (71 %)</td></tr>
+  </tbody></table></div>
+ <p class="note" style="margin-top:8px">Monotonía rota = una roca mejor que da menos barrenos. Saltos bruscos = más de 60 % de aumento entre dos pasos de Q. Rango bibliográfico = N = P/dt + c·S ± 25 %. * Sobre 1,00 solo por la corrección de Langefors para burden corto (c̄ = c + 0,07/B). ** v1 acotada a 1,50 en la app por seguridad; sin cota llega a 6.810.</p>
+</div></div>
+
+<div class="band" style="background:var(--pan)"><div class="wrap two">
+ <div>
+  <h2>Lo que este estudio no prueba todavía</h2>
+  <p><b>El nivel absoluto.</b> El 0,635 de referencia viene de la hoja del autor. Langefors calibró c = 0,4 (c̄ 0,45) en granito sueco; para ese granito (supuesto Q 40, RCS 180) v2 da 0,82, v1 0,77 y el motor 0,62. La forma de la curva queda respaldada; la altura debe fijarla el campo.</p>
+  <p><b>Las asignaciones de Q.</b> RMR desde Q (Bieniawski) y RMD/JF desde Q en Kuz-Ram son aproximaciones publicadas pero con dispersión.</p>
+  <p><b>Sin datos de voladura.</b> Es una calibración teórica y de consistencia entre modelos. La validación empírica es el siguiente paso.</p>
+ </div>
+ <div>
+  <h2>Protocolo para validarla en mina</h2>
+  <ol>
+   <li>Registrar 20 a 40 voladuras de prueba con Q, RCS, diámetro, malla, carga, explosivo y resultado: avance, sobreexcavación y fragmentación.</li>
+   <li>Despejar la c real de cada una con Langefors usando el burden que rompió bien (avance ≥ 90 %, sin bolones).</li>
+   <li>Ajustar c̄₀, α y β por mínimos cuadrados en logaritmos; reportar R², error medio e intervalos.</li>
+   <li>Validar en voladuras no usadas en el ajuste y en otra mina. Si α y β caen dentro de 0,03–0,13 y 0,15–0,26, la v2 queda confirmada.</li>
+  </ol>
+ </div>
+</div></div>
+
+<div class="band"><div class="wrap">
+ <h2>Tabla de c̄ v2</h2>
+ <div class="scroll"><table id="tb"></table></div>
+ <p class="note" style="margin-top:10px">Reproducible con <code>node ciencia/constante-c/estudio.cjs</code> en el repositorio de la app (resultados en resultados.json). En la app: paso 2, Constante de roca c → "Con Q de Barton y RCS (c̄ v2)"; la v1 sigue disponible para comparar.</p>
+</div></div>
+
+<script>
+{
+const v1=(Q,R)=>0.1257*Math.exp(0.0109*Q)+0.11*Math.log(R);
+const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+const v2=(Q,R)=>cl(0.635*Math.pow(cl(Q,0.001,1000)/10,0.08)*Math.pow(cl(R,5,300)/90,0.2),0.2,1);
+const auto=(Q,R)=>{const rmr=cl(9*Math.log(Q)+44,10,95),kr=cl((0.75+0.005*rmr)*Math.pow(cl(R,5,300)/100,0.08),0.6,1.3);return 0.4*kr*kr+0.05};
+const f2=x=>x.toFixed(2).replace('.',',');
+const Rs=[10,30,60,90,150,250],Qs=[0.01,0.1,1,4,10,40,100,200,400,1000];
+document.getElementById('tb').innerHTML='<thead><tr><th>Q \\ RCS (MPa)</th>'+Rs.map(r=>'<th>'+r+'</th>').join('')+'</tr></thead><tbody>'+Qs.map(q=>'<tr><td>'+String(q).replace('.',',')+'</td>'+Rs.map(r=>'<td>'+f2(v2(q,r))+'</td>').join('')+'</tr>').join('')+'</tbody>';
+const iq=document.getElementById('iq'),ir=document.getElementById('ir');
+function calc(){const q=+iq.value,r=+ir.value,ok=q>0&&r>0;
+ document.getElementById('o2').textContent=ok?f2(v2(q,r)):'–';const a=ok?v1(q,r):NaN;
+ document.getElementById('o1').textContent=ok?(a>9.99?Math.round(a).toLocaleString('es'):f2(a))+(a>1.05?' ✕':''):'–';
+ document.getElementById('oa').textContent=ok?f2(auto(q,r)):'–'}
+iq.addEventListener('input',calc);ir.addEventListener('input',calc);calc();
+const s=document.getElementById('fg');
+const draw=()=>{const W=s.clientWidth,H=s.clientHeight,m={l:46,r:W<520?58:92,t:18,b:40},w=W-m.l-m.r,h=H-m.t-m.b;
+ const lx=q=>m.l+(Math.log10(q)+2)/5*w,ly=c=>m.t+h-(c/1.6)*h;
+ let g='<rect x="'+m.l+'" y="'+ly(1)+'" width="'+w+'" height="'+(ly(0.2)-ly(1))+'" fill="var(--pan)"/>';
+ [0,0.4,0.8,1.2,1.6].forEach(c=>{g+='<line x1="'+m.l+'" x2="'+(m.l+w)+'" y1="'+ly(c)+'" y2="'+ly(c)+'" stroke="var(--rule)"/><text x="'+(m.l-8)+'" y="'+(ly(c)+4)+'" text-anchor="end">'+f2(c)+'</text>'});
+ [0.01,0.1,1,10,100,1000].forEach((q,i)=>{if(W<520&&i%2)return;g+='<text x="'+lx(q)+'" y="'+(m.t+h+20)+'" text-anchor="middle">'+String(q).replace('.',',')+'</text>'});
+ g+='<text x="'+(m.l+w/2)+'" y="'+(H-4)+'" text-anchor="middle" fill="var(--mut)">Q de Barton (escala log)</text>';
+ g+='<text x="'+(m.l+6)+'" y="'+(m.t+12)+'">c̄</text>';
+ const cur=(f,R)=>{let p='';for(let i=0;i<=200;i++){const q=Math.pow(10,-2+i*5/200),c=f(q,R);if(c>1.6){p+=(p?'L':'M')+lx(q).toFixed(1)+','+ly(1.6).toFixed(1);break}p+=(p?'L':'M')+lx(q).toFixed(1)+','+ly(c).toFixed(1)}return p};
+ [30,90,250].forEach((R,i)=>{const op=[0.55,0.8,1][i];
+  g+='<path d="'+cur(v1,R)+'" fill="none" stroke="var(--sl)" stroke-width="2" stroke-dasharray="6 5" opacity="'+op+'"/>';
+  g+='<path d="'+cur(v2,R)+'" fill="none" stroke="var(--red)" stroke-width="3" opacity="'+op+'"/>';
+  g+='<text x="'+(m.l+w+6)+'" y="'+(ly(v2(1000,R))+4)+'" fill="var(--red)">RCS '+R+'</text>'});
+ const qx=137;g+='<line x1="'+lx(qx)+'" x2="'+lx(qx)+'" y1="'+ly(1.05)+'" y2="'+ly(1.45)+'" stroke="var(--sl)"/><text x="'+(lx(qx)-6)+'" y="'+(ly(1.45)-6)+'" text-anchor="end" fill="var(--sl)">v1 sale del rango en Q ≈ 137</text>';
+ s.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="c̄ en función de Q para RCS 30, 90 y 250 MPa, v1 y v2">'+g+'</svg>'};
+const ro=new ResizeObserver(draw);ro.observe(s);
+}
+</script>

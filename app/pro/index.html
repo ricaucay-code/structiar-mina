@@ -116,9 +116,9 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 <div class="toast" id="toast" hidden></div>
 <script src="../vendor/supabase-2.118.0.js"></script>
 <script src="config.js?v=20261118c"></script>
-<script src="engine.js?v=20261207a"></script>
-<script src="engine-geo.js?v=20261118c"></script>
-<script src="engine-lh.js?v=20261207a"></script>
+<script src="engine.js?v=20261207b"></script>
+<script src="engine-geo.js?v=20261207b"></script>
+<script src="engine-lh.js?v=20261207b"></script>
 <script src="engine-onda.js?v=20261118c"></script>
 <script src="engine-calib.js?v=20261119a"></script>
 <script src="engine-opt.js?v=20261207a"></script><script src="engine-ciclo.js?v=20261122a"></script><script src="engine-viz.js?v=20261123e"></script>
@@ -169,7 +169,7 @@ var STEPS=[
   ['num','roca.rmr','RMR (Bieniawski)','',1,10,95,'Clase I > 80 · II 61–80 · III 41–60 · IV 21–40 · V < 20.'],['num','roca.ucs','Resistencia a compresión (UCS)','MPa',5,5,300],
   ['sel','roca.estructura','Estructura',[['masiva','Masiva / juntas apretadas'],['moderada','Moderadamente fracturada'],['fracturada','Fracturada'],['muy','Muy fracturada / con fallas']]],
   ['num','roca.dens','Densidad de la roca','t/m³',0.05,1.8,4.5],['sel','roca.agua','Condición de agua',[['seco','Seco'],['humedo','Húmedo / goteo'],['inundado','Barrenos con agua']]],
-  ['sub','Constante de roca y daño'],['sel','roca.cModo','Constante de roca c (Langefors)',[['auto','Estimarla con RMR y UCS (0,4·Kr²)'],['qrcs','Con Q de Barton y RCS (c̄ empírica)']]],
+  ['sub','Constante de roca y daño'],['sel','roca.cModo','Constante de roca c (Langefors)',[['auto','Estimarla con RMR y UCS (0,4·Kr²)'],['qrcs','Con Q de Barton y RCS (c̄ v2, recomendada)'],['qrcs1','Con Q y RCS · propuesta original v1 (para comparar)']]],
   ['num','roca.c','c calibrada (opcional)','kg/m³',0.01,0.1,1.5,'Si la escribes, manda sobre la estimada. c̄ = c + 0,05.'],
   ['num','roca.q','Q de Barton','',0.01,0.001,1000,'Activa la velocidad crítica PPVc = σt·Vp/E y la c̄ con Q y RCS.'],
   ['num','roca.st','Resistencia a tracción σt','MPa',0.1,0.5,40,'Vacío = RCS/10.'],['num','roca.ei','Módulo de Young de la roca intacta','GPa',0.5,2,120,'Vacío = 0,4·RCS.'],
@@ -191,7 +191,7 @@ var STEPS_LH=[
   ['sub','Veta variable a lo largo del tajo'],['est']]},
  {n:'2',t:'Veta y estabilidad',sum:function(){return 'potencia '+f1(D.veta.w)+' m · '+D.veta.dip+'° · RMR '+D.veta.rmr+" · N' "+f1((D.veta.q||0)*(D.veta.A||0)*(D.veta.B||0)*(D.veta.C||0))},k:['mathews','dil','pf'],f:[
   ['num','veta.w','Potencia de la veta (horizontal)','m',0.1,0.5,30],['num','veta.dip','Buzamiento','°',1,40,90],['num','veta.off','Desplazamiento de la veta respecto a la galería','m',0.1,-5,5,'+ hacia el alto · − hacia el bajo.'],['num','veta.rmr','RMR','',1,10,95],
-  ['num','veta.ucs','RCS de la roca','MPa',1,5,300],['sel','veta.cModo','Constante de roca c (Langefors)',[['auto','Estimarla con RMR (0,4·Kr²)'],['qrcs',"Con Q' y RCS (c̄ empírica)"]]],
+  ['num','veta.ucs','RCS de la roca','MPa',1,5,300],['sel','veta.cModo','Constante de roca c (Langefors)',[['auto','Estimarla con RMR (0,4·Kr²)'],['qrcs',"Con Q' y RCS (c̄ v2, recomendada)"],['qrcs1',"Con Q' y RCS · propuesta original v1"]]],
   ['num','veta.c','c calibrada (opcional)','kg/m³',0.01,0.1,1.5,'Si la escribes, manda sobre la estimada. c̄ = c + 0,05.'],
   ['sub','Estructuras'],['num','rumbo','Rumbo del tajo (azimut)','°',1,0,359],['fam'],['sel','veta.auto','Factores B y C de Mathews',[['false','Ingresarlos a mano'],['true','Calcularlos con las estructuras (Potvin)']]],
   ['sub','Mathews (caja techo)'],['num','veta.q',"Q' (Q sin esfuerzos ni agua)",'',0.1,0,100],['num','veta.A','Factor A (esfuerzos)','',0.05,0.1,1],['num','veta.B','Factor B (orientación de juntas)','',0.05,0.2,1],['num','veta.C','Factor C (gravedad y buzamiento)','',0.1,1,8]]},
@@ -238,7 +238,7 @@ function fillInputs(){document.querySelectorAll('[data-p]').forEach(function(el)
 function esTajo(f){return /tajo|tajeo|c[aá]mara|stope|caser[oó]n/i.test(String((f&&f.tipo)||''))}
 function updSummaries(){if(R&&R.d)['malla','perf'].forEach(function(g){if(!R.d[g]||R.d[g].auto!==true)return;['B','E'].forEach(function(k){var el=document.querySelector('[data-p="'+g+'.'+k+'"]');if(el&&document.activeElement!==el)el.value=String(R.d[g][k])})});
   curSteps().forEach(function(st){var s=document.querySelector('[data-sum="'+st.n+'"]');if(s)s.textContent=st.sum();var d=document.querySelector('[data-dot="'+st.n+'"]');if(d)d.className='dot '+stepState(st)});
-  var b=$('#bsug');if(b&&R)b.innerHTML='Sugerido '+f2(R.Bsug)+' m (Langefors, c̄ '+f2(R.cbar)+(R.cR&&R.cR.modo==='qrcs'?' con Q y RCS':R.cR&&R.cR.modo==='manual'?' tu constante':'')+') <button class="btn g sm" type="button" data-a="bsug">Aplicar</button>'}
+  var b=$('#bsug');if(b&&R)b.innerHTML='Sugerido '+f2(R.Bsug)+' m (Langefors, c̄ '+f2(R.cbar)+(R.cR&&R.cR.modo==='qrcs'?' con Q y RCS, v2':R.cR&&R.cR.modo==='qrcs1'?' con Q y RCS, v1':R.cR&&R.cR.modo==='manual'?' tu constante':'')+') <button class="btn g sm" type="button" data-a="bsug">Aplicar</button>'}
 
 /* ---------- esquema SVG ---------- */
 var COL={arranque:'var(--c-arr)',destrozo:'var(--c-des)',contorno:'var(--c-con)',zapatera:'var(--c-zap)',alivio:'var(--c-ali)',sequia:'var(--c-seq)'};
