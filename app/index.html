@@ -315,6 +315,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
         <div class="stack"><div class="gk" id="gKpis"></div>
           <div class="g2"><div class="panel"><div class="ph"><h3>Avance semanal</h3><small>metros · 8 semanas</small></div><div id="gSem8"></div></div>
             <div class="panel"><div class="ph"><h3>Frentes contra su meta del mes</h3><a class="r btn ghost sm" href="#plan">Plan</a></div><div id="gFr"></div></div></div>
+          <div class="panel"><div class="ph"><h3>Costo por metro por frente</h3><small>USD · este mes</small><a class="r btn ghost sm" href="#mina">Precios</a></div><div id="gCost"></div></div>
         </div>
       </section>
 
@@ -402,6 +403,12 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
             <label class="f">Control cada (horas)<select id="mInt"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
             <label class="f">Densidad de la roca (t/m³)<input type="number" id="mDens" step="0.05" min="1"></label>
           </div></div>
+          <div class="panel" id="costPanel"><div class="ph"><h3>Costos unitarios</h3><small>USD · opcional · para el costo por metro</small></div><div class="fields">
+            <label class="f">Explosivo (USD por kg)<input type="number" id="cExp" step="0.01" min="0" inputmode="decimal" placeholder="ej. 4,50"></label>
+            <label class="f">Accesorios por taladro cargado (USD)<input type="number" id="cAcc" step="0.01" min="0" inputmode="decimal" placeholder="fulminante, mecha, conector"></label>
+            <label class="f">Perforación (USD por metro perforado)<input type="number" id="cPerf" step="0.01" min="0" inputmode="decimal" placeholder="barras, brocas, aire"></label>
+            <label class="f">Mano de obra y equipo por disparo (USD)<input type="number" id="cFijo" step="0.01" min="0" inputmode="decimal" placeholder="cuadrilla, limpieza"></label>
+          </div><p class="note" style="margin:8px 0 0">Con estos precios, cada disparo calcula su costo con los kg, taladros cargados y metros perforados que ya registras. El resultado sale en Gerencia como costo por metro de avance, por frente.</p></div>
           <div class="panel"><div class="ph"><h3>Frentes de trabajo</h3><button class="r btn sm w" data-act="newFrente">Agregar frente</button></div>
             <form id="frForm" hidden style="margin-bottom:14px"></form>
             <div class="tbl"><table id="frTbl"></table></div></div>
@@ -769,6 +776,12 @@ function dayTotals(f){var o={av:0,t:0,dis:0,pl:0,effs:[]};for(var i=0;i<24/H();i
 function avg(a){return a.reduce(function(x,y){return x+y},0)/a.length}
 
 /* ================= voladura ================= */
+/* costo de cada disparo con los precios unitarios de la mina (config.costos, opcional). null si no hay precios. */
+var COSTK=[['Exp','exp','Explosivo'],['Acc','acc','Accesorios'],['Perf','perf','Perforación'],['Fijo','fijo','Mano de obra y equipo']];
+function precios(){var C=cfg().costos||{},p={};COSTK.forEach(function(k){p[k[1]]=Math.max(0,num(C[k[1]]))});return (p.exp||p.acc||p.perf||p.fijo)?p:null}
+function costoDisp(d,p){p=p||precios();if(!p)return null;var tal=num(d.tal),talc=num(d.talc)||tal;
+  var o={exp:num(d.kg)*p.exp,acc:talc*p.acc,perf:tal*num(d.perf)*p.perf,fijo:p.fijo};o.total=o.exp+o.acc+o.perf+o.fijo;o.av=num(d.avance);o.cpm=o.av>0?o.total/o.av:null;return o}
+function costoSum(L){var p=precios();if(!p)return null;var s={exp:0,acc:0,perf:0,fijo:0,total:0,av:0,n:0};L.forEach(function(d){var c=costoDisp(d,p);['exp','acc','perf','fijo','total','av'].forEach(function(k){s[k]+=c[k]});s.n++});s.cpm=s.av>0?s.total/s.av:null;return s}
 function calc(d){var perf=num(d.perf),av=num(d.avance),area=num(d.ancho)*num(d.alto),vol=area*av,kg=num(d.kg);return {eff:perf>0?av/perf*100:0,area:area,vol:vol,ton:vol*cfg().dens,fc:vol>0?kg/vol:0,kgm:av>0?kg/av:0}}
 function effClass(e){return e>=90?'ok':e>=85?'warn':'bad'}
 function effWord(e){return e>=95?'Bueno':e>=90?'Aceptable':e>=85?'Revisar':'Problema'}
@@ -1105,6 +1118,9 @@ function renderGer(){var hoy=nowShift().fecha,mes=hoy.slice(0,7),P=pro();
    {l:'Avance del mes',v:meta?f0(real)+'<small>/ '+f0(meta)+' m</small>':f1(realTot)+'<small>m</small>',s:meta?'cierre esperado '+f0(fc)+' m':'pon metas por frente en Plan',st:meta?(fc>=meta?'ok':fc>=meta*0.9?'warn':'bad'):'',bar:meta?real/meta*100:null,go:'plan'},
    {l:'Eficiencia de avance',v:eff!=null?f0(eff)+'<small>%</small>':'—',s:'avance ÷ perforado · meta '+f0(P.tolEff)+' %',st:st3(eff,P.tolEff,P.tolEff-5),bar:eff,go:'voladura',sp:gSpark(W.filter(function(w){return w.perf>0}).map(function(w){return w.av/w.perf*100}),'var(--accent)')},
    {l:'Factor de carga',v:fcar!=null?f2(fcar)+'<small>kg/m³</small>':'—',s:fcar!=null?f1(kg/Math.max(av,0.01))+' kg por metro de avance':'sin disparos este mes',st:'',go:'voladura',sp:gSpark(W.filter(function(w){return w.vol>0}).map(function(w){return w.kg/w.vol}),'var(--mute)')},
+   (function(){var cs=costoSum(dm);if(!cs)return {l:'Costo por metro',v:'—',s:'pon tus precios unitarios en Mina',st:'',go:'mina'};
+     var top=COSTK.slice().sort(function(a,b){return cs[b[1]]-cs[a[1]]})[0],sp=gSpark(W.map(function(w){return costoSum(arr('disparos').filter(function(d){return d.fecha>=w.ini&&d.fecha<=addDays(w.ini,6)}))}).filter(function(x){return x.cpm!=null}).map(function(x){return x.cpm}),'var(--mute)');
+     return {l:'Costo por metro',v:cs.cpm!=null?'$'+f0(cs.cpm)+'<small>USD/m</small>':'—',s:cs.cpm!=null?'mes · '+f0(cs.total)+' USD · mayor rubro: '+top[2].toLowerCase()+' ('+f0(cs[top[1]]/Math.max(cs.total,0.01)*100)+' %)':'sin avance registrado este mes',st:'',go:'gerencia',sp:sp}})(),
    {l:'Programado cumplido',v:pl.length?f0(plOk.length/pl.length*100)+'<small>%</small>':'—',s:pl.length?plOk.length+' de '+pl.length+' días · 7 días':'programa la semana desde Plan',st:pl.length?st3(plOk.length/pl.length*100,90,70):'',bar:pl.length?plOk.length/pl.length*100:null,go:'plan'},
    {l:'Disponibilidad de equipos',v:df!=null?f0(df*100)+'<small>%</small>':'—',s:ut!=null?'utilización '+f0(ut*100)+' % · 7 días':'registra tus equipos',st:df!=null?st3(df*100,90,75):'',bar:df!=null?df*100:null,go:'equipos'},
    {l:'Horas perdidas',v:f1(hp/60)+'<small>h</small>',s:top?'1.ª causa: '+esc(top)+' ('+f0(agg[top]/hp*100)+' %)':'sin demoras en 7 días',st:hp/60<=6?'ok':hp/60<=12?'warn':'bad',go:'control'},
@@ -1118,6 +1134,15 @@ function renderGer(){var hoy=nowShift().fecha,mes=hoy.slice(0,7),P=pro();
   var mw=meta?meta/(pmDias(mes))*7:null,mx=Math.max.apply(null,W.map(function(w){return w.av}).concat([mw||0,1]))*1.12;
   $('#gSem8').innerHTML=(mw?'<div class="mute" style="font-size:12px;margin-bottom:4px"><span style="display:inline-block;width:16px;border-top:2px dashed var(--warn);vertical-align:middle"></span> meta '+f0(mw)+' m por semana</div>':'')+'<svg viewBox="0 0 320 150" style="width:100%;height:auto" role="img" aria-label="Avance semanal de las últimas 8 semanas">'+W.map(function(w,i){var x=12+i*38,h=w.av/mx*110;return '<rect x="'+x+'" y="'+(122-h).toFixed(1)+'" width="26" height="'+h.toFixed(1)+'" rx="3" fill="var(--accent)" opacity="'+(i===W.length-1?1:0.55)+'"><title>'+f1(w.av)+' m</title></rect><text x="'+(x+13)+'" y="'+(116-h).toFixed(1)+'" text-anchor="middle" font-size="10" fill="var(--ink)">'+(w.av?f0(w.av):'')+'</text><text x="'+(x+13)+'" y="138" text-anchor="middle" font-size="9" fill="var(--mute)">'+fDate(w.ini).replace(/^\S+\s/,'')+'</text>'}).join('')+
     (mw?'<line x1="6" x2="314" y1="'+(122-mw/mx*110).toFixed(1)+'" y2="'+(122-mw/mx*110).toFixed(1)+'" stroke="var(--warn)" stroke-dasharray="4 3"/>':'')+'</svg>';
+  /* costo por metro por frente */
+  (function(){var p=precios();if(!p){$('#gCost').innerHTML='<p class="empty">Pon los precios unitarios (explosivo, accesorios, perforación y mano de obra) en Mina para ver el costo por metro.</p>';return}
+    var by={};dm.forEach(function(d){(by[d.frente]=by[d.frente]||[]).push(d)});var R2=Object.keys(by).map(function(k){return {n:frName(k),c:costoSum(by[k])}}).filter(function(r){return r.c.av>0}).sort(function(a,b){return b.c.cpm-a.c.cpm});
+    if(!R2.length){$('#gCost').innerHTML='<p class="empty">Sin disparos con avance este mes.</p>';return}
+    var col={exp:'var(--accent)',acc:'var(--warn)',perf:'var(--ok)',fijo:'var(--mute)'},mx=R2[0].c.cpm||1;
+    $('#gCost').innerHTML='<div class="mute" style="font-size:12px;display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px">'+COSTK.map(function(k){return '<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+col[k[1]]+';vertical-align:middle"></i> '+k[2]+'</span>'}).join('')+'</div><div style="display:grid;gap:10px">'+
+     R2.map(function(r){var c=r.c;return '<div><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(r.n)+'</b><span><b>$'+f0(c.cpm)+'</b> /m</span></div>'+
+      '<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);margin-top:5px;width:'+Math.max(8,c.cpm/mx*100).toFixed(1)+'%">'+COSTK.map(function(k){return c.total>0?'<i title="'+k[2]+'" style="width:'+(c[k[1]]/c.total*100).toFixed(1)+'%;background:'+col[k[1]]+'"></i>':''}).join('')+'</div>'+
+      '<div class="mute" style="font-size:12px;margin-top:3px">'+f1(c.av)+' m · '+c.n+' disparo'+(c.n===1?'':'s')+' · '+f0(c.total)+' USD</div></div>'}).join('')+'</div>'})();
   /* frentes contra su meta */
   var lbl={ok:'Llega',warn:'En riesgo',bad:'No llega'};
   $('#gFr').innerHTML=con.length?'<div style="display:grid;gap:12px">'+con.sort(function(a,b){return (a.fc.p50/a.meta)-(b.fc.p50/b.meta)}).map(function(r){var pc=Math.min(100,r.real/r.meta*100),pe=Math.min(100,r.esperadoHoy/r.meta*100),pf=Math.min(100,r.fc.p50/r.meta*100);
@@ -1589,8 +1614,8 @@ async function saveFile(name,data){var dl=null;try{dl=window.claude&&await windo
   try{await dl.save({filename:name,data:data});toast('Archivo listo: '+name);return true}catch(e){if(e&&e.code!=='declined')toast('No se pudo descargar ('+(e.code||'error')+').');return false}}
 function csvCell(c){c=String(c==null?'':c);if(/^[=+\-@\t\r]/.test(c)&&!/^-?\d+([.,]\d+)?$/.test(c))c="'"+c;return /[;"\n\r]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}
 function csvData(k){var rows=[];
-  if(k==='disparos'){rows.push(['fecha','turno','frente','tipo_frente','ancho_m','alto_m','barra_pies','perforado_m','taladros','taladros_cargados','explosivo_kg','avance_m','eficiencia_pct','volumen_m3','toneladas','factor_carga_kg_m3','kg_por_m','qaqc_resultado','nota']);
-    arr('disparos').sort(function(a,b){return String(a.fecha).localeCompare(String(b.fecha))||num(a.turno)-num(b.turno)}).forEach(function(d){var c=calc(d),fr=frente(d.frente)||{},q=d.qa&&d.qa.res;rows.push([d.fecha,sNames()[d.turno]||'',frName(d.frente),fr.tipo||'',num(d.ancho),num(d.alto),num(d.barra),num(d.perf),num(d.tal),num(d.talc),num(d.kg),num(d.avance),Math.round(c.eff*10)/10,Math.round(c.vol*100)/100,Math.round(c.ton*10)/10,Math.round(c.fc*100)/100,Math.round(c.kgm*100)/100,q||'',d.nota||''])})}
+  if(k==='disparos'){rows.push(['fecha','turno','frente','tipo_frente','ancho_m','alto_m','barra_pies','perforado_m','taladros','taladros_cargados','explosivo_kg','avance_m','eficiencia_pct','volumen_m3','toneladas','factor_carga_kg_m3','kg_por_m','qaqc_resultado','nota','costo_usd','costo_usd_por_m']);
+    arr('disparos').sort(function(a,b){return String(a.fecha).localeCompare(String(b.fecha))||num(a.turno)-num(b.turno)}).forEach(function(d){var c=calc(d),fr=frente(d.frente)||{},q=d.qa&&d.qa.res;rows.push([d.fecha,sNames()[d.turno]||'',frName(d.frente),fr.tipo||'',num(d.ancho),num(d.alto),num(d.barra),num(d.perf),num(d.tal),num(d.talc),num(d.kg),num(d.avance),Math.round(c.eff*10)/10,Math.round(c.vol*100)/100,Math.round(c.ton*10)/10,Math.round(c.fc*100)/100,Math.round(c.kgm*100)/100,q||'',d.nota||'',(function(){var k=costoDisp(d);return k?[Math.round(k.total*100)/100,k.cpm!=null?Math.round(k.cpm*100)/100:'']:['','']})()].flat())})}
   else if(k==='controles'){rows.push(['fecha','turno','hora_control','avance_acum_m','extraccion_acum_t','disparos_acum','causa_demora','minutos_perdidos','nota']);
     arr('controles').sort(function(a,b){return String(a.fecha).localeCompare(String(b.fecha))||num(a.i)-num(b.i)||num(a.h)-num(b.h)}).forEach(function(c){rows.push([c.fecha,sNames()[c.i]||'',num(c.h),num(c.av),num(c.t),num(c.dis),c.causa||'',num(c.min),c.nota||''])})}
   else{rows.push(['equipo','tipo','inicio','fin','horas','causa','nota']);
@@ -1734,6 +1759,7 @@ function renderMina(full){
   var c=cfg(),dis=!(canAdmin||mode!=='db');
   [['mNombre',c.nombre],['mInicio',c.inicio],['mDens',c.dens]].forEach(function(p){var el=$('#'+p[0]);el.disabled=dis;if(document.activeElement!==el)el.value=p[1]});
   $('#mHoras').value=String(c.turnoHoras);$('#mInt').value=String(c.intervalo);$('#mHoras').disabled=dis;$('#mInt').disabled=dis;
+  var cu=c.costos||{};COSTK.forEach(function(k){var el=$('#c'+k[0]);el.disabled=dis;if(document.activeElement!==el)el.value=num(cu[k[1]])>0?num(cu[k[1]]):''});
   $('#cfgNote').textContent=dis?(window.__mina?'Solo un administrador de la mina puede cambiar estos datos':'Solo un Editor puede cambiar estos datos'):'';
   var st={};arr('disparos').forEach(function(d){var o=st[d.frente]=st[d.frente]||{n:0,av:0,e:0};o.n++;o.av+=num(d.avance);o.e+=calc(d).eff});
   $('#frTbl').innerHTML='<thead><tr><th>Frente</th><th>Tipo</th><th class="n">Sección m</th><th class="n">Disparos</th><th class="n">Avance m</th><th>Eficiencia</th><th>Roca</th><th>Estado</th><th class="w"></th></tr></thead><tbody>'+
@@ -1892,6 +1918,7 @@ document.addEventListener('input',function(e){var id=e.target.id;
   if(id==='tCierre'){var c=curT();var t=Object.assign({},tGet(c.f,c.i),{cierre:e.target.value});$('#tResumen').value=resumen(c.f,c.i).replace(/Novedades:.*$/s,'')+(e.target.value?'\nNovedades: '+e.target.value:'');saveCierre();return}
   if(e.target.closest&&e.target.closest('#volForm')){readVol();renderVolRes();return}
   if(e.target.closest&&e.target.closest('#qaF')&&e.target.id!=='qFotos'){qaRead();qaResRender();return}
+  if(/^c(Exp|Acc|Perf|Fijo)$/.test(id)){clearTimeout(cfgT);cfgT=setTimeout(function(){var o=Object.assign({},cfg().costos||{});COSTK.forEach(function(k){var el=$('#c'+k[0]);if(el)o[k[1]]=Math.max(0,Math.round(num(el.value)*100)/100)});putCfg({costos:o})},600);return}
   if(id==='mNombre'||id==='mInicio'||id==='mDens'){clearTimeout(cfgT);var v=e.target.value;cfgT=setTimeout(function(){var ch={};if(id==='mNombre')ch.nombre=v.trim()||'Mi mina';if(id==='mInicio')ch.inicio=Math.max(0,Math.min(23,Math.round(num(v))));if(id==='mDens')ch.dens=num(v)||2.7;putCfg(ch)},600)}
 });
 document.addEventListener('change',function(e){var id=e.target.id;
