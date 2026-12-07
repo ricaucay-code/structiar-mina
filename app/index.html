@@ -518,7 +518,7 @@ async function loadMembers(){var r=await sb.from('miembros').select('user_id,rol
 async function afterAuth(){
   var ok=false;try{ok=await loadMina();if(ok)cset('sm-ctx-'+uid,{mina:mina,rol:rol,members:members})}catch(e){var c=isNet(e)?cget('sm-ctx-'+uid):null;
     if(c&&c.mina){mina=c.mina;rol=c.rol;members=c.members||[];window.__mina=mina;window.__rol=rol;ok=true}
-    else{card('<div class="msg err">'+esc(isNet(e)?'Sin conexión. La primera vez necesitas señal para entrar; después la app abre sin señal.':errMsg(e))+'</div><p class="fine"><button class="lnk" type="button" data-a="retry">Reintentar</button></p>');show(true);return}}
+    else{card('<div class="msg err">'+esc(isNet(e)?'Sin conexión. La primera vez necesitas señal para entrar; después la app abre sin señal.':errMsg(e))+'</div><p class="fine"><button class="lnk" type="button" data-a="retry">Reintentar</button> · <button class="lnk" type="button" onclick="window.structiarRefresh&&structiarRefresh()">Actualizar la app</button></p>');show(true);return}}
   if(!ok){authMsg=null;renderSetup();show(true);return}
   show(false);startCtx()}
 var started=false;
@@ -674,7 +674,8 @@ function frOpts(sel,all){return opts(arr('frentes').sort(function(a,b){return a.
 
 /* ================= capa de datos ================= */
 var wq={};
-function enqueue(path,fn){var p=(wq[path]||Promise.resolve()).then(fn).catch(wErr);wq[path]=p;return p}
+var wN=0;window.__structiarBusy=function(){return wN>0};
+function enqueue(path,fn){wN++;var p=(wq[path]||Promise.resolve()).then(fn).catch(wErr);wq[path]=p;p.then(function(){wN--});return p}
 function wErr(e){var c=e&&e.code;
   if(c==='invalid_argument'){canWrite=false;document.body.classList.add('ro');toast('Tu acceso es de solo lectura. Pide al dueño que te comparta como Colaborador.')}
   else if(c==='quota_exceeded')toast('La base de la mina está llena. Borra datos antiguos o de ejemplo para seguir registrando.');
@@ -1972,4 +1973,5 @@ render(false);boot();
 setInterval(function(){schedule()},60000);
 })();
 </script>
+<script src="update.js?v=20261207a"></script>
 </body></html>

@@ -41,4 +41,4 @@ M.addEventListener('click',async function(e){var b=e.target.closest('[data-a=pla
   if(!confirm('¿Aplicar '+pl+' hasta '+f+'?'))return;b.disabled=true;var x=await sb.rpc('admin_plan',{p_mina:r.dataset.m,p_plan:pl,p_fin:f});if(x.error)alert(x.error.message);boot()});
 document.getElementById('out').onclick=async function(){await sb.auth.signOut();location.reload()};
 boot()})();
-</script></body></html>
+</script><script src="../app/update.js?v=20261207a"></script></body></html>
