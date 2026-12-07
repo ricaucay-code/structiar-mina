@@ -9,7 +9,7 @@ function defaultsLH(){return {tipo:'larga',nombre:'',labor:'',frente:'',responsa
   galInf:{W:3.5,H:3.5},galSup:{W:3.5,H:3.5},
   veta:{w:3,dip:75,rmr:55,q:4,A:0.8,B:0.5,C:5.5,off:0,c:null,cModo:'auto',ucs:100,auto:false},
   rumbo:0,estructuras:[],estaciones:[],
-  perf:{modo:'asc',d:76,B:1.8,E:2.2,taco:1.5,stagger:1.0,dev:1.0,tacoMin:1.0,pivH:1.6,pivX:0,angMin:35,sepAng:5,Lmax:30,barra:1.83,tacoInf:0.5,sepCol:null,minCarga:2,agua:'seco',regla:'separacion'},
+  perf:{auto:true,modo:'asc',d:76,B:1.8,E:2.2,taco:1.5,stagger:1.0,dev:1.0,tacoMin:1.0,pivH:1.6,pivX:0,angMin:35,sepAng:5,Lmax:30,barra:1.83,tacoInf:0.5,sepCol:null,minCarga:2,agua:'seco',regla:'separacion'},
   cuna:{tipo:'alivio',nAliv:3,dAliv:152,nCarg:8,dCarg:76},
   exp:{id:'anfo',acopl:1},
   disparo:{anillos:3,msAnillo:130,msTal:15,serie:'ELEC',slot:3,conCuna:false},
@@ -37,14 +37,16 @@ function anillo(d){var Z=zona(d),p=d.perf,asc=p.modo!=='desc',gi=d.galInf,gs=d.g
   var cxS=(Z.fw(b.H)+Z.hw(b.H))/2,cx=asc?0:cxS,pivH=clamp(+p.pivH||1.6,0.5,(asc?gi.H:gs.H)-0.2),piv={x:cx+(+p.pivX||0),y:asc?pivH:b.H+pivH};
   var dr=asc?{x0:-gi.W/2,x1:gi.W/2,y0:0,y1:gi.H}:{x0:cxS-gs.W/2,x1:cxS+gs.W/2,y0:b.H,y1:b.H+gs.H},otra=asc?{x0:cxS-gs.W/2,x1:cxS+gs.W/2,y:b.H}:{x0:-gi.W/2,x1:gi.W/2,y:gi.H};
   function collar(ux,uy){var t=1e9;if(asc&&uy>1e-6)t=Math.min(t,(dr.y1-piv.y)/uy);if(!asc&&uy<-1e-6)t=Math.min(t,(dr.y0-piv.y)/uy);if(ux>1e-6)t=Math.min(t,(dr.x1-piv.x)/ux);if(ux<-1e-6)t=Math.min(t,(dr.x0-piv.x)/ux);return {x:piv.x+ux*t,y:piv.y+uy*t}}
+  /* pasos 1–4 en función del espaciamiento al fondo Ef */
+  function fondos(Ef){
   // 1) fondos en el borde lejano, cada E
-  var top=asc?[Z.poly[3],Z.poly[2]]:[Z.poly[0],Z.poly[1]],tw=Math.hypot(top[1][0]-top[0][0],top[1][1]-top[0][1]),nt=Math.max(2,Math.ceil(tw/p.E)+1),tg=[];
+  var top=asc?[Z.poly[3],Z.poly[2]]:[Z.poly[0],Z.poly[1]],tw=Math.hypot(top[1][0]-top[0][0],top[1][1]-top[0][1]),nt=Math.max(2,Math.ceil(tw/Ef)+1),tg=[];
   for(var i=0;i<nt;i++)tg.push([top[0][0]+(top[1][0]-top[0][0])*i/(nt-1),top[0][1]+(top[1][1]-top[0][1])*i/(nt-1)]);
   function dLine(pt,t){var ax=t[0]-piv.x,ay=t[1]-piv.y,bx=pt[0]-piv.x,by=pt[1]-piv.y,la=ax*ax+ay*ay,u=la?(ax*bx+ay*by)/la:0;u=clamp(u,0,1);return Math.hypot(bx-ax*u,by-ay*u)}
   function elev(t){return Math.abs(deg(Math.atan2(t[1]-piv.y,t[0]-piv.x)))}function okAng(t){var e=elev(t);return asc?(e>=angMin&&e<=180-angMin):(e>=angMin&&e<=180-angMin)}
   // 2) contactos laterales: fondos donde el contacto queda a más de 0,7·E de los taladros, respetando el ángulo mínimo
   function lado(f){for(var it=0;it<8;it++){var worst=0,wp=null;for(var yy=Z.y0+0.3;yy<=Z.y1-0.3;yy+=0.25){var pt=[f(yy),yy];if(!okAng(pt))continue;var m=Infinity;tg.forEach(function(t){m=Math.min(m,dLine(pt,t))});if(m>worst){worst=m;wp=pt}}
-    if(worst<=0.7*p.E||!wp)break;if(Math.hypot(wp[0]-piv.x,wp[1]-piv.y)<1.5)break;tg.push(wp)}}
+    if(worst<=0.7*Ef||!wp)break;if(Math.hypot(wp[0]-piv.x,wp[1]-piv.y)<1.5)break;tg.push(wp)}}
   lado(Z.fw);lado(Z.hw);
   // 3) taladro de borde al ángulo mínimo hacia cada contacto si queda zona sin cubrir cerca de la galería
   [Z.fw,Z.hw].forEach(function(f,k){var sg=k?1:-1,a=rad(angMin),ux=sg*Math.cos(a),uy=(asc?1:-1)*Math.sin(a);for(var tt=0.5;tt<60;tt+=0.05){var x=piv.x+ux*tt,y=piv.y+uy*tt;if(y<Z.y0-0.01||y>Z.y1+0.01)continue;if(sg<0?x<=f(y):x>=f(y)){var ya=Math.min(Z.y1,Math.max(Z.y0,y));if(!tg.some(function(q){return Math.abs(elev(q)-angMin)<sepAng&&Math.sign(q[0]-piv.x)===sg}))tg.push([f(ya),ya]);break}}});
@@ -52,7 +54,11 @@ function anillo(d){var Z=zona(d),p=d.perf,asc=p.modo!=='desc',gi=d.galInf,gs=d.g
   tg.sort(function(a,b2){return Math.atan2(b2[1]-piv.y,b2[0]-piv.x)-Math.atan2(a[1]-piv.y,a[0]-piv.x)});
   // 4) separación angular mínima: se fusionan fondos demasiado juntos (se conserva el más largo)
   var tf=[];tg.forEach(function(t){var l=tf[tf.length-1];if(l){var da=Math.abs(deg(Math.atan2(t[1]-piv.y,t[0]-piv.x))-deg(Math.atan2(l[1]-piv.y,l[0]-piv.x)));if(da>180)da=360-da;
-      if(da<sepAng){if(Math.hypot(t[0]-piv.x,t[1]-piv.y)>Math.hypot(l[0]-piv.x,l[1]-piv.y))tf[tf.length-1]=t;return}}tf.push(t)});
+      if(da<sepAng){if(Math.hypot(t[0]-piv.x,t[1]-piv.y)>Math.hypot(l[0]-piv.x,l[1]-piv.y))tf[tf.length-1]=t;return}}tf.push(t)});return tf}
+  /* La separación angular mínima elimina uno de cada dos fondos cuando E es chico respecto de la distancia (p. ej. 8 taladros con
+     E 1,5 m y 13 con E 2,4 m). Ahora se prueba E y espaciamientos algo mayores (hasta 2·E) y se usa el que deja más taladros
+     separados al menos sepAng: un E menor nunca da menos taladros que uno mayor. */
+  var tf=fondos(p.E),Eu=p.E;for(var Ex=p.E+0.05;Ex<=2*p.E+1e-9;Ex+=0.05){var tx=fondos(Ex);if(tx.length>tf.length){tf=tx;Eu=Ex}}
   var q=E0.cargaLineal(p.d,d.exp.acopl,prodRho(d));
   var holes=tf.map(function(t,i){var dx=t[0]-piv.x,dy=t[1]-piv.y,L0=Math.hypot(dx,dy),ux=dx/L0,uy=dy/L0,c=collar(ux,uy),len=Math.hypot(t[0]-c.x,t[1]-c.y),largo=false;
     if(len>Lmax){len=Lmax;largo=true}var x1=c.x+ux*len,y1=c.y+uy*len,yE=asc?Z.y1:Z.y0,conecta=!largo&&Math.abs(y1-(asc?otra.y:otra.y))<0.15&&x1>=otra.x0-0.05&&x1<=otra.x1+0.05;
@@ -103,6 +109,11 @@ function disenarLH(d){d=JSON.parse(JSON.stringify(d));var b=d.bloque,v=d.veta,p=
   // burden sugerido (Langefors sobre carga de la columna)
   var G1=GEOf(),CR=G1?G1.cRoca({modo:v.cModo,c:v.c,q:v.q,ucs:v.ucs,kr:kr}):{modo:'auto',c:0.4*kr*kr,cbar:0.4*kr*kr+0.05,txt:''},cU=CR.modo!=='auto'?1:null,cL=CR.c,cbar=CR.cbar,Lmx=A.holes.reduce(function(m,h){return Math.max(m,h.len)},0),fA=0.85;
   var BmaxL=(p.d/33)*Math.sqrt((ex.rho*ex.rws/100)/(cbar*1.0*(p.E/p.B))),errP=0.05+p.dev/100*Lmx,Bsug=Math.max(0.8,fA*BmaxL-errP);
+  /* malla automática (opcional): B = burden de Langefors redondeado hacia abajo a 5 cm y E = 1,2·B al fondo.
+     Roca de peor calidad → c menor → burden y espaciamiento mayores → menos taladros por anillo y menos anillos. */
+  if(p.auto===true){for(var ia=0;ia<3;ia++){BmaxL=(p.d/33)*Math.sqrt((ex.rho*ex.rws/100)/(cbar*1.2));errP=0.05+p.dev/100*Lmx;Bsug=Math.max(0.8,fA*BmaxL-errP);
+      p.B=Math.max(0.6,Math.floor(Bsug*20+1e-6)/20);p.E=Math.round(p.B*1.2*20)/20;A=anillo(d);Z=A.Z;Lmx=A.holes.reduce(function(m,h){return Math.max(m,h.len)},0)}
+    tonAn=Z.area*p.B*b.densMin;nAn=Math.max(1,Math.floor(b.largo/p.B))}
   // cuña (cara libre inicial): alivio + cargados alrededor, con desviación al fondo
   var C=d.cuna,phi=(C.tipo==='alivio'?C.dAliv/1000*Math.sqrt(Math.max(1,C.nAliv)):0),Lc=Z.banco+0.5,dev=Lc*p.dev/100;
   var B1=phi?1.2*phi:0,ratioFondo=phi?1.2+dev/phi:0,qC=E0.cargaLineal(C.dCarg,1,ex.rho),kgC=C.tipo==='alivio'?C.nCarg*qC*Math.max(0,Lc-1):0;

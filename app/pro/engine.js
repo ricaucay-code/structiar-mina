@@ -32,7 +32,7 @@ var CORTES={
 function defaults(){return {
  nombre:'',labor:'',frente:'',responsable:'',
  geom:{forma:'herradura',W:3.0,H:3.0,L:2.4,eff:90,rumbo:0},
- malla:{d:38,B:0.8,E:0.9,taco:0.5,acopl:0.9,contornoPct:50,zapTaco:0.3,sbAbajo:1.25,evCont:0.8},
+ malla:{auto:true,d:38,B:0.8,E:0.9,taco:0.5,acopl:0.9,contornoPct:50,zapTaco:0.3,sbAbajo:1.25,evCont:0.8},
  corte:{tipo:'quemado2',nAliv:2,dAliv:64,dx:0,y:null},
  sequia:'no',
  roca:{rmr:55,ucs:100,estructura:'moderada',dens:2.7,agua:'seco',c:null,cModo:'auto',q:null,st:null,ei:null,vp:null},
@@ -65,7 +65,9 @@ function contorno(g,esp,m){var r=g.W/2,pts=[];
 /* ---------- roca ---------- */
 function kRoca(roca){var rmr=clamp(+roca.rmr||50,10,95),ucs=clamp(+roca.ucs||80,5,300);
   var e={masiva:1.08,moderada:1.0,fracturada:0.9,muy:0.82}[roca.estructura]||1;
-  var kr=clamp((0.75+0.005*rmr)*Math.pow(100/ucs,0.08)*e,0.6,1.3);return kr}
+  /* más RMR, más RCS o roca más masiva → Kr mayor → c mayor → burden menor → más barrenos.
+     Una roca de peor calidad nunca pide más energía (antes la RCS estaba invertida: (100/RCS)^0,08). */
+  var kr=clamp((0.75+0.005*rmr)*Math.pow(ucs/100,0.08)*e,0.6,1.3);return kr}
 function GEOf(){return (typeof root!=='undefined'&&root.SVE&&root.SVE.GEO)||(typeof require!=='undefined'?(function(){try{return require('./engine-geo.js')}catch(e){return null}})():null)}
 function umbralDano(rmr){return rmr>=70?1200:rmr>=55?900:rmr>=40?700:500}
 function factorA(roca){var rmr=+roca.rmr||50,ucs=+roca.ucs||80;return clamp(0.06*(20+(rmr<40?10:rmr<60?30:50)+ucs/5*0.2*25/5+ (roca.estructura==='masiva'?50:roca.estructura==='moderada'?25:10)),3,16)}
@@ -103,7 +105,9 @@ function generarCorte(d,cx,cy){var c=d.corte,phi=corteAvance(c.dAliv,c.nAliv).ph
    La boca de la V principal no puede pasar del ancho útil: avance limitado a ≈ 0,45–0,5 del ancho (Holmberg; López Jimeno). */
 function cunaV(d){var L=+d.geom.L||2.4,W=+d.geom.W||3,H=+d.geom.H||3,t30=Math.tan(PI/6),nV=L>3.2?3:L>2?2:1,vs=[];
   for(var k=0;k<nV;k++){var Lk=k===0?(nV===1?L:L*0.5):(k===nV-1?L:L*0.75),x=0.1+Lk*t30;vs.push({L:Lk,x:x,ang:30,B:k?x-vs[k-1].x:x})}
-  vs.sort(function(a,b){return a.x-b.x});var util=W/2-0.45,cabe=vs[vs.length-1].x<=util,Lmax=(util-0.1)/t30;
+  vs.sort(function(a,b){return a.x-b.x});var util=W/2-0.45,cabe=vs[vs.length-1].x<=util,Lmax=Math.max(0.3,(util-0.1)/t30);
+  /* las V cuya boca no cabe se recortan al ancho útil: antes quedaban encima de los barrenos de tablas (barrenos duplicados) */
+  if(!cabe){var ok=vs.filter(function(v){return v.x<=util});if(!ok.length)ok=[{L:Lmax,x:Math.max(0.15,util),ang:30,B:Math.max(0.15,util)}];vs=ok.map(function(v,k){return {L:v.L,x:v.x,ang:v.ang,B:k?v.x-ok[k-1].x:v.x}})}
   var hc=Math.min(1.6,Math.max(0.9,0.35*H)),filas=Math.max(2,Math.round(hc/0.5)+1);return {vs:vs,filas:filas,dy:hc/(filas-1),cabe:cabe,Lmax:Lmax}}
 function lmaxPhi(phi){var p=Math.min(0.25,phi);return 0.15+34.1*p-39.4*p*p}
 function phiNecesario(L){for(var p=0.02;p<=0.43;p+=0.001)if(lmaxPhi(p)>=L)return p;return null}
@@ -126,14 +130,17 @@ function variantesCuele(d,cat){var g=d.geom,L=+g.L,out=[],dA=+d.corte.dAliv||64,
   return {lista:out,mejor:orden[0],phiNec:phiN,dNec1:phiN?phiN*1000:null,dNec2:phiN?phiN/Math.SQRT2*1000:null,dNec4:phiN?phiN/2*1000:null}}
 /* revisión contra la literatura: diseño y, si se ingresan, los datos del estándar del usuario */
 function revisionLit(R,d){var g=d.geom,A=R.A,kr=R.kr,ex=R.prod,rws=(ex.rws||100)/100,rmr=+d.roca.rmr||50,ref=d.ref||{},rows=[];
-  var cl=rmr>=60?{n:'tenaz',dp:0.5,c:2}:rmr>=40?{n:'intermedia',dp:0.6,c:1.5}:{n:'friable',dp:0.7,c:1};
-  var Nlit=R.holes.length,qLit=(14/A+0.8)*kr*kr/0.84,av=R.av,refAv=+ref.av>0?+ref.av:av,vol=A*refAv;
+  /* dt y c varían de forma continua con el RMR (sin saltos en los límites de clase): friable RMR ≤ 20 → 0,7 m y 1,0; tenaz RMR ≥ 80 → 0,5 m y 2,0 */
+  var tR=clamp((rmr-20)/60,0,1),cl={n:rmr>=60?'tenaz':rmr>=40?'intermedia':'friable',dp:Math.round((0.7-0.2*tR)*100)/100,c:Math.round((1+tR)*100)/100};
+  var Pt=R.perim+g.W,NlitC=Math.round(Pt/cl.dp+cl.c*A),Nlit=NlitC+R.nAl,qLit=(14/A+0.8)*kr*kr/0.84,av=R.av,refAv=+ref.av>0?+ref.av:av,vol=A*refAv;
   function est(v,lo,hi){return v==null||!isFinite(v)?null:(v>=lo&&v<=hi?'ok':(v>=lo*0.85&&v<=hi*1.15?'aviso':'revisar'))}
   var Lm=R.Lmax;rows.push({k:'cuele',n:'Capacidad del cuele (Holmberg)',dis:R.corte&&R.corte.cuna?R.corte.cuna.Lmax:Lm,ref:null,u:'m',rango:'≥ '+g.L.toFixed(2)+' m de perforación',lo:g.L,hi:99,fuente:'Holmberg (1982): L = 0,15 + 34,1·Ø − 39,4·Ø²'});
   rows.push({k:'fc',n:'Factor de carga (equivalente ANFO)',dis:R.fc*rws,ref:+ref.kg>0?(+ref.kg*(+ref.rws>0?+ref.rws/100:rws))/vol:null,u:'kg/m³',rango:(qLit*0.75).toFixed(2)+' – '+(qLit*1.35).toFixed(2),lo:qLit*0.75,hi:qLit*1.35,fuente:'Langefors y Kihlström: q = 14/A + 0,8 (dinamita LFB) × Kr², pasado a ANFO con s = 0,84'});
-  rows.push({k:'n',n:'Número de barrenos',dis:R.holes.length,ref:+ref.n>0?+ref.n:null,u:'u',rango:Math.round(Nlit*0.85)+' – '+Math.round(Nlit*1.15),lo:Nlit*0.85,hi:Nlit*1.15,fuente:'Diseño Holmberg calculado por Structiar para estos mismos datos (± 15 %)'});
-  var mDis0=0;var mDis=R.holes.reduce(function(s,h){return s+(h.t==='alivio'?0:g.L)},0)/(A*g.L);
-  rows.push({k:'pe',n:'Perforación específica',dis:mDis,ref:+ref.n>0?(+ref.n*g.L)/(A*g.L):null,u:'m/m³',rango:(mDis*0.85).toFixed(2)+' – '+(mDis*1.15).toFixed(2),lo:mDis*0.85,hi:mDis*1.15,fuente:'Diseño Holmberg de Structiar (± 15 %)'});
+  /* referencia independiente del diseño (antes se comparaba el diseño consigo mismo): N = P/dt + c·S, con dt y c según la dureza
+     (tenaz 0,5 m y 2,0 · intermedia 0,6 m y 1,5 · friable 0,7 m y 1,0); los alivios se suman aparte */
+  rows.push({k:'n',n:'Número de barrenos (con '+R.nAl+' alivios)',dis:R.holes.length,ref:+ref.n>0?+ref.n:null,u:'u',rango:Math.round(Nlit*0.75)+' – '+Math.round(Nlit*1.25),lo:Nlit*0.75,hi:Nlit*1.25,fuente:'N = P/dt + c·S (roca '+cl.n+': dt '+String(cl.dp).replace('.',',')+' m, c '+String(cl.c).replace('.',',')+') = '+NlitC+' cargados + '+R.nAl+' alivios (± 25 %)'});
+  var mDis=R.holes.reduce(function(s,h){return s+(h.t==='alivio'?0:g.L)},0)/(A*g.L),mLit=NlitC/A;
+  rows.push({k:'pe',n:'Perforación específica (cargados)',dis:mDis,ref:+ref.n>0?(Math.max(0,+ref.n-R.nAl)*g.L)/(A*g.L):null,u:'m/m³',rango:(mLit*0.75).toFixed(2)+' – '+(mLit*1.25).toFixed(2),lo:mLit*0.75,hi:mLit*1.25,fuente:'Misma referencia N = P/dt + c·S por metro cúbico (± 25 %)'});
   rows.push({k:'B',n:'Burden de destrozo / sugerido',dis:d.malla.B/R.Bsug,ref:null,u:'×',rango:'0,8 – 1,2',lo:0.8,hi:1.2,fuente:'Holmberg para túneles con base Langefors'});
   rows.push({k:'EB',n:'Relación espaciamiento / burden',dis:d.malla.E/d.malla.B,ref:null,u:'',rango:'1,0 – 1,3',lo:1.0,hi:1.3,fuente:'Holmberg: S/B 1,1–1,25 en ayudas; 1,0 en zapateras'});
   var dm=d.malla.d/1000;rows.push({k:'cont',n:'Espaciamiento de contorno',dis:15,ref:+ref.espC>0?+ref.espC/dm:null,u:'× Ø',rango:'12 – 16 Ø (voladura controlada)',lo:12,hi:16,fuente:'Persson, Holmberg y Lundborg: E = 15–16 Ø, B = 1,25·E'});
@@ -190,12 +197,17 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
   var acoplPide=ml.acopl,acoplMax=ex.cart?Math.min(1,ex.cart[0]*25.4/ml.d*1.12):1;if(ml.acopl>acoplMax){ml.acoplPide=acoplPide;ml.acopl=Math.round(acoplMax*100)/100}
   var q=cargaLineal(ml.d,ml.acopl,ex.rho);
   // burden sugerido (Langefors simplificado, corregido por roca)
-  var s=ex.rws/100,f=1.45,EB=(ml.E/ml.B)||1.25,G0=GEOf(),CR=G0?G0.cRoca({modo:ro.cModo,c:ro.c,q:ro.q,ucs:ro.ucs,kr:kr}):{modo:'auto',c:0.4*kr*kr,cbar:0.4*kr*kr+0.05,txt:''},cU=CR.modo!=='auto'?1:null,c=CR.c,cbar=CR.cbar;
+  var s=ex.rws/100,f=1.45,EB=ml.auto!==false?1.15:((ml.E/ml.B)||1.25),G0=GEOf(),CR=G0?G0.cRoca({modo:ro.cModo,c:ro.c,q:ro.q,ucs:ro.ucs,kr:kr}):{modo:'auto',c:0.4*kr*kr,cbar:0.4*kr*kr+0.05,txt:''},cU=CR.modo!=='auto'?1:null,c=CR.c,cbar=CR.cbar;
   var cB=function(B){return c+(B>=1.4?0.05:0.07/Math.max(0.3,B))},Bmax=0.9*Math.sqrt(q*s/((c+0.05)*f*EB));for(var itc=0;itc<4;itc++){cbar=cB(Bmax);Bmax=0.9*Math.sqrt(q*s/(cbar*f*EB))}
   var errP=0.05+0.03*g.L,Bsug=Math.max(0.3,Bmax-errP);
+  /* malla automática: B = burden práctico de Langefors–Holmberg (redondeado hacia abajo a 5 cm) y E = 1,15·B.
+     Así la cantidad de barrenos sigue a la roca: peor calidad → c menor → burden mayor → menos barrenos. */
+  if(ml.auto!==false){ml.B=Math.max(0.3,Math.floor(Bsug*20+1e-6)/20);ml.E=Math.max(0.3,Math.round(ml.B*1.15*20)/20);ml.auto=true}
   /* burden por zona (Holmberg): f y S/B de la tabla; destroza hacia abajo configurable (1,25 López Jimeno / 1,75 INL) */
   var zonasH=[['Zapateras',1.45,1],['Destroza hacia arriba / horizontal',1.45,1.25],['Destroza hacia abajo',1.2,+ml.sbAbajo||1.25],['Contorno sin recorte',1.2,1.25]].map(function(z){var Bz=0.9*Math.sqrt(q*s/((c+0.05)*z[1]*z[2]));for(var k=0;k<4;k++)Bz=0.9*Math.sqrt(q*s/(cB(Bz)*z[1]*z[2]));var Bp=Math.max(0.25,Bz-errP);return {zona:z[0],f:z[1],sb:z[2],Bmax:Bz,B:Bp,E:Bp*z[2],cbar:cB(Bz)}});
-  var cy=(d.corte.y==null?Math.min(Math.max(1.2,g.H*0.3),g.H-g.W/2+0.2):d.corte.y),cx=d.corte.dx||0;
+  var cy=(d.corte.y==null?clamp(Math.min(Math.max(1.2,g.H*0.3),g.H-g.W/2+0.2),Math.min(1.0,g.H*0.4),Math.max(0.6,g.H-0.8)):d.corte.y),cx=d.corte.dx||0;
+  /* cuña: la fila inferior de la V queda al menos a medio burden sobre las zapateras (antes chocaban y se perdían zapateras) */
+  if(d.corte.tipo==='cuna'&&d.corte.y==null){var Vq=cunaV(d);cy=Math.min(Math.max(cy,0.15+0.5*ml.B+0.05+Vq.dy*(Vq.filas-1)/2),Math.max(cy,g.H-0.8))}
   var C=generarCorte(d,cx,cy,{q:q,s:s,c:c}),holes=C.holes.slice();
   // contorno y zapateras
   var espC=15*dm;var margen=0.15,evC=Math.min(1.0,Math.max(0.6,+ml.evCont||0.8)),Bc=Math.min(ml.B,espC/evC);
@@ -203,21 +215,49 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
   var nz=Math.max(2,Math.ceil((g.W-2*margen)/ml.E)+1);for(var i=0;i<nz;i++)holes.push({x:-(g.W/2-margen)+(g.W-2*margen)*i/(nz-1),y:0.15,t:'zapatera',g:'Zapateras'});
   // destrozo: malla ordenada. Columnas alineadas con las zapateras (cada E) y filas cada B desde el piso;
   // fuera del cuadrante final del cuele y a un burden de contorno del perímetro. Después se cubren huecos sueltos.
-  var mInt0=margen+0.85*Bc;holes=holes.filter(function(h){return !(h.t==='arranque'&&h.sec>=3&&(h.y<0.15+0.55*ml.B||!dentro(g,h.x,Math.max(h.y,mInt0),mInt0*0.7)))});
-  var aMax=C.holes.reduce(function(mx,h){return Math.max(mx,Math.hypot(h.x-cx,h.y-cy))},0),mInt=margen+0.85*Bc,U=null;(C.secs||[]).forEach(function(sc){if(holes.filter(function(h){return h.t==='arranque'&&h.sec===sc.n}).length===4)U=sc});
-  function enCuele(x,y){if(C.cuna){var Vx=C.cuna.vs[C.cuna.vs.length-1].x;return Math.abs(x-cx)<=Vx+ml.B*0.5&&Math.abs(y-cy)<=C.cuna.dy*(C.cuna.filas-1)/2+ml.B*0.6}if(!U)return Math.hypot(x-cx,y-cy)<aMax+ml.B*0.5;var dx=Math.abs(x-cx),dy=Math.abs(y-cy),e=ml.B*0.55;
+  var mInt0=margen+0.85*Bc,dMin0=Math.max(0.25,0.4*Math.min(ml.B,ml.E)),perim0=holes.filter(function(h){return h.t==='contorno'||h.t==='zapatera'});
+  /* ayudas exteriores del cuele (sección 3 en adelante) que caen sobre el contorno o las zapateras se quitan aquí, antes de definir la zona del cuele y la destroza */
+  holes=holes.filter(function(h){return !(h.t==='arranque'&&h.sec>=3&&(h.y<0.15+0.55*ml.B||!dentro(g,h.x,Math.max(h.y,mInt0),mInt0*0.7)||perim0.some(function(o){return Math.hypot(o.x-h.x,o.y-h.y)<dMin0})))});
+  var aMax=C.holes.reduce(function(mx,h){return Math.max(mx,Math.hypot(h.x-cx,h.y-cy))},0),mInt=margen+0.85*Bc,U=null;(C.secs||[]).forEach(function(sc){if(holes.filter(function(h){return h.t==='arranque'&&h.sec===sc.n}).length>=1)U=sc});
+  function enCuele(x,y,ef){if(C.cuna){var Vx=C.cuna.vs[C.cuna.vs.length-1].x;return Math.abs(x-cx)<=Vx+ml.B*0.5&&Math.abs(y-cy)<=C.cuna.dy*(C.cuna.filas-1)/2+ml.B*0.6}if(!U)return Math.hypot(x-cx,y-cy)<aMax+ml.B*0.5;var dx=Math.abs(x-cx),dy=Math.abs(y-cy),e=ml.B*(ef==null?0.55:ef);
     return U.ang===0?(dx+dy)<=U.dist+e*Math.SQRT2:Math.max(dx,dy)<=U.dist/Math.SQRT2+e}
+  /* núcleo del cuele (secciones 1 y 2): la destroza se presupuesta sobre el área fuera del núcleo y las ayudas exteriores (sección 3+) cuentan dentro de ese presupuesto */
+  var U2=C.cuna?null:((C.secs||[])[Math.min(1,(C.secs||[]).length-1)]||null),nExt=holes.filter(function(h){return h.t==='arranque'&&h.sec>=3}).length;
+  function enNucleo(x,y){if(C.cuna||!U2)return enCuele(x,y);var dx=Math.abs(x-cx),dy=Math.abs(y-cy),e=ml.B*0.55;return U2.ang===0?(dx+dy)<=U2.dist+e*Math.SQRT2:Math.max(dx,dy)<=U2.dist/Math.SQRT2+e}
   function libre(x,y,f){return !holes.some(function(h){return Math.hypot(h.x-x,h.y-y)<f})}
-  var cols=[];for(var ic=1;ic<nz-1;ic++)cols.push(-(g.W/2-margen)+(g.W-2*margen)*ic/(nz-1));
-  for(var yy=0.15+ml.B;yy<g.H;yy+=ml.B)cols.forEach(function(x){if(!dentro(g,x,yy,mInt)||enCuele(x,yy)||!libre(x,yy,Math.min(ml.B,ml.E)*0.6))return;
-    holes.push({x:x,y:yy,t:'destrozo',g:'Destrozo',r:Math.hypot(x-cx,yy-cy)})});
+  /* destroza: la cantidad sale del área libre entre el cuele y el contorno dividida por B·E (un barreno por B·E);
+     se ubican uno a uno en el punto más alejado de los barrenos ya puestos. Así la cantidad depende solo de B, E y de la sección:
+     roca peor → B y E mayores → menos barrenos, sin saltos por el redondeo de filas y columnas. */
+  /* ayudas de contorno: cada barreno de contorno necesita una cara libre a no más de V = E_contorno/0,6 (recorte E/V ≥ 0,6).
+     Si ningún barreno interior queda a esa distancia (pasa con los cueles de una sección, quemado de 1 sección y en línea, en secciones medianas; los cueles con secciones ya amplían la abertura), se pone una ayuda
+     a V = E_contorno/evC hacia el cuele. Depende solo de la geometría y del burden de contorno, y cuenta dentro del presupuesto de destroza. */
+  var nHelp=0;if(d.corte.tipo==='quemado1'||d.corte.tipo==='linea')(function(){var Vlim=espC/0.6,Vt=espC/evC,r0=0.25,cn=holes.filter(function(h){return h.t==='contorno'}),hecho=[],ayu=[];
+    /* V de cada barreno de contorno: hasta la abertura del cuele (radio fijo r0 desde su centro) o hasta una ayuda ya puesta. No depende de la roca. */
+    function vIn(h){return ayu.reduce(function(m,o){return Math.min(m,Math.hypot(o.x-h.x,o.y-h.y))},Math.hypot(h.x-cx,h.y-cy)-r0)}
+    /* la ayuda va a V_t del barreno hacia el cuele; si queda a menos de V_t/2 de otro barreno se gira hasta ±40° (distancia fija, no depende de la roca) */
+    function poner(w){var a0=Math.atan2(cy-w.y,cx-w.x),sg=(w.x>=cx?1:-1),px=null,py=null,rL=0.5*Vt;
+      [0,10,-10,20,-20,30,-30,40,-40].some(function(gd){var an=a0+sg*gd*Math.PI/180,qx=w.x+Math.cos(an)*Vt,qy=w.y+Math.sin(an)*Vt;
+        if(qy<0.15+0.55*Bc||!dentro(g,qx,qy,margen+0.3)||!libre(qx,qy,rL))return false;px=qx;py=qy;return true});
+      if(px==null)return;var a={x:px,y:py,t:'destrozo',g:'Destrozo',r:Math.hypot(px-cx,py-cy),ayu:rL};holes.push(a);ayu.push(a);nHelp++}
+    for(var it=0;it<cn.length;it++){var w=null,wv=Vlim+1e-9;cn.forEach(function(h){if(hecho.indexOf(h)>=0)return;var v=vIn(h);if(v>wv+1e-6||(w&&Math.abs(v-wv)<=1e-6&&h.x>w.x)){wv=v;w=h}});if(!w)break;hecho.push(w);
+      /* simétrico: el barreno espejo del contorno recibe su ayuda en el mismo paso */
+      var m=cn.filter(function(h){return hecho.indexOf(h)<0&&Math.abs(h.y-w.y)<0.02&&Math.abs((h.x-cx)+(w.x-cx))<0.02})[0];poner(w);if(m&&vIn(m)>Vlim){hecho.push(m);poner(m)}}})();
   var tCob=(+d.malla.kCob||0.72)*Math.sqrt(ml.B*ml.E),paso=0.05,cand=[],md=[];
-  for(var cyy=0.15+ml.B*0.55;cyy<g.H;cyy+=paso)for(var cxx=-g.W/2;cxx<=g.W/2;cxx+=paso){if(!dentro(g,cxx,cyy,mInt)||enCuele(cxx,cyy))continue;cand.push([cxx,cyy])}
+  var nArea=0,nCnt=0;for(var cyy=0.15+ml.B*0.55;cyy<g.H;cyy+=paso)for(var cxx=-g.W/2;cxx<=g.W/2;cxx+=paso){if(!dentro(g,cxx,cyy,mInt))continue;if(!enNucleo(cxx,cyy))nArea++;if(!enCuele(cxx,cyy,0.25))nCnt++;if(enCuele(cxx,cyy))continue;cand.push([cxx,cyy])}
+  /* cantidad de destroza = el mayor de: (a) área libre fuera de la zona del cuele / (B·E), que reparte bien la malla, y
+     (b) área fuera del núcleo / (B·E) menos las ayudas exteriores, que impide que la cantidad baje cuando el cuele crece */
+  var nDes=Math.max(Math.round(nCnt*paso*paso/(ml.B*ml.E)),Math.round(nArea*paso*paso/(ml.B*ml.E))-nExt,0)-nHelp;
   cand.forEach(function(c2,k){var m=1e9;holes.forEach(function(h){var dd2=Math.hypot(h.x-c2[0],h.y-c2[1]);if(dd2<m)m=dd2});md[k]=m});
-  for(var it=0;it<200&&cand.length;it++){var bi=-1,bv=0;for(var k2=0;k2<cand.length;k2++)if(md[k2]>bv){bv=md[k2];bi=k2}
-    if(bi<0||bv<tCob)break;var px=cand[bi][0],py=cand[bi][1];holes.push({x:px,y:py,t:'destrozo',g:'Destrozo',r:Math.hypot(px-cx,py-cy)});
+  for(var it=0;it<nDes&&cand.length;it++){var bi=-1,bv=0;for(var k2=0;k2<cand.length;k2++)if(md[k2]>bv){bv=md[k2];bi=k2}
+    if(bi<0||bv<0.5*tCob)break;var px=cand[bi][0],py=cand[bi][1];holes.push({x:px,y:py,t:'destrozo',g:'Destrozo',r:Math.hypot(px-cx,py-cy)});
     for(var k3=0;k3<cand.length;k3++){var dq=Math.hypot(cand[k3][0]-px,cand[k3][1]-py);if(dq<md[k3])md[k3]=dq}}
   if(d.sequia==='izq'||d.sequia==='der'){var sx=(d.sequia==='izq'?-1:1)*(g.W/2-margen-0.25);holes.push({x:sx,y:0.15+0.35,t:'sequia',g:'Sequía'})}
+  /* barrenos duplicados: dos barrenos de grupos distintos a menos de dMin se reducen a uno (se conserva el de mayor prioridad:
+     cuele > sequía > zapatera > contorno > ayudas exteriores del cuele > destrozo). Así el conteo es el mismo en el esquema, la carga, los costos y el PDF. */
+  var PRI={arranque:5,sequia:4,zapatera:3,contorno:2.5,destrozo:1},pri=function(h){return h.t==='arranque'&&h.sec>=3?2:(PRI[h.t]||0)},dMin=Math.max(0.25,0.4*Math.min(ml.B,ml.E)),quitar=[];
+  holes.forEach(function(a,i){if(a.t==='alivio'||quitar.indexOf(a)>=0)return;for(var j=i+1;j<holes.length;j++){var b=holes[j];if(b.t==='alivio'||quitar.indexOf(b)>=0||(a.t==='arranque'&&b.t==='arranque'))continue;
+    if(Math.hypot(a.x-b.x,a.y-b.y)<((a.ayu||b.ayu)?Math.min(dMin,a.ayu||b.ayu):dMin)){var pa=pri(a),pb=pri(b);if(pb>pa){quitar.push(a);return}quitar.push(b)}}});
+  if(quitar.length)holes=holes.filter(function(h){return quitar.indexOf(h)<0});var nDup=quitar.length;
   // capas de destrozo por distancia al corte
   // capas de destrozo por propagación de cara libre: sale cuando ya detonó un vecino a menos de 2·max(B,E)
   var des=holes.filter(function(h){return h.t==='destrozo'}),lim2=2*Math.max(ml.B,ml.E),hechos=holes.filter(function(h){return h.t==='arranque'||h.t==='alivio'}),capas=0,pend=des.slice();
@@ -246,7 +286,8 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
   var periodos=Object.keys(porP).map(function(k){var o=porP[k];o.grupo=Object.keys(o.grupos).join(' + ');delete o.grupos;return o}).sort(function(a,b){return a.p-b.p});
   var res={zonasH:zonasH,cR:CR,c:c,cbar:cbar,cUser:cU!=null,Bmax:Bmax,errP:errP,f:f,d:d,prod:ex,A:A,perim:perimetro(g),av:av,vol:vol,ton:ton,kr:kr,q:q,Bsug:Bsug,corte:C,phiEq:corteAvance(d.corte.dAliv,d.corte.nAliv).phiEq,
     Lmax:corteAvance(d.corte.dAliv,d.corte.nAliv).Lmax,holes:holes,nCarg:cargados.length,nAl:nAl,kg:kg,fc:vol?kg/vol:0,pf:ton?kg/ton:0,
-    perfM:holes.length*g.L,periodos:periodos,cy:cy,cx:cx};
+    perfM:holes.length*g.L,periodos:periodos,cy:cy,cx:cx,nDup:nDup};
+  if(C.cuna)res.Lmax=C.cuna.Lmax;
   res.fcObjANFO=(14/A+0.8)*kr*kr/0.84;res.fcObj=res.fcObjANFO/((ex.rws||100)/100);res.energia=kg*3.7*ex.rws/100;
   analizar(res);costos(res);return res}
 
@@ -306,14 +347,14 @@ function analizar(R){var d=R.d,v=d.vibr,ml=d.malla,g=d.geom;
   if(R.d.malla.acoplPide)chk(false,true,'Acoplamiento limitado a '+r2(R.d.malla.acopl)+': un cartucho de '+R.prod.cart[0]+'" atacado no llena un barreno de Ø'+R.d.malla.d+' mm (pediste '+r2(R.d.malla.acoplPide)+'). Carga lineal real '+r2(R.q)+' kg/m.','Usa un cartucho más grueso, explosivo a granel o un barreno más chico si necesitas más energía.','acopl');
   chk(R.contorno.ratio<=2,true,'Carga lineal del contorno '+r2(qC)+' kg/m; mínimo de recorte 90·d² = '+r2(qMin)+' kg/m ('+r2(R.contorno.ratio)+'×).',R.contorno.ratio>2?'Para voladura controlada baja la carga de contorno a ≈ '+R.contorno.pctSug+' % o usa cartuchos desacoplados / explosivo de baja densidad.':'','cont');
   if(R.contorno.EV)chk(R.contorno.EV>=0.6&&R.contorno.EV<=1.0,true,'Relación espaciamiento / burden del contorno E/V = '+r2(R.contorno.EV)+' (E '+r2(espC2)+' m, V medido '+r2(Vm)+' m). Rango de recorte 0,6–1,0.','Ajusta el burden de la fila vecina al contorno.','cont');
-  chk(!(R.phiEq>0.25||R.phiEq<0.05),true,'Alivio equivalente '+Math.round(R.phiEq*1000)+' mm'+(R.phiEq>0.25||R.phiEq<0.05?': fuera del rango de la fórmula de Holmberg (50–250 mm); el avance máximo se limita y debe validarse en campo.':', dentro del rango de la fórmula de avance.'),'','corte');
+  if(!R.corte.cuna)chk(!(R.phiEq>0.25||R.phiEq<0.05),true,'Alivio equivalente '+Math.round(R.phiEq*1000)+' mm'+(R.phiEq>0.25||R.phiEq<0.05?': fuera del rango de la fórmula de Holmberg (50–250 mm); el avance máximo se limita y debe validarse en campo.':', dentro del rango de la fórmula de avance.'),'','corte');
   var bd=ml.B/(ml.d/1000);chk(bd>=18&&bd<=32,bd>=14&&bd<=38,'Relación burden/diámetro '+Math.round(bd)+'×. Ideal 18–32×.','Ajusta el burden o el diámetro.','B');
   var eb=ml.E/ml.B;chk(eb>=1.0&&eb<=1.5,eb>=0.85&&eb<=1.7,'Relación espaciamiento/burden '+r2(eb)+'. Ideal 1.0–1.5.','Acerca espaciamiento y burden.','E');
   var tc=ml.taco/(ml.d/1000);chk(tc>=10&&tc<=22,tc>=7&&tc<=28,'Taco/diámetro '+Math.round(tc)+'×. Ideal 10–22× (evita soplado y bancos).','Ajusta el taco.','taco');
   var dB=(ml.B-R.Bsug)/R.Bsug*100;chk(Math.abs(dB)<=15,Math.abs(dB)<=30,'Burden '+r2(ml.B)+' m contra sugerido '+r2(R.Bsug)+' m ('+(dB>0?'+':'')+Math.round(dB)+' %).','Usa «Aplicar sugerido».','B');
   var fcLo=R.fcObj*0.7,fcHi=R.fcObj*1.3;chk(R.fc>=fcLo&&R.fc<=fcHi,R.fc>=fcLo*0.85&&R.fc<=fcHi*1.15,'Factor de carga '+r2(R.fc)+' kg/m³. Objetivo para esta roca '+r2(fcLo)+'–'+r2(fcHi)+' kg/m³.','Revisa malla, carga de contorno o explosivo.','fc');
   chk(g.eff>=88,g.eff>=80,'Eficiencia de avance esperada '+g.eff+' %. Objetivo ≥ 88 %.','Mejora paralelismo y el corte.','eff');
-  chk(R.Lmax>=g.L,R.Lmax>=g.L*0.9,'Avance máximo que permite el corte: '+r2(R.Lmax)+' m (alivio equivalente '+Math.round(R.phiEq*1000)+' mm) contra '+r2(g.L)+' m perforados.','Agrega o agranda los alivios, o acorta la perforación.','corte');
+  chk(R.Lmax>=g.L,R.Lmax>=g.L*0.9,'Avance máximo que permite el corte: '+r2(R.Lmax)+' m ('+(R.corte.cuna?'boca de la cuña en '+r2(g.W)+' m de ancho':'alivio equivalente '+Math.round(R.phiEq*1000)+' mm')+') contra '+r2(g.L)+' m perforados.',R.corte.cuna?'Acorta la perforación o usa un quemado con alivios.':'Agrega o agranda los alivios, o acorta la perforación.','corte');
   chk(sinCara===0,sinCara<=2,sinCara?sinCara+' barrenos sin cara libre cercana.':'Todos los barrenos salen hacia una cara libre.','Revisa la secuencia o la malla.','sec');
   chk(R.ppv<=v.lim,R.ppv<=v.lim*1.2,'Vibración estimada '+Math.round(R.ppv)+' mm/s a '+v.dist+' m con '+r2(kr.nom)+' kg por retardo. Límite '+v.lim+' mm/s.','Reparte la carga en más retardos.','vib');
   chk(R.dano.sobre<=0.15,R.dano.sobre<=0.3,'Sobreexcavación estimada por daño: '+r2(R.dano.sobre)+' m.','Baja la carga de contorno o usa explosivo de contorno.','dano');
@@ -331,7 +372,7 @@ function costos(R){var c=R.d.costos,ex=R.prod,nC=R.nCarg,nA=R.nAl,L=R.d.geom.L;
     ['Mano de obra','Carguío y amarre',nC*c.manoMin/60,'h-h',c.manoHH]];
   var tot=0;it.forEach(function(i){i[5]=i[2]*i[4];tot+=i[5]});
   R.costo={items:it,total:tot,porT:R.ton?tot/R.ton:0,porM:R.av?tot/R.av:0,porM3:R.vol?tot/R.vol:0,porKg:R.kg?tot/R.kg:0}}
-function sensibilidad(d,cat){var out=[];for(var f=0.7;f<=1.301;f+=0.1){var dd=JSON.parse(JSON.stringify(d));var eb=d.malla.E/d.malla.B;dd.malla.B=d.malla.B*f;dd.malla.E=dd.malla.B*eb;
+function sensibilidad(d,cat){var out=[],b0=disenar(d,cat).d.malla;for(var f=0.7;f<=1.301;f+=0.1){var dd=JSON.parse(JSON.stringify(d));var eb=b0.E/b0.B;dd.malla.auto=false;dd.malla.B=b0.B*f;dd.malla.E=dd.malla.B*eb;
   var R=disenar(dd,cat);out.push({f:f,B:dd.malla.B,usdT:R.costo.porT,fc:R.fc,ok:R.fc>=R.fcObj*0.7&&R.fc<=R.fcObj*1.3})}return out}
 function comparar(d,cat){cat=cat||CATALOGO;return cat.map(function(p){var dd=JSON.parse(JSON.stringify(d));dd.exp.id=p.id;var R=disenar(dd,cat);
   return {p:p,kg:R.kg,fc:R.fc,Bsug:R.Bsug,exp:R.costo.items[0][5],total:R.costo.total,usdT:R.costo.porT,apto:!(d.roca.agua!=='seco'&&(p.agua==='Nula'||(d.roca.agua==='inundado'&&p.agua==='Baja')))}}).sort(function(a,b){return a.usdT-b.usdT})}

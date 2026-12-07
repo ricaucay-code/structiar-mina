@@ -48,9 +48,9 @@ function esquemas(R,o){o=o||{};var c=R.d.costos||{},pE=+c.detElec||22,pN=+c.det|
 
 /* ---------- 3) recomendador del siguiente disparo ---------- */
 /* pred: function(design, R) → {sobre:{v,lo,hi}|null, eff:{v,lo,hi}|null} (modelo de la mina) o null */
-function recomendar(d,cat,pred,o){o=o||{};var E=E0(),base=E.disenar(d,cat),pb=pred?pred(d,base):null,cand=[],B0=+d.malla.B,EB=(+d.malla.E)/B0,c0=+d.malla.contornoPct;
+function recomendar(d,cat,pred,o){o=o||{};var E=E0(),base=E.disenar(d,cat),pb=pred?pred(d,base):null,cand=[],B0=+base.d.malla.B,EB=(+base.d.malla.E)/B0,c0=+d.malla.contornoPct;
   var pcts=[];for(var p=10;p<=100;p+=10)pcts.push(p);if(base.contorno)pcts.push(base.contorno.pctSug);
-  var fB=[0.9,1,1.1];pcts.forEach(function(pc){fB.forEach(function(f){var dd=JSON.parse(JSON.stringify(d));dd.malla.contornoPct=clamp(Math.round(pc),5,100);dd.malla.B=Math.round(B0*f*20)/20;dd.malla.E=Math.round(dd.malla.B*EB*20)/20;
+  var fB=[0.9,1,1.1];pcts.forEach(function(pc){fB.forEach(function(f){var dd=JSON.parse(JSON.stringify(d));dd.malla.contornoPct=clamp(Math.round(pc),5,100);dd.malla.auto=false;dd.malla.B=Math.round(B0*f*20)/20;dd.malla.E=Math.round(dd.malla.B*EB*20)/20;
     var r;try{r=E.disenar(dd,cat)}catch(e){return}var pp=pred?pred(dd,r):null,ok=r.ppv<=Math.max(d.vibr.lim,base.ppv)*1.001&&r.Lmax>=Math.min(dd.geom.L,base.Lmax)*0.999&&r.sinCara<=base.sinCara&&r.contorno.ratio>=1;
     var fcOk=r.fc>=r.fcObj*0.7&&r.fc<=r.fcObj*1.3,contOk=r.contorno.ratio<=2.2;
     var score=(pp&&pp.sobre?pp.sobre.v:(contOk?0:10)+Math.abs(r.fc/r.fcObj-1)*20)+(pp&&pp.eff?Math.max(0,88-pp.eff.v)*1.5:(fcOk?0:15))+r.costo.porM/40;
