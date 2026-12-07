@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Constante de roca c con Q y RCS</title>
+<meta name="description" content="Preprint: una constante de roca de Langefors función del índice Q de Barton y de la resistencia a compresión simple.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#141414,#e9eef0);--mut:light-dark(#4f5b61,#a9b6bc);--red:light-dark(#c4100a,#ff6a5f);--sl:light-dark(#2e6f8e,#6fb3d3);--pan:light-dark(#eef3f5,#18262d);--rule:light-dark(#d3dadd,#2c3b42)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.62 "Source Serif 4",Georgia,serif;overflow-x:clip}
+main{max-width:780px;margin:0 auto;padding:40px max(5vw,16px,env(safe-area-inset-left,0px)) 64px max(5vw,16px,env(safe-area-inset-right,0px))}
+.pre{font:600 13px/1.4 Inter,sans-serif;color:var(--red);margin-bottom:12px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.015em;margin:0 0 12px}
+.en{color:var(--mut);font-style:italic;margin:0 0 16px}
+.meta{font:14px/1.5 Inter,sans-serif;color:var(--mut);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:10px 0;margin-bottom:22px}
+h2{font-size:23px;margin:34px 0 10px;letter-spacing:-.01em}
+h3{font-size:18px;margin:22px 0 6px}
+p{margin:0 0 13px}
+.abs{background:var(--pan);padding:16px 18px;margin:0 0 14px}
+.abs p:last-child{margin:0}
+.kw{font:14px Inter,sans-serif;color:var(--mut)}
+.eq{font-size:19px;text-align:center;margin:14px 0;padding:10px;background:var(--pan);overflow-wrap:anywhere}
+.eq span{float:right;color:var(--mut);font-size:15px}
+.scroll{overflow-x:auto;margin:10px 0 6px}
+table{border-collapse:collapse;width:100%;font:14px/1.4 Inter,sans-serif;font-variant-numeric:tabular-nums}
+th,td{padding:6px 7px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{border-bottom:2px solid var(--ink)}
+caption{caption-side:top;text-align:left;font:600 14px Inter,sans-serif;padding-bottom:6px}
+.cap{font:14px/1.45 Inter,sans-serif;color:var(--mut);margin-bottom:18px}
+.fig{position:relative;height:340px;margin-top:8px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.bars div{display:grid;grid-template-columns:4.5em minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;font:13px Inter,sans-serif;margin:4px 0}
+.bars i{display:block;height:14px;background:var(--red)}.bars i.s{background:var(--sl)}
+.ref p{padding-left:1.6em;text-indent:-1.6em;font-size:15px}
+.note{font:14px/1.5 Inter,sans-serif;color:var(--mut)}
+a{color:var(--sl)}
+@media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:5px 4px}.eq{font-size:16px}.eq span{float:none;display:block}}
+</style></head><body><main>
+<div class="pre">Preprint · versión 1 · diciembre de 2026 · sin revisión por pares</div>
+<h1>Una constante de roca de Langefors en función del índice Q de Barton y de la resistencia a compresión simple: formulación, consistencia física y protocolo de validación</h1>
+<p class="en">A Langefors rock constant as a function of Barton's Q-index and uniaxial compressive strength: formulation, physical consistency and validation protocol</p>
+<div class="meta">Autores y afiliación: se completan antes del envío a revista. Contacto a través de la aplicación STRUCTIAR Mina. Código y resultados reproducibles en <code>ciencia/constante-c/</code>.</div>
+
+<h2>Resumen</h2>
+<div class="abs">
+<p>La constante de roca c de Langefors y Kihlström gobierna el burden y la carga en el diseño de voladuras de frentes y bancos, pero en la práctica se asume (c ≈ 0,4 kg/m³) o se calibra por prueba y error. Se analiza una propuesta empírica previa que estima c̄ = c + 0,05 a partir del índice Q de Barton y de la resistencia a compresión simple (RCS), c̄ = 0,1257·e<sup>0,0109·Q</sup> + 0,11·ln(RCS). Se muestra que reproduce bien el efecto de la RCS pero que el término de Q aporta menos del 3 % para Q ≤ 10 y diverge para Q &gt; 137. Se propone una ley de potencias c̄ = 0,635·(Q/10)<sup>0,08</sup>·(RCS/90)<sup>0,20</sup>, acotada a 0,20–1,00, cuyos exponentes se ajustan a tres fuentes independientes (la propuesta previa, un estimador RMR–RCS y el modelo de fragmentación Kuz-Ram con el índice de Lilly) y respetan el techo energético Q<sub>c</sub><sup>1/3</sup> que se deduce de las correlaciones de Barton (2002). En 235 diseños de un motor de cálculo Holmberg–Langefors, la nueva forma no produce valores fuera de rango (la previa: 45) y sitúa el 80 % de los diseños dentro del rango bibliográfico de número de barrenos (la previa: 53 %). Un estudio de simulación con minas virtuales indica que se requieren unas 160 voladuras de 8 minas para estimar los exponentes con un intervalo de ±0,03, que el error de medición de Q atenúa el exponente de Q en 10–15 %, y que un estimador central debe aplicarse con un factor de diseño de 1,2 para limitar la sub-carga al 15 %. Se presenta un protocolo de validación de campo con consentimiento informado de las minas participantes.</p>
+</div>
+<p class="kw"><b>Palabras clave:</b> constante de roca; Langefors; índice Q; resistencia a compresión simple; diseño de voladuras; túneles y galerías; minería subterránea.</p>
+
+<h2>1. Introducción</h2>
+<p>En la fórmula de Langefors y Kihlström (1963) el burden máximo depende de la concentración de carga, de la potencia del explosivo, de la fijación, de la relación espaciamiento/burden y de una constante de roca c, definida como la carga necesaria para arrancar un metro cúbico de roca en condiciones de referencia. Holmberg (1982) extendió el método a túneles y galerías. El valor c = 0,4 kg/m³, obtenido en granito sueco, se usa con frecuencia fuera del contexto en que se calibró; el propio Langefors indicó valores de 0,6–0,7 para roca irregular o heterogénea.</p>
+<p>Las clasificaciones geomecánicas, en particular el índice Q (Barton et al., 1974) y el RMR (Bieniawski, 1976), se registran de forma rutinaria en mina. Relacionar c con estos parámetros permitiría diseñar la malla de perforación desde datos que ya existen. Este trabajo (i) diagnostica una propuesta previa, (ii) formula una alternativa con base física, (iii) la contrasta con un motor de diseño y (iv) establece cómo validarla con voladuras reales.</p>
+
+<h2>2. Propuesta previa (v1) y diagnóstico</h2>
+<div class="eq">c̄ = 0,1257·e<sup>0,0109·Q</sup> + 0,11·ln(RCS) <span>(1)</span></div>
+<p>Con Q = 10 y RCS = 90 MPa, (1) da c̄ = 0,635. Las elasticidades ∂ln c̄/∂ln Q y ∂ln c̄/∂ln RCS evaluadas con RCS = 90 MPa se resumen en la Tabla 1. El término de Q vale 0,126–0,140 entre Q = 0,01 y 10, de modo que en ese intervalo, que cubre la mayor parte de la roca de mina subterránea, c̄ depende casi solo de la RCS; Q supera el 5 % de influencia desde Q ≈ 21. Para Q &gt; 137, c̄ excede 1,05 y crece sin límite (c̄ = 10,3 con Q = 400). Además, Q abarca seis órdenes de magnitud y las correlaciones establecidas lo usan en escala logarítmica (Barton, 2002; Bieniawski, 1976). La sensibilidad a la RCS (0,17), en cambio, es coherente con las otras fuentes analizadas.</p>
+<div class="scroll"><table><caption>Tabla 1. Elasticidades de la ecuación (1), RCS = 90 MPa</caption>
+<thead><tr><th>Q</th><th>∂ln c̄/∂ln Q</th><th>∂ln c̄/∂ln RCS</th></tr></thead>
+<tbody><tr><td>1</td><td>0,002</td><td>0,177</td></tr><tr><td>10</td><td>0,024</td><td>0,173</td></tr><tr><td>100</td><td>0,469</td><td>0,127</td></tr></tbody></table></div>
+
+<h2>3. Marco físico</h2>
+<p>Se interpreta c como una demanda de energía específica que depende de la resistencia del material intacto y de la fábrica del macizo. Barton (2002) combina ambas en Q<sub>c</sub> = Q·RCS/100 y propone E<sub>m</sub> ≈ 10·Q<sub>c</sub><sup>1/3</sup> GPa y σ<sub>cm</sub> ≈ 5·γ·Q<sub>c</sub><sup>1/3</sup> MPa. La densidad de energía de deformación en la rotura del macizo resulta</p>
+<div class="eq">u = σ<sub>cm</sub>² / (2E<sub>m</sub>) ∝ Q<sub>c</sub><sup>1/3</sup> <span>(2)</span></div>
+<p>Si toda la energía útil se invirtiera en llevar el macizo a la rotura, c escalaría como Q<sub>c</sub><sup>1/3</sup>; los exponentes de Q y de RCS tienen así una cota superior de 1/3. En una voladura real parte de la energía se disipa por las discontinuidades (venteo de gases, reflexiones), por lo que se esperan exponentes menores.</p>
+<p>Una segunda vía es el modelo Kuz-Ram (Cunningham, 1983, 1987): X<sub>50</sub> = A·K<sup>−0,8</sup>·Q<sub>e</sub><sup>1/6</sup>·(115/RWS)<sup>19/20</sup>. Para una fragmentación objetivo fija, K ∝ A<sup>1,25</sup>, con el factor de roca A = 0,06·(RMD + JF + RDI + HF) de Lilly (1986). Una tercera fuente es el estimador del motor de cálculo usado (c = 0,4·K<sub>r</sub>², con K<sub>r</sub> función de RMR y RCS), expresado en Q mediante RMR = 9·ln Q + 44.</p>
+
+<h2>4. Métodos</h2>
+<h3>4.1 Ajuste multifuente</h3>
+<p>Se ajustó ln c̄ = ln c̄<sub>0</sub> + α·ln(Q/10) + β·ln(RCS/90) por mínimos cuadrados a 221 puntos por fuente (Q 0,1–40; RCS 20–250 MPa), normalizando cada fuente a su valor en el punto de referencia (Q = 10, RCS = 90 MPa). Los intervalos de confianza al 90 % se obtuvieron por bootstrap (2000 réplicas, remuestreo de fuentes y de puntos; Efron y Tibshirani, 1993). Las correspondencias RMR–Q y RMD/JF–Q son aproximaciones con dispersión conocida; se usan para estimar sensibilidades relativas, no valores absolutos.</p>
+<h3>4.2 Contraste con el motor de diseño</h3>
+<p>Se generaron 235 diseños por modelo (secciones de 2,4, 3,5 y 5 m; RCS 20–250 MPa; Q 0,01–1000; barridos adicionales de RCS 10–300 MPa), con malla automática Holmberg–Langefors. Se registró la monotonía (una roca mejor no debe dar menos barrenos), los saltos bruscos, los valores fuera de rango y la proporción de diseños dentro de N = P/dt + c·S ± 25 %.</p>
+<h3>4.3 Estudio de simulación</h3>
+<p>Se simularon minas virtuales (no son datos de campo) con Q y RCS log-normales por mina, un efecto aleatorio de mina (σ<sub>ln</sub> = 0,10), variabilidad de campo (σ<sub>ln</sub> = 0,15) y errores de medición en Q (σ<sub>ln</sub> = 0,40, un factor típico de 1,5) y en RCS (σ<sub>ln</sub> = 0,20). Se usaron cuatro modelos "verdaderos", todos con c̄ = 0,635 en el punto de referencia: T1 ley de potencias propuesta, T2 Kuz-Ram/Lilly, T3 estimador RMR–RCS y T4 forma de (1) truncada en Q = 100. Se evaluaron dos tipos de dato de campo: (a) c̄ despejada de voladuras exitosas y (b) una respuesta binaria (la carga de diseño alcanzó o no: avance ≥ 90 % sin tacos), ajustada por máxima verosimilitud con un modelo probit. Los ajustes no lineales usaron el método de Nelder y Mead (1965).</p>
+
+<h2>5. Resultados</h2>
+<h3>5.1 Exponentes</h3>
+<div class="scroll"><table><caption>Tabla 2. Exponentes por fuente y conjunto</caption>
+<thead><tr><th>Fuente</th><th>α (Q)</th><th>β (RCS)</th><th>R²</th></tr></thead>
+<tbody><tr><td>Ecuación (1)</td><td>0,013</td><td>0,184</td><td>0,98</td></tr><tr><td>Estimador RMR–RCS</td><td>0,080</td><td>0,141</td><td>1,00</td></tr><tr><td>Kuz-Ram / Lilly</td><td>0,147</td><td>0,275</td><td>0,92</td></tr><tr><th>Conjunto</th><th>0,080</th><th>0,200</th><th>0,71</th></tr><tr><td>IC 90 % (bootstrap)</td><td>0,033–0,128</td><td>0,150–0,255</td><td></td></tr></tbody></table></div>
+<p>Cada fuente sigue una ley de potencias con R² de 0,92 a 1,00; el R² conjunto (0,71) refleja la discrepancia entre fuentes. Ambos exponentes quedan por debajo de la cota 1/3 de (2). Redondeando y manteniendo el valor de referencia de (1):</p>
+<div class="eq">c̄ = 0,635 · (Q/10)<sup>0,08</sup> · (RCS/90)<sup>0,20</sup>, &nbsp;0,20 ≤ c̄ ≤ 1,00 <span>(3)</span></div>
+<p>con Q en 0,001–1000 y RCS en 5–300 MPa. La Figura 1 compara (1) y (3).</p>
+<div class="fig" id="f1"></div>
+<p class="cap">Figura 1. c̄ en función de Q para RCS = 30, 90 y 250 MPa. Línea continua: ecuación (3). Discontinua: ecuación (1). Banda: rango práctico 0,20–1,00.</p>
+
+<h3>5.2 Contraste con el motor de diseño</h3>
+<div class="scroll"><table><caption>Tabla 3. 235 diseños por modelo</caption>
+<thead><tr><th>Modelo</th><th>Monotonía rota</th><th>Saltos</th><th>Fuera de rango</th><th>c̄ mín–máx</th><th>En rango bibliográfico</th></tr></thead>
+<tbody><tr><td>Ecuación (3)</td><td>0</td><td>0</td><td>0</td><td>0,27–1,06</td><td>80 %</td></tr><tr><td>Ecuación (1)</td><td>0</td><td>7</td><td>45</td><td>0,48–1,58</td><td>53 %</td></tr><tr><td>Estimador RMR–RCS</td><td>0</td><td>0</td><td>0</td><td>0,25–0,77</td><td>71 %</td></tr></tbody></table></div>
+<p class="cap">El máximo de 1,06 en (3) proviene de la corrección de Langefors para burden corto (c̄ = c + 0,07/B). La ecuación (1) se acotó a 1,50 en el motor; sin cota alcanza 6810.</p>
+
+<h3>5.3 Simulación</h3>
+<div class="scroll"><table><caption>Tabla 4. Recuperación de α = 0,08 y β = 0,20 (verdad T1, 60 réplicas)</caption>
+<thead><tr><th>Voladuras (minas)</th><th>α, dato directo</th><th>β, dato directo</th><th>α, dato binario</th><th>β, dato binario</th></tr></thead>
+<tbody>
+<tr><td>20 (2)</td><td>0,069 [−0,017; 0,148]</td><td>0,152 [−0,003; 0,359]</td><td>0,071 [−0,058; 0,183]</td><td>0,121 [−0,167; 0,406]</td></tr>
+<tr><td>40 (2)</td><td>0,079 [0,005; 0,127]</td><td>0,171 [−0,007; 0,277]</td><td>0,080 [−0,036; 0,133]</td><td>0,163 [−0,035; 0,326]</td></tr>
+<tr><td>80 (4)</td><td>0,075 [0,027; 0,121]</td><td>0,155 [0,079; 0,268]</td><td>0,070 [0,009; 0,129]</td><td>0,181 [0,001; 0,315]</td></tr>
+<tr><td>160 (8)</td><td>0,075 [0,051; 0,102]</td><td>0,186 [0,089; 0,244]</td><td>0,071 [0,037; 0,111]</td><td>0,187 [0,060; 0,261]</td></tr>
+<tr><td>320 (16)</td><td>0,073 [0,059; 0,091]</td><td>0,188 [0,146; 0,243]</td><td>0,071 [0,043; 0,096]</td><td>0,176 [0,124; 0,237]</td></tr></tbody></table></div>
+<p class="cap">Mediana [percentiles 5 y 95]. El sesgo hacia abajo de α (≈ 0,073) es la atenuación por error de medición de Q (Tabla 6).</p>
+<div class="scroll"><table><caption>Tabla 5. Error de predicción fuera de muestra (RMSE en ln c̄, validación cruzada por mina)</caption>
+<thead><tr><th>Verdad simulada</th><th>(3) fija</th><th>(1) fija</th><th>forma (3) reajustada</th><th>forma (1) reajustada</th></tr></thead>
+<tbody><tr><td>T1 ley de potencias</td><td>0,184</td><td>0,225</td><td>0,192</td><td>0,235</td></tr><tr><td>T2 Kuz-Ram / Lilly</td><td>0,221</td><td>0,288</td><td>0,216</td><td>0,304</td></tr><tr><td>T3 RMR–RCS</td><td>0,197</td><td>0,235</td><td>0,198</td><td>0,226</td></tr><tr><td>T4 forma (1)</td><td>0,228</td><td>0,188</td><td>0,196</td><td>0,199</td></tr></tbody></table></div>
+<p>La forma (3) predice mejor en tres de las cuatro verdades; cuando la verdad es la propia forma (1), la forma (3) reajustada queda a la par (0,196 frente a 0,199). El piso de error ≈ 0,18 corresponde a la variabilidad de campo y de mina impuesta.</p>
+<div class="scroll"><table><caption>Tabla 6. Atenuación del exponente α por error de medición de Q</caption>
+<thead><tr><th>σ<sub>ln</sub> del error en Q</th><th>Factor típico</th><th>α estimado</th><th>α estimado / real</th></tr></thead>
+<tbody><tr><td>0</td><td>1,0</td><td>0,082</td><td>1,02</td></tr><tr><td>0,2</td><td>1,2</td><td>0,074</td><td>0,93</td></tr><tr><td>0,4</td><td>1,5</td><td>0,070</td><td>0,88</td></tr><tr><td>0,6</td><td>1,8</td><td>0,068</td><td>0,85</td></tr></tbody></table></div>
+<h3>5.4 Consecuencia en el diseño y factor de diseño</h3>
+<p>Un estimador central sub-carga, por construcción, una fracción importante de las voladuras cuando existe variabilidad de campo. Con los supuestos de la sección 4.3, (3) aplicada sin factor deja con carga insuficiente (c̄ de diseño &lt; 0,9 c̄ real) el 27–40 % de las voladuras, frente al 15–25 % de (1), que sobreestima c̄ en promedio; a cambio, (1) yerra más el número de barrenos (error medio 7–12 % frente a 7–8 %). La Figura 2 muestra el compromiso al aplicar un factor sobre (3).</p>
+<div class="bars" id="f2"></div>
+<p class="cap">Figura 2. Factor aplicado sobre (3): voladuras sub-cargadas (rojo) y barrenos adicionales respecto al diseño con la c̄ real (azul), 480 voladuras simuladas de las cuatro verdades.</p>
+
+<h2>6. Discusión</h2>
+<p><b>Forma frente a nivel.</b> El estudio respalda la forma de (3): exponentes positivos, menores que la cota energética y coherentes entre fuentes. El nivel absoluto (0,635 en Q = 10, RCS = 90 MPa) se tomó de la propuesta previa. Para un granito como el de Langefors (Q ≈ 40, RCS ≈ 180 MPa, valores supuestos), (3) da c̄ ≈ 0,82, frente a 0,45 de la calibración sueca. La diferencia puede deberse a diámetros pequeños, a explosivos de menor potencia o a criterios de éxito distintos, pero solo los datos de campo pueden fijar c̄<sub>0</sub>.</p>
+<p><b>Uso en diseño.</b> Mientras no exista calibración local, se recomienda diseñar con c̄<sub>d</sub> = 1,2·c̄, que limita la sub-carga al 15 % con un 6 % más de barrenos en la simulación. Con calibración por mina, la variabilidad residual baja y el factor puede reducirse.</p>
+<p><b>Medición de Q.</b> El error de medición de Q atenúa α en 10–15 % con errores habituales. Se recomienda registrar Q con mapeos repetidos o por dos geólogos y corregir el exponente por regresión con error en las variables (Fuller, 1987).</p>
+<p><b>Limitaciones.</b> (i) No se usaron datos de voladura reales; los resultados de las secciones 5.3–5.4 dependen de los supuestos de simulación. (ii) Las correspondencias RMR–Q y RMD/JF–Q introducen incertidumbre en las fuentes. (iii) El motor de diseño usado es una implementación propia del método Holmberg–Langefors. (iv) No se consideró la orientación de las discontinuidades respecto al frente.</p>
+
+<h2>7. Protocolo de validación de campo</h2>
+<p>Las minas participantes registran, con consentimiento informado y de forma anónima, cada disparo diseñado con (3): Q, RCS, RMR, estructura, diámetro, burden, espaciamiento, concentración de carga, explosivo, sección, largo perforado, avance, tacos, barrenos fallados y sobreexcavación. Se requieren al menos 160 voladuras de 8 minas (Tabla 4). El análisis combina (a) c̄ despejada de voladuras exitosas y (b) el modelo probit sobre éxito o fracaso, con efecto aleatorio de mina; se reportarán c̄<sub>0</sub>, α, β con intervalos, la validación en minas no usadas en el ajuste y la comparación con (1). La hipótesis (3) se considerará confirmada si α y β caen en 0,03–0,13 y 0,15–0,26.</p>
+<p>La aplicación STRUCTIAR Mina solicita la autorización al elegir la ecuación, permite retirarla en cualquier momento y no almacena nombres de mina, ubicaciones ni datos personales en el conjunto de investigación.</p>
+
+<h2>8. Conclusiones</h2>
+<p>La ecuación (1) capta el efecto de la RCS pero no el de Q en el rango habitual y diverge con Q alto. La ley de potencias (3) corrige ambos defectos, se apoya en tres fuentes independientes y en una cota física, mejora la coherencia de los diseños generados y es predictivamente igual o mejor que (1) en la simulación. Su nivel absoluto y sus exponentes deben confirmarse con voladuras reales siguiendo el protocolo propuesto, para lo cual se habilitó la recogida de datos con consentimiento.</p>
+
+<h2>Disponibilidad de datos y código</h2>
+<p class="note">Los scripts <code>estudio.cjs</code> y <code>simulacion.cjs</code> y sus resultados (<code>resultados.json</code>, <code>simulacion.json</code>) reproducen todas las tablas. Los datos de campo se compartirán agregados y anonimizados, según la autorización de cada mina.</p>
+<h2>Uso de herramientas de inteligencia artificial</h2>
+<p class="note">El análisis numérico, los scripts y el borrador del texto se elaboraron con asistencia de un modelo de lenguaje. Los autores revisan y asumen la responsabilidad del contenido, y verificarán cada referencia antes del envío.</p>
+
+<h2>Referencias</h2>
+<div class="ref">
+<p>Barton, N. (2002). Some new Q-value correlations to assist in site characterisation and tunnel design. <i>International Journal of Rock Mechanics and Mining Sciences</i>, 39(2), 185–216.</p>
+<p>Barton, N., Lien, R. y Lunde, J. (1974). Engineering classification of rock masses for the design of tunnel support. <i>Rock Mechanics</i>, 6(4), 189–236.</p>
+<p>Bieniawski, Z. T. (1976). Rock mass classification in rock engineering. En <i>Proceedings of the Symposium on Exploration for Rock Engineering</i>, Johannesburgo, 1, 97–106.</p>
+<p>Cunningham, C. V. B. (1983). The Kuz-Ram model for prediction of fragmentation from blasting. En <i>Proceedings of the 1st International Symposium on Rock Fragmentation by Blasting</i>, Luleå, 439–453.</p>
+<p>Cunningham, C. V. B. (1987). Fragmentation estimations and the Kuz-Ram model: four years on. En <i>Proceedings of the 2nd International Symposium on Rock Fragmentation by Blasting</i>, Keystone, 475–487.</p>
+<p>Efron, B. y Tibshirani, R. J. (1993). <i>An Introduction to the Bootstrap</i>. Chapman &amp; Hall.</p>
+<p>Fuller, W. A. (1987). <i>Measurement Error Models</i>. Wiley.</p>
+<p>Holmberg, R. (1982). Charge calculations for tunneling. En W. A. Hustrulid (Ed.), <i>Underground Mining Methods Handbook</i> (pp. 1580–1589). SME.</p>
+<p>Langefors, U. y Kihlström, B. (1963). <i>The Modern Technique of Rock Blasting</i>. Almqvist &amp; Wiksell / Wiley.</p>
+<p>Lilly, P. A. (1986). An empirical method of assessing rock mass blastability. En <i>Proceedings of the Large Open Pit Mining Conference</i>, AusIMM, 89–92.</p>
+<p>Nelder, J. A. y Mead, R. (1965). A simplex method for function minimization. <i>The Computer Journal</i>, 7(4), 308–313.</p>
+<p>Persson, P.-A., Holmberg, R. y Lee, J. (1994). <i>Rock Blasting and Explosives Engineering</i>. CRC Press.</p>
+</div>
+</main>
+<script>
+{
+const cl=(x,a,b)=>Math.max(a,Math.min(b,x)),v1=(Q,R)=>0.1257*Math.exp(0.0109*Q)+0.11*Math.log(R),v2=(Q,R)=>cl(0.635*Math.pow(Q/10,0.08)*Math.pow(R/90,0.2),0.2,1),f2=x=>x.toFixed(2).replace('.',',');
+const s=document.getElementById('f1');
+const draw=()=>{const W=s.clientWidth,H=s.clientHeight,m={l:42,r:W<520?50:76,t:12,b:36},w=W-m.l-m.r,h=H-m.t-m.b,lx=q=>m.l+(Math.log10(q)+2)/5*w,ly=c=>m.t+h-c/1.6*h;
+ let g='<rect x="'+m.l+'" y="'+ly(1)+'" width="'+w+'" height="'+(ly(0.2)-ly(1))+'" fill="var(--pan)"/>';
+ [0,0.4,0.8,1.2,1.6].forEach(c=>g+='<line x1="'+m.l+'" x2="'+(m.l+w)+'" y1="'+ly(c)+'" y2="'+ly(c)+'" stroke="var(--rule)"/><text x="'+(m.l-6)+'" y="'+(ly(c)+4)+'" text-anchor="end">'+f2(c)+'</text>');
+ [0.01,0.1,1,10,100,1000].forEach((q,i)=>{if(W<520&&i%2)return;g+='<text x="'+lx(q)+'" y="'+(m.t+h+18)+'" text-anchor="middle">'+String(q).replace('.',',')+'</text>'});
+ g+='<text x="'+(m.l+w/2)+'" y="'+(H-2)+'" text-anchor="middle">Q</text>';
+ const cur=(f,R)=>{let p='';for(let i=0;i<=200;i++){const q=Math.pow(10,-2+i*5/200),c=f(q,R);if(c>1.6){p+=(p?'L':'M')+lx(q).toFixed(1)+','+ly(1.6).toFixed(1);break}p+=(p?'L':'M')+lx(q).toFixed(1)+','+ly(c).toFixed(1)}return p};
+ [30,90,250].forEach((R,i)=>{const op=[0.55,0.8,1][i];g+='<path d="'+cur(v1,R)+'" fill="none" stroke="var(--sl)" stroke-width="2" stroke-dasharray="6 5" opacity="'+op+'"/><path d="'+cur(v2,R)+'" fill="none" stroke="var(--red)" stroke-width="3" opacity="'+op+'"/><text x="'+(m.l+w+5)+'" y="'+(ly(v2(1000,R))+4)+'">RCS '+R+'</text>'});
+ s.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Figura 1: c̄ frente a Q, ecuaciones 1 y 3">'+g+'</svg>'};
+const ro=new ResizeObserver(draw);ro.observe(s);
+const P5=[[1,42.3,-3.6],[1.1,24.6,1.4],[1.2,14.8,5.8],[1.25,11.5,8.1],[1.3,8.8,10.4],[1.4,5.2,15.6]];
+document.getElementById('f2').innerHTML='<div><b>Factor</b><b>Sub-cargadas</b><b>Barrenos extra</b></div>'+P5.map(r=>'<div><span>×'+String(r[0]).replace('.',',')+'</span><span style="display:flex;gap:6px;align-items:center"><i style="width:'+(r[1]*2)+'%"></i>'+String(r[1]).replace('.',',')+' %</span><span style="display:flex;gap:6px;align-items:center"><i class="s" style="width:'+Math.max(0,r[2])*4+'%"></i>'+String(r[2]).replace('.',',')+' %</span></div>').join('');
+}
+</script>
+</body></html>
