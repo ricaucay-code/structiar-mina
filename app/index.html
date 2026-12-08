@@ -32,6 +32,33 @@ button.pzc:hover{border-color:var(--accent)}
 .pzt td[data-l]::before{content:attr(data-l);display:block;font:600 10.5px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
 .pzt td.tc{grid-column:span var(--tcs,3)}.pzt td.tr2{grid-column:span 3}.pzt td.hm{display:none}.pzt .pzc{min-width:0}
 .pzt tr.tot{background:var(--surface2)}.pzt tr.tot th,.pzt tr.tot td{background:none}}.pzt a.pend.old{color:var(--bad)}
+.hl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hrow{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(0,3fr) minmax(150px,1.2fr);gap:10px 14px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface)}
+.hrow.sm{background:var(--surface2)}
+.hn b{display:block;font:600 14.5px var(--f-body)}.hn small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}
+.hvol{display:block;font:600 12px var(--f-body);color:var(--mute);margin-top:4px;max-width:140px}.hvol .gbar{margin-top:3px}
+.hseq{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.hc{position:relative;min-width:44px;min-height:40px;padding:4px 8px;border:1.5px dashed var(--line2);border-radius:6px;background:var(--surface);font:700 13px var(--f-mono,monospace);color:var(--mute);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:3px}
+.hc:disabled{cursor:default;opacity:.7}
+.hc i{font-style:normal;font-size:10.5px;font-weight:700}
+.hc.e-ok{border:1.5px solid var(--ok);background:var(--ok-bg,var(--surface2));color:var(--ok)}
+.hc.e-p{border:1.5px solid var(--warn);background:var(--warn-bg);color:var(--warn)}
+.hc.e-x{border:1.5px solid var(--bad);background:var(--bad-bg);color:var(--bad)}
+.hc.e-na{border:1.5px solid var(--line2);background:var(--surface2);color:var(--mute);text-decoration:line-through}
+.hc.nx{border:2px solid var(--accent);color:var(--ink);border-style:solid}
+.hc.xt{border-radius:999px}
+button.hc:hover:not(:disabled){box-shadow:0 0 0 2px var(--accent)}
+.hc.sm{min-width:0;min-height:0;padding:1px 6px;font-size:11px;cursor:default}
+.hturno{display:flex;flex-direction:column;gap:5px;font-size:13px}.hturno .lbl{font:600 10.5px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.hturno .row{gap:6px}.hmv{font:600 13px var(--f-mono,monospace)}
+.hleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--mute);margin:12px 0 0}.hleg b{color:var(--ink);font-family:var(--f-mono,monospace)}
+.hsed{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.hsc{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:6px;padding:2px 2px 2px 8px;background:var(--surface);cursor:grab}
+.hsc b{font:700 13px var(--f-mono,monospace)}.hsc small{font-size:11.5px;color:var(--mute);margin:0 4px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hsc button{border:0;background:none;min-width:30px;min-height:34px;color:var(--ink);cursor:pointer;border-radius:4px}.hsc button:hover:not(:disabled){background:var(--surface2)}.hsc button:disabled{opacity:.3}
+#mHabMsg.bad{color:var(--bad)}
+#pzDes[hidden],#pzPro[hidden]{display:none}
+@media (max-width:700px){.hrow{grid-template-columns:1fr;gap:8px}.hsc small{display:none}.hvol{max-width:none}}
 </style></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -429,10 +456,17 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
       <!-- MINA -->
       <section class="view" id="v-pizarra" hidden>
         <div class="vhead"><div><div class="eyebrow">Estado de frentes</div><h2>Pizarra de frentes</h2><p>Frente por frente, cada supervisor deja lo que hizo su turno, en qué quedó y lo que toca al siguiente. La pizarra del día se arma sola contra el plan de la semana y el mensaje de WhatsApp sale listo, con las fotos.</p></div></div>
-        <div class="stack">
+        <div class="seg" id="pzMode" role="tablist" aria-label="Tipo de pizarra"></div>
+        <div class="stack" id="pzDes">
           <div class="panel" id="pzRep"></div>
           <form class="panel" id="pzForm" hidden></form>
           <div class="panel" id="pzBoard"></div>
+        </div>
+        <div class="stack" id="pzPro" hidden>
+          <div class="panel" id="habRep"></div>
+          <form class="panel" id="habForm" hidden></form>
+          <div class="panel" id="habUni"></div>
+          <form class="panel" id="habUForm" hidden></form>
         </div>
       </section>
       <section class="view" id="v-mina" hidden>
@@ -445,6 +479,9 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
             <label class="f">Control cada (horas)<select id="mInt"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
             <label class="f">Densidad de la roca (t/m³)<input type="number" id="mDens" step="0.05" min="1"></label>
             <label class="f full">Actividades del ciclo para la pizarra (una por línea)<textarea id="mCiclo" rows="4" maxlength="800"></textarea></label>
+            <label class="f">Acrónimos de producción (uno por línea: R = Rezaga)<textarea id="mHabCod" rows="6" maxlength="1500" spellcheck="false"></textarea></label>
+            <label class="f">Tipos de unidad y su secuencia (Nombre: T, P, C, V, R)<textarea id="mHabTip" rows="6" maxlength="1500" spellcheck="false"></textarea><small class="mute" id="mHabMsg" aria-live="polite"></small></label>
+            <label class="f">Versión del plan de producción<input id="mHabPlan" maxlength="40" placeholder="Ej.: v3 · semana 49"></label>
           </div></div>
           <div class="panel" id="costPanel"><div class="ph"><h3>Costos unitarios</h3><small>USD · opcional · para el costo por metro</small></div><div class="fields">
             <label class="f">Explosivo (USD por kg)<input type="number" id="cExp" step="0.01" min="0" inputmode="decimal" placeholder="ej. 4,50"></label>
@@ -677,8 +714,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 'use strict';
 /* ================= constantes ================= */
 var LKEY='structiar-mina-v2';
-var COLL=['frentes','tareas','turnos','controles','disparos','equipos','paradas','reportes'];
-var WINDOWED={controles:1,disparos:1,paradas:1,reportes:1};
+var COLL=['frentes','tareas','turnos','controles','disparos','equipos','paradas','reportes','unidades','habil'];
+var WINDOWED={controles:1,disparos:1,paradas:1,reportes:1,habil:1};
 var DEF={nombre:'Mi mina',turnoHoras:12,inicio:7,intervalo:2,dens:2.7,demo:false};
 var COLS=[['hacer','Por hacer','var(--mute)'],['prog','Programado','#B8740F'],['curso','En curso','var(--accent)'],['hecho','Hecho','var(--ok)']];
 var TIPOS=['Avance','Producción','Sostenimiento','Mantenimiento','Seguridad','Acción','Otro'];
@@ -726,8 +763,8 @@ function wErr(e){var c=e&&e.code;
   else toast('No se pudo guardar. Revisa la conexión; se reintentará al volver la señal.');}
 function clean(o){return JSON.parse(JSON.stringify(o))}
 var IDRE=/^[A-Za-z0-9_-]{1,64}$/,CLS=/^(I|II|III|IV|V)$/;
-var NUMF={controles:['h','i','av','t','dis','min'],disparos:['turno','barra','perf','tal','talc','kg','avance','ancho','alto'],turnos:['i'],frentes:['ancho','alto','prior'],reportes:['i','pct']};
-var STRF=['nombre','titulo','tipo','resp','nota','causa','bloq','origen','fecha','frente','equipo','col','prio','estado','cierre','inicio','fin','tareaId','por','ed','act','sig','ej','queda','seg','geol','sost'];
+var NUMF={controles:['h','i','av','t','dis','min'],disparos:['turno','barra','perf','tal','talc','kg','avance','ancho','alto'],turnos:['i'],frentes:['ancho','alto','prior'],reportes:['i','pct'],unidades:['N','prior','k','n'],habil:['k']};
+var STRF=['nombre','titulo','tipo','resp','nota','causa','bloq','origen','fecha','frente','equipo','col','prio','estado','cierre','inicio','fin','tareaId','por','ed','act','sig','ej','queda','seg','geol','sost','zona','unidad'];
 function norm(c,o,id){if(!o||typeof o!=='object'||!IDRE.test(String(id)))return null;o.id=String(id);
   Object.keys(o).forEach(function(k){if(typeof o[k]==='string'&&o[k].length>2000)o[k]=o[k].slice(0,2000)});
   STRF.forEach(function(k){if(o[k]!=null&&typeof o[k]!=='string')o[k]=String(o[k]).slice(0,300)});
@@ -736,6 +773,7 @@ function norm(c,o,id){if(!o||typeof o!=='object'||!IDRE.test(String(id)))return 
   if(c==='turnos'){var p=o.plan&&typeof o.plan==='object'?o.plan:{};o.plan=Object.assign({},p,{av:num(p.av),t:num(p.t),dis:num(p.dis)})}
   if(c==='tareas'&&!COLS.some(function(x){return x[0]===o.col}))o.col='hacer';
   if(c==='frentes'){if(o.roca!=null&&!CLS.test(o.roca))delete o.roca;fixDis(o,'diseno');fixSeq(o);fixGeo(o)}
+  if(c==='unidades')fixUni(o);if(c==='habil')fixHabil(o);
   if(c==='disparos'&&o.qa!=null){if(typeof o.qa!=='object')delete o.qa;else fixDis(o.qa,'dis')}
   return o}
 /* datos anidados de otros miembros: solo números o valores de una lista cerrada (evita inyección de HTML) */
@@ -884,6 +922,23 @@ function genDemo(){
   var wk=(function(){var d=new Date(today+'T12:00:00');return addDays(today,6-(d.getDay()+6)%7)})(),wd=Math.round((new Date(wk+'T12:00:00')-new Date(today+'T12:00:00'))/864e5);
   [[0,5,8.5],[1,4,6.4],[2,3,4.2]].forEach(function(w){T('tw'+w[0],'Avance de la semana '+F[w[0]].nombre,F[w[0]].id,'Avance','prog','',wd,'P2',{plan:{n:w[1],m:w[2]}})});
   T('t9','Retirar barricada vieja',F[3].id,'Acción','hacer','Supervisor',-4,'P2',{origen:'Pizarra de frentes',creado:t0-4*864e5});
+  /* habilitación de producción: tres tipos distintos, una rezaga adicional por roca mala y una unidad S/M */
+  (function(){var y=addDays(today,-1),ni=now.idx,pI=ni>0?ni-1:1,pF=ni>0?today:y;
+    function L(c,f,i,e,x){return {f:f,i:i,c:c,e:e||'ok',x:x?1:0}}
+    out.unidades.push({id:'demo-u1',nombre:'Cámara 3 Nv 2',tipo:'Cámara',zona:'Nivel 2',N:10,prior:1,activo:true,k:4,n:3,seqP:[],sm:{},demo:true,
+      cur:{seq:['T','P','C','V','VE','D','R','S'],ini:y,st:{0:{e:'ok',nota:'',f:y,i:0},1:{e:'ok',nota:'',f:y,i:0},2:{e:'ok',nota:'',f:y,i:1},3:{e:'ok',nota:'',f:y,i:1},4:{e:'ok',nota:'',f:pF,i:pI},5:{e:'ok',nota:'',f:pF,i:pI},6:{e:'ok',nota:'Rezaga completa',f:today,i:ni}},
+        ex:[{c:'R',tras:6,mot:'Roca de mala calidad / caída',e:'p',nota:'Cayó material de la corona, entra el scoop otra vez',f:today,i:ni}]},
+      log:[L('T',y,0),L('P',y,0),L('C',y,1),L('V',y,1),L('VE',pF,pI),L('D',pF,pI),L('R',today,ni),L('R',today,ni,'p',1)]});
+    out.unidades.push({id:'demo-u2',nombre:'Veta Norte T2',tipo:'Veta (corte y relleno)',zona:'Nivel 3',N:8,prior:1,activo:true,k:2,n:1,seqP:[],sm:{},demo:true,
+      cur:{seq:['P','C','V','VE','D','R','S','RL'],ini:pF,st:{0:{e:'ok',nota:'26 taladros',f:pF,i:pI},1:{e:'p',nota:'Falta cargar el arranque',f:today,i:ni}},ex:[]},
+      log:[L('P',pF,pI),L('C',today,ni,'p')]});
+    var smk={};smk[pF+'_'+pI]={c:'Falta de aire comprimido',nota:''};smk[today+'_'+ni]={c:'Falta de aire comprimido',nota:'Compresora en reparación'};
+    out.unidades.push({id:'demo-u3',nombre:'BL 210 Nv 1',tipo:'Barrenos largos',zona:'Nivel 1',N:12,prior:2,activo:true,k:6,n:5,seqP:[],sm:smk,demo:true,
+      cur:{seq:['T','PBL','C','V','VE','R'],ini:y,st:{0:{e:'ok',nota:'Fila 6 marcada',f:y,i:0},1:{e:'x',nota:'Sin aire para la perforadora',f:y,i:1}},ex:[]},
+      log:[L('T',y,0),L('PBL',y,1,'x')]});
+    out.unidades.push({id:'demo-u4',nombre:'Banco 1 Nv 4',tipo:'Banco / rebaje',zona:'Nivel 4',N:0,prior:3,activo:true,k:1,n:0,seqP:['P','C','V','R'],sm:{},demo:true,cur:null,log:[]});
+    out.habil.push({id:'demo-u1_3',unidad:'demo-u1',k:3,fecha:addDays(today,-3),ini:addDays(today,-5),seq:['T','P','C','V','VE','D','R','S'],st:{0:{e:'ok',nota:'',f:addDays(today,-5),i:0},1:{e:'ok',nota:'',f:addDays(today,-5),i:0},2:{e:'ok',nota:'',f:addDays(today,-5),i:1},3:{e:'ok',nota:'',f:addDays(today,-5),i:1},4:{e:'ok',nota:'',f:addDays(today,-4),i:0},5:{e:'ok',nota:'',f:addDays(today,-4),i:0},6:{e:'ok',nota:'',f:addDays(today,-4),i:1},7:{e:'na',nota:'Roca II, sin sostenimiento',f:addDays(today,-3),i:0}},ex:[],demo:true});
+  })();
   var E=[['Perforadora JL-01','Perforadora (jackleg)','op',F[0].id],['Perforadora JL-02','Perforadora (jackleg)','op',F[1].id],['Compresora 375 cfm','Compresora','op',null],['Winche Chimenea 3','Winche','op',F[2].id],['Bomba nivel 120','Bomba de agua','rep',F[1].id],['Locomotora L-1','Locomotora','std',null]];
   E.forEach(function(e,j){out.equipos.push({id:'demo-e'+j,nombre:e[0],tipo:e[1],estado:e[2],frente:e[3],nota:'',ts:t0-j*1000,demo:true})});
   function P(id,eq,hAgo,dur,causa){var a=new Date(t0-hAgo*3600000);out.paradas.push({id:'demo-p'+id,equipo:'demo-e'+eq,inicio:a.toISOString(),fin:dur==null?null:new Date(a.getTime()+dur*3600000).toISOString(),causa:causa,fecha:ymd(a),ts:a.getTime(),demo:true})}
@@ -1812,7 +1867,8 @@ function eqForm(){var fm=$('#eqForm');if(ui.editEq===null){fm.hidden=true;fm.inn
 function renderMina(full){
   var c=cfg(),dis=!(canAdmin||mode!=='db');
   [['mNombre',c.nombre],['mInicio',c.inicio],['mDens',c.dens]].forEach(function(p){var el=$('#'+p[0]);el.disabled=dis;if(document.activeElement!==el)el.value=p[1]});
-  var ce=$('#mCiclo');if(ce){ce.disabled=dis;if(document.activeElement!==ce)ce.value=ciclo().join('\n')}$('#mHoras').value=String(c.turnoHoras);$('#mInt').value=String(c.intervalo);$('#mHoras').disabled=dis;$('#mInt').disabled=dis;
+  var ce=$('#mCiclo');if(ce){ce.disabled=dis;if(document.activeElement!==ce)ce.value=ciclo().join('\n')}
+  var ht=habCfgTxt();[['mHabCod',ht.cod],['mHabTip',ht.tip],['mHabPlan',habCfg().planv]].forEach(function(p){var el=$('#'+p[0]);if(!el)return;el.disabled=dis;if(document.activeElement!==el)el.value=p[1]});$('#mHoras').value=String(c.turnoHoras);$('#mInt').value=String(c.intervalo);$('#mHoras').disabled=dis;$('#mInt').disabled=dis;
   var cu=c.costos||{};COSTK.forEach(function(k){var el=$('#c'+k[0]);el.disabled=dis;if(document.activeElement!==el)el.value=num(cu[k[1]])>0?num(cu[k[1]]):''});
   $('#cfgNote').textContent=dis?(window.__mina?'Solo un administrador de la mina puede cambiar estos datos':'Solo un Editor puede cambiar estos datos'):'';
   var st={};arr('disparos').forEach(function(d){var o=st[d.frente]=st[d.frente]||{n:0,av:0,e:0};o.n++;o.av+=num(d.avance);o.e+=calc(d).eff});
@@ -1973,6 +2029,7 @@ document.addEventListener('input',function(e){var id=e.target.id;
   if(e.target.closest&&e.target.closest('#volForm')){readVol();renderVolRes();return}
   if(e.target.closest&&e.target.closest('#qaF')&&e.target.id!=='qFotos'){qaRead();qaResRender();return}
   if(/^c(Exp|Acc|Perf|Fijo)$/.test(id)){clearTimeout(cfgT);cfgT=setTimeout(function(){var o=Object.assign({},cfg().costos||{});COSTK.forEach(function(k){var el=$('#c'+k[0]);if(el)o[k[1]]=Math.max(0,Math.round(num(el.value)*100)/100)});putCfg({costos:o})},600);return}
+  if(id==='mHabCod'||id==='mHabTip'||id==='mHabPlan'){clearTimeout(cfgT);cfgT=setTimeout(habCfgSave,900);return}
   if(id==='mCiclo'){clearTimeout(cfgT);var vc=e.target.value;cfgT=setTimeout(function(){var l=vc.split('\n').map(function(x){return x.trim().slice(0,40)}).filter(Boolean).slice(0,20);putCfg({ciclo:l.length?l:CICLO_DEF})},800);return}
   if(id==='mNombre'||id==='mInicio'||id==='mDens'){clearTimeout(cfgT);var v=e.target.value;cfgT=setTimeout(function(){var ch={};if(id==='mNombre')ch.nombre=v.trim()||'Mi mina';if(id==='mInicio')ch.inicio=Math.max(0,Math.min(23,Math.round(num(v))));if(id==='mDens')ch.dens=num(v)||2.7;putCfg(ch)},600)}
 });
@@ -2063,7 +2120,9 @@ function pzShare(text,files){
 
 /* ---------- vista ---------- */
 var pzD=null;
-function renderPz(full){phLoad();var n=nowShift();if(!ui.pzF)ui.pzF=n.fecha;if(ui.pzI==null||ui.pzI>=nT())ui.pzI=n.idx;
+function pzMode(){var m=ui.pzM==='p'?'p':'d',t=$('#pzMode');if(t)t.innerHTML=[['d','Desarrollo · frentes'],['p','Producción · habilitación']].map(function(x){return '<button type="button" role="tab" data-pzm="'+x[0]+'" aria-selected="'+(x[0]===m)+'"'+(x[0]===m?' class="on"':'')+'>'+x[1]+'</button>'}).join('');$('#pzDes').hidden=m!=='d';$('#pzPro').hidden=m!=='p';return m}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-pzm]');if(!b)return;ui.pzM=b.dataset.pzm;try{localStorage.setItem('structiar-pzm',ui.pzM)}catch(_){}pzD=null;habD=null;renderPz(true)});
+function renderPz(full){if(ui.pzM==null){try{ui.pzM=localStorage.getItem('structiar-pzm')||'d'}catch(_){ui.pzM='d'}}if(pzMode()==='p'){renderHab(full);return}phLoad();var n=nowShift();if(!ui.pzF)ui.pzF=n.fecha;if(ui.pzI==null||ui.pzI>=nT())ui.pzI=n.idx;
   var f=ui.pzF,i=ui.pzI,F=pzFrentes(f),pref=f+'_'+i+'_',hechos=F.filter(function(fr){return repOf(f,i,fr.id)}).length,nf=Object.keys(PH).filter(function(k){return k.indexOf(pref)===0}).length,c=cmpT(f,i);
   var h='<div class="ph"><h3>Reporte del turno</h3><small>'+hechos+' de '+F.length+' frentes</small></div>'+
     '<div class="row w pzbar"><label class="f">Fecha<input type="date" id="pzF" value="'+esc(f)+'"></label><div class="chips" role="group" aria-label="Turno">'+
@@ -2137,8 +2196,8 @@ function pzSave(next){pzRead();var d=pzD;if(!d)return false;if(!canWrite){toast(
   ui.confirm=null;if(nx){toast('Guardado. Sigue: '+nx.nombre);pzOpen(nx.id,d.f,d.i)}else{pzD=null;pzForm();toast(next?'Guardado. Todos los frentes del turno están reportados.':'Estado del frente guardado')}
   schedule();return true}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-pz]');if(!b||b.disabled)return;var a=b.dataset.pz;
-  if(a==='turno'){ui.pzI=+b.dataset.i;pzD=null;renderPz(true);return}
-  if(a==='hoy'){var n=nowShift();ui.pzF=n.fecha;ui.pzI=n.idx;pzD=null;renderPz(true);return}
+  if(a==='turno'){ui.pzI=+b.dataset.i;pzD=null;habD=null;renderPz(true);return}
+  if(a==='hoy'){var n=nowShift();ui.pzF=n.fecha;ui.pzI=n.idx;pzD=null;habD=null;renderPz(true);return}
   if(a==='edit'){if(!canWrite){toast('Tu acceso es de solo lectura.');return}ui.confirm=null;pzOpen(b.dataset.fr,ui.pzF,b.dataset.i!=null?+b.dataset.i:ui.pzI);return}
   if(a==='share'||a==='copy'){var f=ui.pzF,i=ui.pzI,t=b.dataset.s==='d'?pzTxtDia(f):pzTxtTurno(f,i);
     if(a==='copy'){copy(t);return}pzShare(t,b.dataset.s==='d'?fotosDe(f+'_'):fotosDe(f+'_'+i+'_'));return}
@@ -2156,8 +2215,198 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-pz]'
 document.addEventListener('submit',function(e){if(!e.target||e.target.id!=='pzForm')return;e.preventDefault();pzSave(false)});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='pzPend'){e.preventDefault();var b=document.querySelector('[data-pz=pendAdd]');if(b)b.click()}});
 document.addEventListener('change',function(e){var el=e.target;if(!el)return;
-  if(el.id==='pzF'&&/^\d{4}-\d{2}-\d{2}$/.test(el.value)){ui.pzF=el.value;pzD=null;renderPz(true);return}
+  if(el.id==='pzF'&&/^\d{4}-\d{2}-\d{2}$/.test(el.value)){ui.pzF=el.value;pzD=null;habD=null;renderPz(true);return}
   if(el.id==='pzFoto'&&el.files&&el.files[0]&&pzD){pzRead();var d=pzD;shrinkImg(el.files[0]).then(function(b){phPut(rid(d.f,d.i,d.fr),b);if(pzD===d)pzForm();schedule()},function(){toast('No se pudo leer la foto')})}});
+
+/* ================= HABILITACIÓN DE PRODUCCIÓN ================= */
+/* Matriz por unidad de producción (cámara, veta, barrenos largos, banco u otro tipo que defina la mina):
+   cada unidad recorre su secuencia de pasos con acrónimos propios de la mina (R = rezaga, S = sostenimiento…).
+   Cada paso queda OK, parcial, X (no habilitado) o NA, con nota. Un paso se puede repetir dentro del ciclo
+   (p. ej. una rezaga adicional porque la roca es de mala calidad y cae). S/M = sin movimiento en el turno.
+   El ciclo abierto vive en la unidad (colección no recortada por fecha); al cerrarlo se archiva en 'habil'. */
+var HAB_COD=[['T','Topografía / marcado'],['P','Perforación'],['PBL','Perforación de barrenos largos'],['C','Carguío'],['V','Voladura'],['VE','Ventilación'],['D','Desatado'],['R','Rezaga'],['S','Sostenimiento'],['SH','Shotcrete'],['RL','Relleno'],['M','Muestreo']];
+var HAB_TIP=[['Cámara',['T','P','C','V','VE','D','R','S']],['Veta (corte y relleno)',['P','C','V','VE','D','R','S','RL']],['Barrenos largos',['T','PBL','C','V','VE','R']],['Banco / rebaje',['P','C','V','VE','R']]];
+var HAB_E={ok:['OK','Hecho'],p:['½','Parcial'],x:['X','No habilitado'],na:['NA','No aplica']};
+var HAB_MOT=['Roca de mala calidad / caída','Sobretamaño o voladura deficiente','Derrame en la vía','Otro'];
+var CODRE=/^[A-Za-z0-9ÑñÁÉÍÓÚáéíóú][A-Za-z0-9ÑñÁÉÍÓÚáéíóú\/+.]{0,5}$/,FRE=/^\d{4}-\d{2}-\d{2}$/;
+function habCode(c){c=String(c==null?'':c).trim().toUpperCase();return CODRE.test(c)&&c!=='S/M'?c:''}
+function habCfg(){var h=cfg().hab||{},cod=[],m={};
+  (Array.isArray(h.cod)?h.cod:[]).forEach(function(x){if(!Array.isArray(x))return;var c=habCode(x[0]),n=String(x[1]==null?'':x[1]).trim().slice(0,40);if(c&&n&&!m[c]&&cod.length<30){m[c]=n;cod.push([c,n])}});
+  if(!cod.length)HAB_COD.forEach(function(x){m[x[0]]=x[1];cod.push(x)});
+  function sq(a){var o=[];(Array.isArray(a)?a:[]).forEach(function(c){c=habCode(c);if(c&&m[c]&&o.length<16)o.push(c)});return o}
+  var tip=[];(Array.isArray(h.tip)?h.tip:[]).forEach(function(x){if(!Array.isArray(x))return;var n=String(x[0]==null?'':x[0]).trim().slice(0,40),s=sq(x[1]);if(n&&s.length&&tip.length<12&&!tip.some(function(t){return t[0]===n}))tip.push([n,s])});
+  if(!tip.length)HAB_TIP.forEach(function(t){var s=sq(t[1]);if(s.length)tip.push([t[0],s])});
+  if(!tip.length)tip.push(['Unidad',cod.slice(0,8).map(function(x){return x[0]})]);
+  return {cod:cod,m:m,tip:tip,sq:sq,planv:String(h.planv==null?'':h.planv).slice(0,40)}}
+function habN(c){return habCfg().m[c]||c}
+function habEsVol(c){return c==='V'||esDis(habN(c))}
+function habTipo(u){var H=habCfg();return H.tip.filter(function(t){return t[0]===u.tipo})[0]||null}
+function habSeq(u){var H=habCfg(),own=H.sq(u.seqP);if(own.length)return own;var t=habTipo(u);return (t||H.tip[0])[1].slice()}
+function habCur(u){var c=u.cur;if(c&&Array.isArray(c.seq)&&c.seq.length)return c;return {seq:habSeq(u),st:{},ex:[],ini:''}}
+function habDone(e){return e==='ok'||e==='na'}
+function habNext(c){for(var p=0;p<c.seq.length;p++){var s=c.st[p];if(!s||!habDone(s.e))return p}return -1}
+function habComp(c){return habNext(c)<0&&c.ex.every(function(x){return habDone(x.e)})}
+function habUnis(){return arr('unidades').filter(function(u){return u.activo!==false}).sort(function(a,b){return (num(a.prior)||9)-(num(b.prior)||9)||String(a.nombre).localeCompare(String(b.nombre))})}
+function habMov(u,f,i){return (u.log||[]).filter(function(l){return l.f===f&&l.i===i})}
+function habSM(u,f,i){var s=(u.sm||{})[f+'_'+i];return s&&!habMov(u,f,i).length?s:null}
+/* saneo de lo que escriben otros miembros: solo códigos válidos, estados de una lista cerrada y textos cortos */
+function fixUni(o){
+  o.seqP=Array.isArray(o.seqP)?o.seqP.map(habCode).filter(Boolean).slice(0,16):[];
+  function st(x){if(!x||typeof x!=='object')return null;var e=HAB_E[x.e]?x.e:null;if(!e)return null;return {e:e,nota:String(x.nota==null?'':x.nota).slice(0,200),f:FRE.test(x.f)?x.f:'',i:num(x.i)}}
+  var c=o.cur;if(c&&typeof c==='object'&&!Array.isArray(c)){var seq=(Array.isArray(c.seq)?c.seq:[]).map(habCode).filter(Boolean).slice(0,16),S={};
+    if(c.st&&typeof c.st==='object')Object.keys(c.st).forEach(function(k){if(/^\d{1,2}$/.test(k)&&+k<seq.length){var v=st(c.st[k]);if(v)S[k]=v}});
+    var ex=(Array.isArray(c.ex)?c.ex:[]).slice(0,20).map(function(x){if(!x||typeof x!=='object')return null;var cc=habCode(x.c);if(!cc)return null;var v=st(x)||{e:'',nota:'',f:'',i:0};v.c=cc;v.tras=Math.max(0,Math.min(seq.length-1,Math.round(num(x.tras))));v.mot=String(x.mot==null?'':x.mot).slice(0,60);return v}).filter(Boolean);
+    o.cur=seq.length?{seq:seq,st:S,ex:ex,ini:FRE.test(c.ini)?c.ini:''}:null}else o.cur=null;
+  o.log=(Array.isArray(o.log)?o.log:[]).slice(-80).map(function(l){if(!l||typeof l!=='object')return null;var cc=habCode(l.c);return cc&&FRE.test(l.f)?{f:l.f,i:num(l.i),c:cc,e:HAB_E[l.e]?l.e:'',x:l.x?1:0}:null}).filter(Boolean);
+  var sm={};if(o.sm&&typeof o.sm==='object')Object.keys(o.sm).slice(-40).forEach(function(k){if(/^\d{4}-\d{2}-\d{2}_\d$/.test(k)){var v=o.sm[k];sm[k]={c:String(v&&v.c||'').slice(0,60),nota:String(v&&v.nota||'').slice(0,200)}}});o.sm=sm}
+function fixHabil(o){var u={cur:{seq:o.seq,st:o.st,ex:o.ex,ini:o.ini}};fixUni(u);var c=u.cur||{seq:[],st:{},ex:[],ini:''};o.seq=c.seq;o.st=c.st;o.ex=c.ex;o.ini=c.ini;o.k=num(o.k)}
+
+var habD=null,habU=null;
+function habChip(c,s,nx,attrs,extra){var e=s&&s.e||'';return '<button type="button" class="hc '+(e?'e-'+e:'')+(nx?' nx':'')+(extra?' xt':'')+'" '+attrs+' aria-label="'+esc(habN(c)+(extra?' adicional':'')+': '+(e?HAB_E[e][1]:'pendiente')+(s&&s.nota?' · '+s.nota:''))+'" title="'+esc(habN(c)+(s&&s.nota?' · '+s.nota:''))+'">'+(extra?'+':'')+esc(c)+(e&&e!=='ok'?'<i>'+HAB_E[e][0]+'</i>':'')+'</button>'}
+function habRow(u,f,i){var c=habCur(u),nx=habNext(c),h='',fut=cmpT(f,i)>0;
+  for(var p=0;p<c.seq.length;p++){h+=habChip(c.seq[p],c.st[p],p===nx&&!fut,'data-hb="step" data-u="'+esc(u.id)+'" data-p="'+p+'"'+(fut?' disabled':''));
+    c.ex.forEach(function(x,j){if(x.tras===p)h+=habChip(x.c,x,false,'data-hb="step" data-u="'+esc(u.id)+'" data-x="'+j+'"'+(fut?' disabled':''),true)})}
+  var mv=habMov(u,f,i),sm=habSM(u,f,i),past=cmpT(f,i)<0,N=num(u.N),n=num(u.n),comp=habComp(c),t=habTipo(u);
+  var turno=mv.length?'<span class="hmv">'+mv.map(function(l){return esc(l.c)+(l.e&&l.e!=='ok'?' '+HAB_E[l.e][0]:'')}).join(' · ')+'</span>':sm?'<span class="pill bad" title="'+esc(sm.c+(sm.nota?' · '+sm.nota:''))+'">S/M · '+esc(sm.c)+'</span>':past?'<span class="pill warn">S/M sin registro</span>':fut?'':'<span class="mute">sin registro aún</span>';
+  return '<li class="hrow'+(sm||(!mv.length&&past)?' sm':'')+'"><div class="hn"><b>'+esc(u.nombre)+'</b><small>'+esc((t?t[0]:u.tipo||'Unidad')+(u.zona?' · '+u.zona:''))+'</small>'+
+    (N?'<span class="hvol" title="Voladuras del plan">Vol. '+n+'/'+N+'<span class="gbar"><i style="width:'+Math.min(100,n/N*100).toFixed(0)+'%"></i></span></span>':(n?'<span class="hvol">Vol. '+n+'</span>':''))+'</div>'+
+    '<div class="hseq" role="group" aria-label="Secuencia de '+esc(u.nombre)+'">'+h+'</div>'+
+    '<div class="hturno"><span class="lbl">'+esc(sN(i))+'</span>'+turno+(!fut&&canWrite?'<span class="row">'+(mv.length?'':'<button type="button" class="btn ghost sm" data-hb="sm" data-u="'+esc(u.id)+'">'+(sm?'Editar S/M':'S/M')+'</button>')+
+      (comp?'<button type="button" class="btn sm" data-hb="cierra" data-u="'+esc(u.id)+'">Cerrar ciclo</button>':'')+'</span>':'')+'</div></li>'}
+function renderHab(full){var n=nowShift();if(!ui.pzF)ui.pzF=n.fecha;if(ui.pzI==null||ui.pzI>=nT())ui.pzI=n.idx;var f=ui.pzF,i=ui.pzI,U=habUnis(),H=habCfg();
+  var mov=U.filter(function(u){return habMov(u,f,i).length}).length,smN=U.filter(function(u){return habSM(u,f,i)}).length,sinR=U.length-mov-smN,
+    usados={};U.forEach(function(u){habCur(u).seq.forEach(function(c){usados[c]=1})});
+  var h='<div class="ph"><h3>Habilitación de producción</h3><small>'+esc(fDate(f))+(H.planv?' · plan '+esc(H.planv):'')+'</small></div>'+
+    '<div class="row w pzbar"><label class="f">Fecha<input type="date" id="pzF" value="'+esc(f)+'"></label><div class="chips" role="group" aria-label="Turno">'+
+    sNames().slice(0,nT()).map(function(nm,k){return '<button type="button" data-pz="turno" data-i="'+k+'" aria-pressed="'+(k===i)+'"'+(k===i?' class="on"':'')+'>'+esc(nm)+'</button>'}).join('')+'</div>'+
+    (f!==n.fecha||i!==n.idx?'<button type="button" class="btn ghost sm" data-pz="hoy">Turno actual</button>':'')+'</div>';
+  if(!U.length){h+='<p class="empty">Aún no hay unidades de producción. Agrega la primera abajo: elige el tipo (cámara, veta, barrenos largos o los que definas en <a href="#mina">Mina</a>) y su secuencia sale sola, con los acrónimos de tu mina.</p>'}
+  else{h+='<div class="row w pzk"><span class="pill ok">'+mov+' con movimiento</span>'+(smN?'<span class="pill bad">'+smN+' S/M</span>':'')+(sinR?'<span class="pill '+(cmpT(f,i)<0?'warn':'')+'">'+sinR+' sin registro</span>':'')+'</div>'+
+    '<ul class="hl">'+U.map(function(u){return habRow(u,f,i)}).join('')+'</ul>'+
+    '<p class="hleg">'+Object.keys(usados).map(function(c){return '<span><b>'+esc(c)+'</b> '+esc(habN(c))+'</span>'}).join('')+'<span><b>S/M</b> Sin movimiento</span><span class="hc e-ok sm">OK</span><span class="hc e-p sm">½</span><span class="hc e-x sm">X</span><span class="hc e-na sm">NA</span><span class="hc nx sm">sigue</span></p>'+
+    '<div class="row w" style="margin-top:12px"><button type="button" class="btn" data-hb="share">Enviar por WhatsApp</button><button type="button" class="btn ghost" data-hb="copy">Copiar texto</button></div>'}
+  $('#habRep').innerHTML=h;if(full){habForm();habUniForm()}habUniList()}
+/* ---------- edición de un paso ---------- */
+function habOpen(uId,p,x){var u=D.unidades[uId];if(!u)return;var c=habCur(u),s=x!=null?c.ex[x]:c.st[p];if(x!=null&&!s)return;
+  habD={u:uId,p:x!=null?s.tras:p,x:x,c:x!=null?s.c:c.seq[p],e:s&&s.e||'',nota:s&&s.nota||'',mot:x!=null?s.mot||'':'',rep:false,f:ui.pzF,i:ui.pzI};habForm();
+  var fm=$('#habForm');if(fm){fm.scrollIntoView({block:'start',behavior:'smooth'});var hh=fm.querySelector('h3');if(hh){hh.setAttribute('tabindex','-1');hh.focus({preventScroll:true})}}}
+function habChips(k,list,sel){return '<div class="chips" role="group">'+list.map(function(x){return '<button type="button" data-hb="'+k+'" data-v="'+esc(x[0])+'" aria-pressed="'+(sel===x[0])+'"'+(sel===x[0]?' class="on"':'')+'>'+esc(x[1])+'</button>'}).join('')+'</div>'}
+function habForm(){var fm=$('#habForm');if(!fm)return;if(!habD){fm.hidden=true;fm.innerHTML='';return}var d=habD,u=D.unidades[d.u];if(!u){habD=null;fm.hidden=true;return}
+  fm.hidden=false;
+  if(d.sm){var s=(u.sm||{})[d.f+'_'+d.i]||{};fm.innerHTML='<div class="ph"><h3>'+esc(u.nombre)+' · S/M</h3><small>Sin movimiento · '+esc(sLabel(d.i))+' · '+esc(fDate(d.f))+'</small></div>'+
+    '<div class="fields"><label class="f">Causa<select id="hbCausa">'+opts(CAUSAS,d.causa!=null?d.causa:s.c||'','Elige la causa')+'</select></label><label class="f full">Nota (opcional)<input id="hbNota" maxlength="200" value="'+esc(d.nota!=null?d.nota:s.nota||'')+'" placeholder="Ej.: esperando relleno del tajo vecino"></label></div>'+
+    '<div class="row w" style="margin-top:14px"><button class="btn" type="submit">Guardar S/M</button><button class="btn ghost" type="button" data-hb="cancel">Cancelar</button>'+(s.c?'<button class="btn ghost" type="button" data-hb="smDel" style="margin-left:auto">Quitar S/M</button>':'')+'</div>';return}
+  var c=habCur(u),tot=c.seq.length;
+  fm.innerHTML='<div class="ph"><h3>'+esc(u.nombre)+' · '+esc(d.c)+' '+esc(habN(d.c))+(d.x!=null?' adicional':'')+'</h3><small>'+(d.x!=null?'repetición tras el paso '+(d.p+1):'paso '+(d.p+1)+' de '+tot)+' · '+esc(sLabel(d.i))+' · '+esc(fDate(d.f))+'</small></div>'+
+    (d.x!=null&&d.mot?'<p class="note pzplan">Motivo de la repetición: <b>'+esc(d.mot)+'</b></p>':'')+
+    '<div class="pzq"><span class="lbl">Estado</span>'+habChips('e',[['ok','OK · hecho'],['p','½ · parcial'],['x','X · no habilitado'],['na','NA · no aplica']],d.e)+'</div>'+
+    '<div class="fields" style="margin-top:12px"><label class="f full">Nota<input id="hbNota" maxlength="200" value="'+esc(d.nota)+'" placeholder="'+(d.c==='R'?'Ej.: 60 % rezagado, queda material en la corona':'Ej.: falta aire en el nivel')+'"></label></div>'+
+    (d.x==null?'<div class="pzq"><span class="lbl">¿Hay que repetir este paso? (p. ej. rezaga adicional porque la roca cae)</span>'+
+      '<div class="row w"><select id="hbMot" aria-label="Motivo de la repetición">'+opts(HAB_MOT,d.mot,'Motivo')+'</select><button type="button" class="btn ghost sm" data-hb="rep">Agregar '+esc(d.c)+' adicional</button></div></div>':'')+
+    '<div class="row w" style="margin-top:14px"><button class="btn" type="submit">Guardar</button><button class="btn ghost" type="button" data-hb="cancel">Cancelar</button>'+
+    (d.e?'<button class="btn ghost" type="button" data-hb="clr">Dejar pendiente</button>':'')+(d.x!=null?'<button class="btn ghost" type="button" data-hb="exDel" style="margin-left:auto">Quitar repetición</button>':'')+'</div>'}
+function habRead(){if(!habD)return;var n=$('#hbNota');if(n)habD.nota=n.value.trim();var m=$('#hbMot');if(m)habD.mot=m.value;var c=$('#hbCausa');if(c)habD.causa=c.value}
+function habLog(u,f,i,c,e,x){var L=(u.log||[]).filter(function(l){return !(l.f===f&&l.i===i&&l.c===c&&!!l.x===!!x)});L.push({f:f,i:i,c:c,e:e,x:x?1:0});u.log=L.slice(-80);
+  if(u.sm)delete u.sm[f+'_'+i]}
+function habSave(clear){habRead();var d=habD;if(!d)return;if(!canWrite){toast('Tu acceso es de solo lectura.');return}var u0=D.unidades[d.u];if(!u0)return;
+  var u=clean(u0);u.sm=u.sm||{};
+  if(d.sm){if(!d.causa){toast('Elige la causa del S/M');var cs=$('#hbCausa');if(cs)cs.focus();return}u.sm[d.f+'_'+d.i]={c:d.causa,nota:d.nota};put('unidades',u);habD=null;habForm();toast('S/M guardado');schedule();return}
+  var e=clear?'':d.e;if(!clear&&!e){toast('Elige el estado del paso');return}
+  var c=habCur(u);c=clean(c);if(!c.ini)c.ini=d.f;var prev;
+  var rec=e?{e:e,nota:d.nota,f:d.f,i:d.i}:null;
+  if(d.x!=null){var x=c.ex[d.x];if(!x)return;prev=x.e;c.ex[d.x]=Object.assign({c:x.c,tras:x.tras,mot:x.mot},rec||{e:'',nota:'',f:'',i:0})}
+  else{prev=c.st[d.p]&&c.st[d.p].e;if(rec)c.st[d.p]=rec;else delete c.st[d.p]}
+  if(rec)habLog(u,d.f,d.i,d.c,e,d.x!=null);
+  if(habEsVol(d.c)&&d.x==null){if(e==='ok'&&prev!=='ok')u.n=num(u.n)+1;else if(e!=='ok'&&prev==='ok')u.n=Math.max(0,num(u.n)-1)}
+  u.cur=c;put('unidades',u);habD=null;habForm();
+  toast(habComp(c)?'Ciclo completo: ciérralo para empezar el siguiente':'Guardado');schedule()}
+function habRep(){habRead();var d=habD;if(!d||d.x!=null)return;if(!d.mot){toast('Elige el motivo de la repetición');var m=$('#hbMot');if(m)m.focus();return}
+  var u=clean(D.unidades[d.u]),c=clean(habCur(u));if(!c.ini)c.ini=d.f;if(c.ex.length>=20){toast('Máximo 20 repeticiones por ciclo');return}
+  c.ex.push({c:d.c,tras:d.p,mot:d.mot,e:'',nota:'',f:'',i:0});u.cur=c;put('unidades',u);var j=c.ex.length-1;habD=null;toast(d.c+' adicional agregada');setTimeout(function(){habOpen(d.u,null,j)},0);schedule()}
+function habCierra(uId){var u=clean(D.unidades[uId]);if(!u)return;var c=habCur(u);if(!habComp(c)){toast('Aún hay pasos pendientes');return}var k=num(u.k)||1,f=ui.pzF;
+  put('habil',{id:(u.id+'_'+k).slice(0,64),unidad:u.id,k:k,fecha:f,ini:c.ini||f,seq:c.seq,st:c.st,ex:c.ex});
+  u.k=k+1;u.cur={seq:habSeq(u),st:{},ex:[],ini:''};put('unidades',u);
+  toast(num(u.N)&&num(u.n)>=num(u.N)?u.nombre+' completó las '+num(u.N)+' voladuras del plan':'Ciclo '+k+' cerrado. Empieza el ciclo '+(k+1));schedule()}
+/* ---------- texto para WhatsApp ---------- */
+function habTxt(f,i){var U=habUnis(),L=[],sm=[],sin=[],rep=[],us={};
+  U.forEach(function(u){var mv=habMov(u,f,i),c=habCur(u),nx=habNext(c),s=habSM(u,f,i),vol=num(u.N)?' · vol '+num(u.n)+'/'+num(u.N):'';
+    mv.forEach(function(l){us[l.c]=1});if(nx>=0)us[c.seq[nx]]=1;
+    if(mv.length)L.push('• '+u.nombre+vol+': '+mv.map(function(l){return (l.x?'+':'')+l.c+(l.e&&l.e!=='ok'?' '+HAB_E[l.e][0]:'')}).join(', ')+(nx>=0?' → sigue '+c.seq[nx]:habComp(c)?' → ciclo completo':''));
+    else if(s)sm.push(u.nombre+' ('+s.c+(s.nota?': '+s.nota:'')+')');else sin.push(u.nombre);
+    c.ex.forEach(function(x){if(x.f===f&&x.i===i)rep.push(u.nombre+': '+x.c+' adicional por '+String(x.mot||'').toLowerCase())});
+    Object.keys(c.st).forEach(function(p){var z=c.st[p];if(z.e==='x'&&z.nota)rep.push(u.nombre+': '+c.seq[p]+' X · '+z.nota)})});
+  var t='*Producción · '+sLabel(i)+' · '+fDate(f)+'*'+(habCfg().planv?' · plan '+habCfg().planv:'')+'\n'+(L.join('\n')||'Sin movimiento registrado.');
+  if(sm.length)t+='\n\n*S/M:* '+sm.join('; ');if(sin.length)t+='\n*Sin registro:* '+sin.join(', ');if(rep.length)t+='\n\n*Novedades:*\n'+rep.map(function(x){return '• '+x}).join('\n');
+  var k=Object.keys(us);if(k.length)t+='\n\n_'+k.map(function(c){return c+' = '+habN(c)}).join(', ')+', S/M = sin movimiento_';return t}
+/* ---------- unidades de producción ---------- */
+function habUniList(){var box=$('#habUni');if(!box)return;var all=arr('unidades').sort(function(a,b){return (a.activo===false)-(b.activo===false)||String(a.nombre).localeCompare(String(b.nombre))});
+  box.innerHTML='<div class="ph"><h3>Unidades de producción</h3><small>cámaras, vetas, barrenos largos o el tipo que uses</small><span class="r">'+(canWrite?'<button type="button" class="btn sm" data-hb="uNew">Agregar unidad</button>':'')+'</span></div>'+
+    (all.length?'<ul class="pzl">'+all.map(function(u){var c=habCur(u),t=habTipo(u);return '<li><button type="button" class="pzrow" data-hb="uEdit" data-u="'+esc(u.id)+'"'+(canWrite?'':' disabled')+'><span class="nm">'+esc(u.nombre)+(u.activo===false?' <span class="pill">inactiva</span>':'')+'<small>'+esc((t?t[0]:u.tipo||'')+' · '+c.seq.join(' → '))+(u.seqP&&u.seqP.length?' (propia)':'')+'</small></span><span class="mute" style="font-size:12.5px;white-space:nowrap">ciclo '+(num(u.k)||1)+'</span></button></li>'}).join('')+'</ul>':'<p class="note">Sin unidades.</p>')}
+function habSeqEd(seq){var H=habCfg();return '<div class="hsed" id="hbSeq">'+seq.map(function(c,j){return '<span class="hsc" draggable="true" data-j="'+j+'"><b>'+esc(c)+'</b><small>'+esc(habN(c))+'</small><button type="button" data-hb="sL" data-j="'+j+'" aria-label="Mover '+esc(habN(c))+' antes"'+(j?'':' disabled')+'>◀</button><button type="button" data-hb="sR" data-j="'+j+'" aria-label="Mover '+esc(habN(c))+' después"'+(j<seq.length-1?'':' disabled')+'>▶</button><button type="button" data-hb="sX" data-j="'+j+'" aria-label="Quitar '+esc(habN(c))+'">✕</button></span>'}).join('')+
+  '<select id="hbAdd" aria-label="Agregar paso"><option value="">+ paso</option>'+H.cod.map(function(x){return '<option value="'+esc(x[0])+'">'+esc(x[0]+' · '+x[1])+'</option>'}).join('')+'</select></div>'}
+function habUniForm(){var fm=$('#habUForm');if(!fm)return;if(!habU){fm.hidden=true;fm.innerHTML='';return}var d=habU,H=habCfg(),nuevo=!D.unidades[d.id];
+  fm.hidden=false;fm.innerHTML='<div class="ph"><h3>'+(nuevo?'Nueva unidad de producción':esc(d.nombre))+'</h3></div><div class="fields">'+
+    '<label class="f">Nombre<input id="huN" maxlength="60" value="'+esc(d.nombre||'')+'" placeholder="Ej.: Cámara 3 Nv 2" required></label>'+
+    '<label class="f">Tipo<select id="huT">'+opts(H.tip.map(function(t){return t[0]}),d.tipo)+'</select></label>'+
+    '<label class="f">Zona / nivel<input id="huZ" maxlength="40" value="'+esc(d.zona||'')+'" placeholder="Ej.: Nivel 2, bloque norte"></label>'+
+    '<label class="f">Voladuras del plan<input type="number" id="huV" min="0" step="1" value="'+(num(d.N)||'')+'" placeholder="Ej.: 12"></label>'+
+    '<label class="f">Prioridad<select id="huP">'+opts([['1','1 · alta'],['2','2 · media'],['3','3 · baja']],String(num(d.prior)||2))+'</select></label>'+
+    '<label class="f"><span>Estado</span><select id="huA">'+opts([['1','Activa'],['0','Inactiva']],d.activo===false?'0':'1')+'</select></label></div>'+
+    '<div class="pzq"><span class="lbl">Secuencia de esta unidad'+(d.own?'':' (la del tipo; cámbiala si esta unidad trabaja distinto)')+'</span>'+habSeqEd(d.seq)+
+    (d.own?'<button type="button" class="btn ghost sm" data-hb="sTipo" style="margin-top:8px">Volver a la secuencia del tipo</button>':'')+'</div>'+
+    '<div class="row w" style="margin-top:14px"><button class="btn" type="submit">Guardar</button><button class="btn ghost" type="button" data-hb="uCancel">Cancelar</button>'+
+    (!nuevo?(ui.confirm==='hu'?'<span class="confirm" style="margin-left:auto"><button class="btn danger sm" type="button" data-hb="uDel">Sí, borrar</button><button class="btn ghost sm" type="button" data-act="noConfirm">No</button></span>':'<button class="btn ghost" type="button" data-hb="uAskDel" style="margin-left:auto">Borrar</button>'):'')+'</div>'}
+function habURead(){if(!habU)return;var g=function(id){var e=$('#'+id);return e?e.value:''};habU.nombre=g('huN').trim().slice(0,60);var t=g('huT');if(t&&t!==habU.tipo){habU.tipo=t;if(!habU.own){var tt=habCfg().tip.filter(function(x){return x[0]===t})[0];if(tt)habU.seq=tt[1].slice()}}
+  habU.zona=g('huZ').trim().slice(0,40);habU.N=Math.max(0,Math.round(num(g('huV'))));habU.prior=num(g('huP'))||2;habU.activo=g('huA')!=='0'}
+function habUOpen(id){var u=id?D.unidades[id]:null,H=habCfg();habU=u?{id:u.id,nombre:u.nombre,tipo:habTipo(u)?u.tipo:H.tip[0][0],zona:u.zona,N:u.N,prior:u.prior,activo:u.activo,seq:habSeq(u),own:!!(u.seqP&&u.seqP.length)}:{id:uid(),nombre:'',tipo:H.tip[0][0],zona:'',N:0,prior:2,activo:true,seq:H.tip[0][1].slice(),own:false};
+  ui.confirm=null;habUniForm();var fm=$('#habUForm');if(fm){fm.scrollIntoView({block:'start',behavior:'smooth'});var n=$('#huN');if(n)n.focus({preventScroll:true})}}
+function habUSave(){habURead();var d=habU;if(!d)return;if(!canWrite){toast('Tu acceso es de solo lectura.');return}if(!d.nombre){toast('Ponle nombre a la unidad');var n=$('#huN');if(n)n.focus();return}if(!d.seq.length){toast('La secuencia necesita al menos un paso');return}
+  var u=D.unidades[d.id]?clean(D.unidades[d.id]):{id:d.id,k:1,n:0,log:[],sm:{}},tip=habCfg().tip.filter(function(x){return x[0]===d.tipo})[0];
+  Object.assign(u,{nombre:d.nombre,tipo:d.tipo,zona:d.zona,N:d.N,prior:d.prior,activo:d.activo,seqP:d.own&&!(tip&&tip[1].join()===d.seq.join())?d.seq.slice():[]});
+  var c=habCur(u),msg='Unidad guardada';if(!c.seq||c.seq.join()!==habSeq(u).join()){if(!Object.keys(c.st||{}).length&&!(c.ex||[]).length)u.cur={seq:habSeq(u),st:{},ex:[],ini:''};else msg='Guardada. La nueva secuencia rige desde el próximo ciclo'}
+  put('unidades',u);habU=null;ui.confirm=null;habUniForm();toast(msg);schedule()}
+function habSeqMv(a,b){if(!habU)return;habURead();var s=habU.seq;if(b<0||b>=s.length||a===b)return;var x=s.splice(a,1)[0];s.splice(b,0,x);habU.own=true;habUniForm()}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-hb]');if(!b||b.disabled)return;var a=b.dataset.hb;
+  if(a==='step'){if(!canWrite){toast('Tu acceso es de solo lectura.');return}habOpen(b.dataset.u,b.dataset.p!=null?+b.dataset.p:null,b.dataset.x!=null?+b.dataset.x:null);return}
+  if(a==='sm'){if(!canWrite)return;habD={u:b.dataset.u,sm:1,f:ui.pzF,i:ui.pzI,causa:null,nota:null};habForm();var fm=$('#habForm');if(fm)fm.scrollIntoView({block:'start',behavior:'smooth'});return}
+  if(a==='cierra'){habCierra(b.dataset.u);return}
+  if(a==='share'||a==='copy'){var t=habTxt(ui.pzF,ui.pzI);if(a==='copy')copy(t);else pzShare(t,[]);return}
+  if(a==='uNew'){habUOpen(null);return}
+  if(a==='uEdit'){habUOpen(b.dataset.u);return}
+  if(a==='uCancel'){habU=null;ui.confirm=null;habUniForm();return}
+  if(a==='uAskDel'){habURead();ui.confirm='hu';habUniForm();return}
+  if(a==='uDel'){del('unidades',habU.id);habU=null;ui.confirm=null;habUniForm();toast('Unidad borrada');return}
+  if(a==='sL'||a==='sR'){var j=+b.dataset.j;habSeqMv(j,a==='sL'?j-1:j+1);var q=document.querySelector('#hbSeq [data-hb="'+a+'"][data-j="'+(a==='sL'?j-1:j+1)+'"]');if(q&&!q.disabled)q.focus();return}
+  if(a==='sX'){habURead();if(habU.seq.length<2){toast('La secuencia necesita al menos un paso');return}habU.seq.splice(+b.dataset.j,1);habU.own=true;habUniForm();return}
+  if(a==='sTipo'){habURead();var tt=habCfg().tip.filter(function(x){return x[0]===habU.tipo})[0];if(tt)habU.seq=tt[1].slice();habU.own=false;habUniForm();return}
+  if(!habD)return;
+  if(a==='e'){habD.e=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(function(x){var on=x.dataset.v===habD.e;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});return}
+  if(a==='cancel'){habD=null;habForm();return}
+  if(a==='clr'){habSave(true);return}
+  if(a==='rep'){habRep();return}
+  if(a==='smDel'){var u=clean(D.unidades[habD.u]);if(u.sm)delete u.sm[habD.f+'_'+habD.i];put('unidades',u);habD=null;habForm();toast('S/M quitado');return}
+  if(a==='exDel'){var u2=clean(D.unidades[habD.u]),c2=clean(habCur(u2));c2.ex.splice(habD.x,1);u2.cur=c2;put('unidades',u2);habD=null;habForm();toast('Repetición quitada');return}});
+document.addEventListener('submit',function(e){if(!e.target)return;if(e.target.id==='habForm'){e.preventDefault();habSave(false)}else if(e.target.id==='habUForm'){e.preventDefault();habUSave()}});
+document.addEventListener('change',function(e){var el=e.target;if(!el)return;if(el.id==='hbAdd'&&el.value&&habU){habURead();if(habU.seq.length>=16){toast('Máximo 16 pasos');return}habU.seq.push(el.value);habU.own=true;habUniForm();var s=$('#hbAdd');if(s)s.focus();return}
+  if(el.id==='huT'&&habU){habURead();habUniForm()}});
+/* arrastrar para reordenar (escritorio); en el teléfono se usan ◀ ▶ */
+var habDrag=null;
+document.addEventListener('dragstart',function(e){var s=e.target.closest&&e.target.closest('.hsc');if(!s)return;habDrag=+s.dataset.j;try{e.dataTransfer.setData('text/plain',String(habDrag));e.dataTransfer.effectAllowed='move'}catch(_){}});
+document.addEventListener('dragover',function(e){if(habDrag!=null&&e.target.closest&&e.target.closest('.hsc'))e.preventDefault()});
+document.addEventListener('drop',function(e){var s=e.target.closest&&e.target.closest('.hsc');if(habDrag==null||!s)return;e.preventDefault();var to=+s.dataset.j,fr=habDrag;habDrag=null;habSeqMv(fr,to)});
+document.addEventListener('dragend',function(){habDrag=null});
+/* configuración (Mina): acrónimos y tipos de unidad en texto, una línea por elemento */
+function habCfgSave(){var a=$('#mHabCod'),b=$('#mHabTip'),c=$('#mHabPlan'),m=$('#mHabMsg');if(!a||!b)return;var r=habParse(a.value,b.value),msg=[];
+  if(r.bad.length)msg.push('No entendí: '+r.bad.slice(0,3).join(' · '));if(r.faltan.length)msg.push('Códigos sin definir en los acrónimos: '+r.faltan.join(', '));
+  if(m){m.textContent=msg.join('. ');m.className=msg.length?'bad':'mute'}
+  if(!r.cod.length){if(m){m.textContent='Define al menos un acrónimo';m.className='bad'}return}
+  putCfg({hab:{cod:r.cod,tip:r.tip,planv:c?c.value.trim().slice(0,40):''}})}
+function habCfgTxt(){var H=habCfg();return {cod:H.cod.map(function(x){return x[0]+' = '+x[1]}).join('\n'),tip:H.tip.map(function(t){return t[0]+': '+t[1].join(', ')}).join('\n')}}
+function habParse(codTxt,tipTxt){var cod=[],seen={},bad=[];
+  String(codTxt||'').split('\n').forEach(function(l){l=l.trim();if(!l)return;var m=l.match(/^([^=:]+?)\s*[=:]\s*(.+)$/);var c=m&&habCode(m[1]);if(!c){bad.push(l.slice(0,20));return}if(!seen[c]){seen[c]=1;cod.push([c,m[2].trim().slice(0,40)])}});
+  var tip=[],faltan={};String(tipTxt||'').split('\n').forEach(function(l){l=l.trim();if(!l)return;var ix=l.indexOf(':');if(ix<1){bad.push(l.slice(0,20));return}
+    var s=l.slice(ix+1).split(/[,;\s→>-]+/).map(habCode).filter(function(c){if(!c)return false;if(!seen[c]){faltan[c]=1;return false}return true});if(s.length)tip.push([l.slice(0,ix).trim().slice(0,40),s.slice(0,16)])});
+  return {cod:cod.slice(0,30),tip:tip.slice(0,12),bad:bad,faltan:Object.keys(faltan)}}
 
 /* ================= arranque ================= */
 function startLocal(note){mode='local';window.__noteLocal=note||'';var o=loadLocal();
