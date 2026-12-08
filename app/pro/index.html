@@ -125,7 +125,7 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 </div></div>
 <script src="../vendor/supabase-2.118.0.js"></script>
 <script src="config.js?v=20261118c"></script>
-<script src="engine.js?v=20261207b"></script>
+<script src="engine.js?v=20261208a"></script>
 <script src="engine-geo.js?v=20261207b"></script>
 <script src="engine-lh.js?v=20261207b"></script>
 <script src="engine-onda.js?v=20261118c"></script>
@@ -294,6 +294,12 @@ function scheme(t){var g=R.d.geom,pad=0.6,Wv=g.W+2*pad,Hv=g.H+2*pad,k=100,sx=fun
   if(S.modo==='dano'){var rr=R.dano.rRot*k;R.holes.forEach(function(h){if(h.t==='contorno'||h.t==='zapatera')s+='<circle cx="'+sx(h.x)+'" cy="'+sy(h.y)+'" r="'+rr+'" fill="#e5484d" fill-opacity=".22" stroke="#e5484d" stroke-opacity=".5"/>'})}
   // cotas
   s+='<g font-family="IBM Plex Mono,monospace" font-size="'+(0.16*k)+'" fill="#d9cdbb"><text x="'+sx(0)+'" y="'+(sy(0)+0.4*k)+'" text-anchor="middle">'+f2(g.W)+' m</text><text x="'+(sx(-g.W/2)-0.38*k)+'" y="'+sy(g.H/2)+'" text-anchor="middle" transform="rotate(-90 '+(sx(-g.W/2)-0.38*k)+' '+sy(g.H/2)+')">'+f2(g.H)+' m</text></g>';
+  /* líneas de ayuda para marcar el frente: eje vertical, línea de zapateras y filas de destroza con su altura y espaciamiento */
+  if(R.guias&&S.guias!==false){var G=R.guias,gs='<g stroke="#ffd36b" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="6 6" fill="none">',gt='<g font-family="IBM Plex Mono,monospace" font-size="'+(0.11*k)+'" fill="#ffd36b">',xr=sx(g.W/2)+0.06*k;
+    gs+='<line x1="'+sx(0)+'" x2="'+sx(0)+'" y1="'+sy(0)+'" y2="'+sy(g.H)+'"/>';
+    [{y:G.zap.y,s:G.zap.s,t:'Z'}].concat(G.filas.map(function(f,i){return {y:f.y,s:f.s,t:'F'+(i+1)}})).forEach(function(f){var hw=anchoPerfil(g,f.y);
+      gs+='<line x1="'+sx(-hw)+'" x2="'+sx(hw)+'" y1="'+sy(f.y)+'" y2="'+sy(f.y)+'"/>';gt+='<text x="'+xr+'" y="'+(sy(f.y)-2)+'">'+f.t+' '+f2(f.y)+'</text>'+(f.s?'<text x="'+xr+'" y="'+(sy(f.y)+0.11*k)+'">@'+f2(f.s)+'</text>':'')});
+    gt+='<text x="'+sx(0)+'" y="'+(sy(g.H)-0.14*k)+'" text-anchor="middle">contorno @'+f2(G.cont.s)+' m</text>';s+=gs+'</g>'+gt+'</g>'}
   R.holes.forEach(function(h,i){var fill=COL[h.t],r=rad,op=1,lbl='';
     if(S.modo==='periodo'&&h.t!=='alivio'){fill=PCOL[(h.p-1)%PCOL.length];lbl='P'+h.p}
     if(S.modo==='carga'&&h.t!=='alivio'){op=0.35+0.65*(h.kg/maxKg);r=rad*(0.7+0.6*h.kg/maxKg);lbl=f1(h.kg)}
@@ -307,6 +313,15 @@ function scheme(t){var g=R.d.geom,pad=0.6,Wv=g.W+2*pad,Hv=g.H+2*pad,k=100,sx=fun
   // corte (manija para arrastrar)
   s+='<circle id="cutH" cx="'+sx(R.cx)+'" cy="'+sy(R.cy)+'" r="'+(rad*3.2)+'" fill="none" stroke="#ffd36b" stroke-dasharray="6 5" stroke-width="2" style="cursor:move"/>';
   return s+'</svg>'}
+function anchoPerfil(g,y){var r=g.W/2;if(g.forma==='rect')return r;var h=Math.max(0,g.H-r);if(y<=h)return r;var dy=y-h;return dy<r?Math.sqrt(r*r-dy*dy):0}
+/* tabla de marcación en campo: cada línea de ayuda con su altura desde el piso, barrenos y espaciamiento */
+function panelMarcacion(){if(LHm()||!R.guias)return '';var G=R.guias,nC=R.holes.filter(function(h){return h.t==='contorno'}).length,nAy=R.holes.filter(function(h){return h.t==='destrozo'&&!h.fila}).length;
+  var rows=[['Zapateras (Z)',G.zap.y,G.zap.n,G.zap.s]].concat(G.filas.map(function(f,i){return ['F'+(i+1)+(f.zona==='cuele'?' · lados del cuele':''),f.y,f.n,f.s]}));
+  return '<div class="panel"><div class="ph"><h3>Marcación en campo</h3><small>líneas de ayuda desde el piso y el eje de la galería</small><button class="r btn g sm noprint" type="button" data-a="guias">'+(S.guias===false?'Mostrar líneas':'Ocultar líneas')+'</button></div>'+
+   '<div class="tbl"><table><thead><tr><th>Línea</th><th class="n">Altura (m)</th><th class="n">N.º</th><th class="n">Esp. (m)</th></tr></thead><tbody>'+
+   rows.map(function(r){return '<tr><td>'+r[0]+'</td><td class="n">'+f2(r[1])+'</td><td class="n">'+r[2]+'</td><td class="n">'+(r[3]?f2(r[3]):'—')+'</td></tr>'}).join('')+
+   '<tr><td>Contorno, a 0,15 m de la pared</td><td class="n">—</td><td class="n">'+nC+'</td><td class="n">'+f2(G.cont.s)+'</td></tr></tbody></table></div>'+
+   '<p class="note" style="margin:8px 0 0">Marca primero el eje (línea vertical al centro de la galería) y las líneas horizontales a la altura indicada; sobre cada línea, los barrenos van equidistantes y simétricos al eje. Espaciamientos en múltiplos de 5 cm, o en centímetros enteros donde el ancho no se reparte parejo. Tolerancia: '+esc(R.tolerancia.txt)+(nAy?' Además van '+nAy+' ayuda(s) de contorno fuera de las filas, junto al cuele.':'')+'</p></div>'}
 /* forma por tipo de barreno (no depender solo del color): arranque círculo, ayudas círculo con punto,
    destrozo rombo, contorno anillo, zapatera cuadrado */
 function tipoForma(h){return h.t==='arranque'&&h.g==='Ayudas'?'ayudas':h.t}
@@ -437,7 +452,7 @@ function vDiseno(){var g=R.d.geom,est=R.estado==='conforme'?'ok':R.estado==='rev
    '<input type="range" id="simR" min="0" max="'+Math.round(fin)+'" step="1" value="'+(S.sim?Math.round(S.sim.t):0)+'" aria-label="Instante del disparo" style="flex:1;min-width:140px"><span class="t" id="simT">'+(S.sim?f0(S.sim.t)+' ms':'0 ms')+'</span>'+
    '<select id="simV" aria-label="Velocidad">'+[['1','×1'],['0.25','Lento ×4'],['0.1','Lento ×10']].map(function(o){return '<option value="'+o[0]+'"'+(String(S.simV||'0.25')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'+
    (vz&&vz.soportaVideo()?'<button class="btn g sm" type="button" data-a="video">Video</button>':'')+'</div>'+
-   '<p class="mute" style="font-size:12.5px;margin:6px 0 0">Cada barreno destella al salir; la zona que rompe pasa a roca quebrada y los fragmentos salen hacia la cara libre. En 2D sin simular, arrastra el círculo amarillo para mover el corte'+(vis!=='2d'?'; en 3D arrastra para girar':'')+'.</p><div class="hinfo" id="hinfo">'+holeInfo()+'</div></div>';
+   '<p class="mute" style="font-size:12.5px;margin:6px 0 0">Cada barreno destella al salir; la zona que rompe pasa a roca quebrada y los fragmentos salen hacia la cara libre. En 2D sin simular, arrastra el círculo amarillo para mover el corte'+(vis!=='2d'?'; en 3D arrastra para girar':'')+'.</p><div class="hinfo" id="hinfo">'+holeInfo()+'</div></div>'+panelMarcacion();
   if(vz)h+='<div class="panel"><div class="ph"><h3>Detalle del arranque · corte a escala real</h3><span class="r seg">'+[[2,'Arranque (S1–S2)'],[4,'Corte completo']].map(function(o){return '<button type="button" data-cutv="'+o[0]+'"'+((S.cutV||2)===o[0]?' class="on"':'')+'>'+o[1]+'</button>'}).join('')+'</span></div><p class="mute" style="margin:0 0 8px;font-size:12.5px">'+esc(E.CORTES[D.corte.tipo]||'')+'</p><div class="g2" style="align-items:start"><div class="scheme"><div class="cvslot" data-slot="cvCut"></div></div>'+
     '<dl class="grid2" style="margin:0">'+[['Alivio',(D.corte.nAliv||1)+' × Ø'+(D.corte.dAliv||64)+' mm'],['Ø equivalente',f0(R.phiEq*1000)+' mm'],['B1 · primera sección',f2(R.corte.B1||0)+' m'],['B2 · segunda sección',f2(R.corte.B2||0)+' m'],['Secciones del corte',String(R.corte.secciones||0)],['Avance máximo / diseño',f2(R.Lmax)+' / '+f2(g.L)+' m']].map(function(x){return '<div><dt class="mute" style="font-size:12px">'+x[0]+'</dt><dd style="margin:0;font:600 16px var(--mono,monospace)">'+x[1]+'</dd></div>'}).join('')+'</dl></div></div>';
   h+='<div class="panel"><div class="ph"><h3>Alertas QA/QC</h3><small class="mute">Cada alerta indica qué ajustar</small></div><div class="alerts">'+R.alertas.slice().sort(function(a,b){var o={error:0,aviso:1,ok:2};return o[a.nivel]-o[b.nivel]}).map(function(a){return '<div class="al"><span class="pill '+a.nivel+'">'+(a.nivel==='ok'?'OK':a.nivel==='aviso'?'AVISO':'REVISAR')+'</span><span>'+esc(a.txt)+'</span>'+(a.nivel!=='ok'&&a.acc?'<small>→ '+esc(a.acc)+'</small>':'')+'</div>'}).join('')+'</div></div>';
@@ -878,7 +893,7 @@ document.addEventListener('click',function(e){var tp=e.target.closest('[data-tip
   if(act==='bsug'){D.malla.auto=false;D.malla.B=Math.round(R.Bsug*20)/20;D.malla.E=Math.round(D.malla.B*1.15*20)/20;changed(true);toast('Burden '+f2(D.malla.B)+' m y espaciamiento '+f2(D.malla.E)+' m')}
   else if(act==='sim'){simToggle()}
   else if(act==='simPrev'||act==='simNext'){if(LHm())return;stopSim();var ps=R.periodos.map(function(p){return p.ms}),t0=S.sim?S.sim.t:0,nt=act==='simNext'?(ps.filter(function(x){return x>t0+0.5})[0]):(ps.filter(function(x){return x<t0-0.5}).pop());if(nt==null)nt=act==='simNext'?simFin():0;S.sim={t:nt+(act==='simNext'?40:0)};vDiseno()}
-  else if(act==='video'){if(!LHm()&&window.SVE&&SVE.VIZ)grabarVideo()}else if(act==='simreset'){stopSim();S.sim=null;(LHm()?vDisenoLH:vDiseno)()}
+  else if(act==='video'){if(!LHm()&&window.SVE&&SVE.VIZ)grabarVideo()}else if(act==='simreset'){stopSim();S.sim=null;(LHm()?vDisenoLH:vDiseno)()}else if(act==='guias'){S.guias=S.guias===false;vDiseno()}
   else if(act==='usarExp'){D.exp.id=id;changed(true);toast('Explosivo cambiado. Revisa la malla con el burden sugerido.')}
   else if(act==='usarEff'){D.geom.eff=+a.dataset.v;changed(true);toast('Eficiencia del diseño ajustada a la real')}
   else if(act==='usarFit'){D.vibr.K=Math.round(+a.dataset.k);D.vibr.beta=Math.round(+a.dataset.b*100)/100;D.vibr.calibrado=+a.dataset.n;changed(true);toast('Constantes de vibración calibradas')}

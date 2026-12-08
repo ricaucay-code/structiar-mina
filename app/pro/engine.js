@@ -51,15 +51,22 @@ function perimetro(g){if(g.forma==='rect')return g.W+2*g.H;var r=g.W/2,h=Math.ma
 /* punto dentro del perfil (origen: centro del piso) */
 function dentro(g,x,y,m){m=m||0;var r=g.W/2;if(y<m||Math.abs(x)>r-m)return false;
   if(g.forma==='rect')return y<=g.H-m;var h=g.H-r;if(y<=h)return true;return Math.hypot(x,y-h)<=r-m}
-/* puntos sobre el contorno (hastiales + corona) a distancia m hacia adentro */
+/* reparto uniforme para campo: n tramos iguales sobre una línea de largo len, sin pasar del espaciamiento de diseño sObj.
+   El espaciamiento se redondea a múltiplo de 5 cm cuando el sobrante cabe en la tolerancia de los extremos (tol, total);
+   si no, a centímetro entero. off = sobrante repartido a cada lado, para que la línea quede centrada.
+   cerca=true: n por redondeo (contorno, como el criterio de espaciamiento E ≈ 15·Ø); si no, sin pasar de sObj. */
+function r5(x){return Math.round(x*20+1e-9)/20}
+function repartir(len,sObj,tol,cerca){tol=tol==null?0.10:tol;if(!(len>0)||!(sObj>0))return {n:0,s:0,off:Math.max(0,len||0)/2};var n=Math.max(1,cerca?Math.round(len/sObj):Math.ceil(len/sObj-0.03)),s=len/n,s5=r5(s);
+  if(s5>0&&Math.abs(s5*n-len)<=tol+1e-9)s=s5;else s=Math.round(s*100)/100;return {n:n,s:s,off:(len-s*n)/2}}
+/* puntos sobre el contorno (hastiales + corona) a distancia m hacia adentro, equidistantes a esp (múltiplo de 5 cm) */
 function contorno(g,esp,m){var r=g.W/2,pts=[];
   if(g.forma==='rect'){var hw=g.H-m;
-    var nh=Math.max(1,Math.round((hw-0.3)/esp));for(var i=1;i<=nh;i++){var y=0.3+(hw-0.3)*i/nh;pts.push({x:-(r-m),y:y,z:'tabla'});pts.push({x:r-m,y:y,z:'tabla'})}
-    var nc=Math.max(1,Math.round((g.W-2*m)/esp));for(var j=1;j<nc;j++)pts.push({x:-(r-m)+(g.W-2*m)*j/nc,y:hw,z:'corona'});return pts}
+    var Rh=repartir(hw-0.3,esp,null,true);for(var i=1;i<=Rh.n;i++){var y=0.3+Rh.s*i;if(i===Rh.n)y=hw;pts.push({x:-(r-m),y:y,z:'tabla'});pts.push({x:r-m,y:y,z:'tabla'})}
+    var Rc=repartir(g.W-2*m,esp,null,true);for(var j=1;j<Rc.n;j++)pts.push({x:-(r-m)+Rc.off+Rc.s*j,y:hw,z:'corona'});return pts}
   var h=g.H-r,rr=r-m;
-  var nw=Math.max(1,Math.round((h-0.3)/esp));for(var k=1;k<=nw;k++){var yy=0.3+(h-0.3)*k/nw;if(yy<h-0.05){pts.push({x:-rr,y:yy,z:'tabla'});pts.push({x:rr,y:yy,z:'tabla'})}}
-  var arc=PI*rr,na=Math.max(2,Math.round(arc/esp));
-  for(var a=0;a<=na;a++){var th=PI*a/na;var x=rr*Math.cos(th),y=h+rr*Math.sin(th);var z=(th<PI*0.22||th>PI*0.78)?'hombro':'corona';pts.push({x:x,y:y,z:z})}
+  var Rw=repartir(h-0.3,esp,null,true);for(var k=1;k<=Rw.n;k++){var yy=0.3+Rw.s*k;if(yy<h-0.05){pts.push({x:-rr,y:yy,z:'tabla'});pts.push({x:rr,y:yy,z:'tabla'})}}
+  var arc=PI*rr,Ra=repartir(arc,esp,null,true),na=Math.max(2,Ra.n),sa=Ra.n>=2?Ra.s:arc/na,o0=(arc-sa*na)/2;
+  for(var a=0;a<=na;a++){var th=(o0+sa*a)/rr;var x=rr*Math.cos(th),y=h+rr*Math.sin(th);var z=(th<PI*0.22||th>PI*0.78)?'hombro':'corona';pts.push({x:x,y:y,z:z})}
   return pts}
 
 /* ---------- roca ---------- */
@@ -210,9 +217,11 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
   if(d.corte.tipo==='cuna'&&d.corte.y==null){var Vq=cunaV(d);cy=Math.min(Math.max(cy,0.15+0.5*ml.B+0.05+Vq.dy*(Vq.filas-1)/2),Math.max(cy,g.H-0.8))}
   var C=generarCorte(d,cx,cy,{q:q,s:s,c:c}),holes=C.holes.slice();
   // contorno y zapateras
-  var espC=15*dm;var margen=0.15,evC=Math.min(1.0,Math.max(0.6,+ml.evCont||0.8)),Bc=Math.min(ml.B,espC/evC);
+  var espC=Math.max(0.25,Math.floor(15*dm*20+1e-6)/20);var margen=0.15,evC=Math.min(1.0,Math.max(0.6,+ml.evCont||0.8)),Bc=Math.min(ml.B,espC/evC);
   contorno(g,espC,margen).forEach(function(p){holes.push({x:p.x,y:p.y,t:'contorno',g:p.z==='tabla'?'Tablas':p.z==='hombro'?'Hombros':'Corona'})});
-  var nz=Math.max(2,Math.ceil((g.W-2*margen)/ml.E)+1);for(var i=0;i<nz;i++)holes.push({x:-(g.W/2-margen)+(g.W-2*margen)*i/(nz-1),y:0.15,t:'zapatera',g:'Zapateras'});
+  var Ef=ml.auto?ml.E:Math.max(0.2,r5(ml.E)),Bf=ml.auto?ml.B:Math.max(0.2,r5(ml.B)),Rz=repartir(g.W-2*margen,Ef);if(Rz.n<1)Rz={n:1,s:g.W-2*margen,off:0};
+  for(var i=0;i<=Rz.n;i++)holes.push({x:-(g.W/2-margen)+Rz.off+Rz.s*i,y:0.15,t:'zapatera',g:'Zapateras'});
+  var guias={zap:{y:0.15,n:Rz.n+1,s:Rz.s},filas:[],cont:{s:espC},eje:0};
   // destrozo: malla ordenada. Columnas alineadas con las zapateras (cada E) y filas cada B desde el piso;
   // fuera del cuadrante final del cuele y a un burden de contorno del perímetro. Después se cubren huecos sueltos.
   var mInt0=margen+0.85*Bc,dMin0=Math.max(0.25,0.4*Math.min(ml.B,ml.E)),perim0=holes.filter(function(h){return h.t==='contorno'||h.t==='zapatera'});
@@ -231,9 +240,9 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
   /* ayudas de contorno: cada barreno de contorno necesita una cara libre a no más de V = E_contorno/0,6 (recorte E/V ≥ 0,6).
      Si ningún barreno interior queda a esa distancia (pasa con los cueles de una sección, quemado de 1 sección y en línea, en secciones medianas; los cueles con secciones ya amplían la abertura), se pone una ayuda
      a V = E_contorno/evC hacia el cuele. Depende solo de la geometría y del burden de contorno, y cuenta dentro del presupuesto de destroza. */
-  var nHelp=0;if(d.corte.tipo==='quemado1'||d.corte.tipo==='linea')(function(){var Vlim=espC/0.6,Vt=espC/evC,r0=0.25,cn=holes.filter(function(h){return h.t==='contorno'}),hecho=[],ayu=[];
+  function ayudasContorno(){if(!(d.corte.tipo==='quemado1'||d.corte.tipo==='linea'))return;(function(){var Vlim=espC/0.6,Vt=espC/evC,r0=0.25,cn=holes.filter(function(h){return h.t==='contorno'}),hecho=[],ayu=[];
     /* V de cada barreno de contorno: hasta la abertura del cuele (radio fijo r0 desde su centro) o hasta una ayuda ya puesta. No depende de la roca. */
-    function vIn(h){return ayu.reduce(function(m,o){return Math.min(m,Math.hypot(o.x-h.x,o.y-h.y))},Math.hypot(h.x-cx,h.y-cy)-r0)}
+    function vIn(h){return ayu.concat(holes.filter(function(o){return o.t==='destrozo'})).reduce(function(m,o){return Math.min(m,Math.hypot(o.x-h.x,o.y-h.y))},Math.hypot(h.x-cx,h.y-cy)-r0)}
     /* la ayuda va a V_t del barreno hacia el cuele; si queda a menos de V_t/2 de otro barreno se gira hasta ±40° (distancia fija, no depende de la roca) */
     function poner(w){var a0=Math.atan2(cy-w.y,cx-w.x),sg=(w.x>=cx?1:-1),px=null,py=null,rL=0.5*Vt;
       [0,10,-10,20,-20,30,-30,40,-40].some(function(gd){var an=a0+sg*gd*Math.PI/180,qx=w.x+Math.cos(an)*Vt,qy=w.y+Math.sin(an)*Vt;
@@ -241,16 +250,37 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
       if(px==null)return;var a={x:px,y:py,t:'destrozo',g:'Destrozo',r:Math.hypot(px-cx,py-cy),ayu:rL};holes.push(a);ayu.push(a);nHelp++}
     for(var it=0;it<cn.length;it++){var w=null,wv=Vlim+1e-9;cn.forEach(function(h){if(hecho.indexOf(h)>=0)return;var v=vIn(h);if(v>wv+1e-6||(w&&Math.abs(v-wv)<=1e-6&&h.x>w.x)){wv=v;w=h}});if(!w)break;hecho.push(w);
       /* simétrico: el barreno espejo del contorno recibe su ayuda en el mismo paso */
-      var m=cn.filter(function(h){return hecho.indexOf(h)<0&&Math.abs(h.y-w.y)<0.02&&Math.abs((h.x-cx)+(w.x-cx))<0.02})[0];poner(w);if(m&&vIn(m)>Vlim){hecho.push(m);poner(m)}}})();
+      var m=cn.filter(function(h){return hecho.indexOf(h)<0&&Math.abs(h.y-w.y)<0.02&&Math.abs((h.x-cx)+(w.x-cx))<0.02})[0];poner(w);if(m&&vIn(m)>Vlim){hecho.push(m);poner(m)}}})();}
+  var nHelp=0;
+  /* destroza en malla ordenada (estándar de campo): filas horizontales cada B desde las zapateras y, en cada fila, barrenos
+     equidistantes a E en todo el ancho útil (a un burden de contorno de los hastiales y la corona). B y E van en múltiplos de 5 cm;
+     si el ancho no se reparte parejo, el espaciamiento de esa fila queda en centímetro entero. Se omiten los puntos de la zona del
+     cuele y los que caen sobre otro barreno. Las filas son las líneas de ayuda para marcar el frente. */
+  function anchoFila(y){var r=g.W/2,rr=r-mInt;if(y<mInt)return 0;if(g.forma==='rect')return y<=g.H-mInt?rr:0;var h=g.H-r;if(y<=h)return rr;var dy=y-h;return dy<rr?Math.sqrt(rr*rr-dy*dy):0}
+  if(ml.reparto==='libre'){
   var tCob=(+d.malla.kCob||0.72)*Math.sqrt(ml.B*ml.E),paso=0.05,cand=[],md=[];
-  var nArea=0,nCnt=0;for(var cyy=0.15+ml.B*0.55;cyy<g.H;cyy+=paso)for(var cxx=-g.W/2;cxx<=g.W/2;cxx+=paso){if(!dentro(g,cxx,cyy,mInt))continue;if(!enNucleo(cxx,cyy))nArea++;if(!enCuele(cxx,cyy,0.25))nCnt++;if(enCuele(cxx,cyy))continue;cand.push([cxx,cyy])}
-  /* cantidad de destroza = el mayor de: (a) área libre fuera de la zona del cuele / (B·E), que reparte bien la malla, y
-     (b) área fuera del núcleo / (B·E) menos las ayudas exteriores, que impide que la cantidad baje cuando el cuele crece */
-  var nDes=Math.max(Math.round(nCnt*paso*paso/(ml.B*ml.E)),Math.round(nArea*paso*paso/(ml.B*ml.E))-nExt,0)-nHelp;
-  cand.forEach(function(c2,k){var m=1e9;holes.forEach(function(h){var dd2=Math.hypot(h.x-c2[0],h.y-c2[1]);if(dd2<m)m=dd2});md[k]=m});
-  for(var it=0;it<nDes&&cand.length;it++){var bi=-1,bv=0;for(var k2=0;k2<cand.length;k2++)if(md[k2]>bv){bv=md[k2];bi=k2}
-    if(bi<0||bv<0.5*tCob)break;var px=cand[bi][0],py=cand[bi][1];holes.push({x:px,y:py,t:'destrozo',g:'Destrozo',r:Math.hypot(px-cx,py-cy)});
-    for(var k3=0;k3<cand.length;k3++){var dq=Math.hypot(cand[k3][0]-px,cand[k3][1]-py);if(dq<md[k3])md[k3]=dq}}
+    var nArea=0,nCnt=0;for(var cyy=0.15+ml.B*0.55;cyy<g.H;cyy+=paso)for(var cxx=-g.W/2;cxx<=g.W/2;cxx+=paso){if(!dentro(g,cxx,cyy,mInt))continue;if(!enNucleo(cxx,cyy))nArea++;if(!enCuele(cxx,cyy,0.25))nCnt++;if(enCuele(cxx,cyy))continue;cand.push([cxx,cyy])}
+    /* cantidad de destroza = el mayor de: (a) área libre fuera de la zona del cuele / (B·E), que reparte bien la malla, y
+       (b) área fuera del núcleo / (B·E) menos las ayudas exteriores, que impide que la cantidad baje cuando el cuele crece */
+    var nDes=Math.max(Math.round(nCnt*paso*paso/(ml.B*ml.E)),Math.round(nArea*paso*paso/(ml.B*ml.E))-nExt,0)-nHelp;
+    cand.forEach(function(c2,k){var m=1e9;holes.forEach(function(h){var dd2=Math.hypot(h.x-c2[0],h.y-c2[1]);if(dd2<m)m=dd2});md[k]=m});
+    for(var it=0;it<nDes&&cand.length;it++){var bi=-1,bv=0;for(var k2=0;k2<cand.length;k2++)if(md[k2]>bv){bv=md[k2];bi=k2}
+      if(bi<0||bv<0.5*tCob)break;var px=cand[bi][0],py=cand[bi][1];holes.push({x:px,y:py,t:'destrozo',g:'Destrozo',r:Math.hypot(px-cx,py-cy)});
+      for(var k3=0;k3<cand.length;k3++){var dq=Math.hypot(cand[k3][0]-px,cand[k3][1]-py);if(dq<md[k3])md[k3]=dq}}
+  }else{var dMinG=Math.max(0.25,0.45*Math.min(Bf,Ef)),topY=g.H-mInt,ys=[];
+    /* filas repartidas de forma uniforme en altura, con paso ≤ B (múltiplo de 5 cm o cm entero), tomando como referencia
+       el piso (zapateras), el eje del cuele y la corona: (1) entre las zapateras y el eje del cuele; (2) la fila del eje del cuele;
+       (3) entre el eje del cuele y la corona, la última a un burden de contorno de la corona. En las filas que cruzan el cuele
+       solo quedan los barrenos de sus lados. */
+    var RL=repartir(cy-0.15,Bf,0.10),RU=repartir(topY-cy,Bf,0.10);
+    for(var kL=1;kL<RL.n;kL++)ys.push([0.15+RL.s*kL,'bajo']);
+    ys.push([cy,'cuele']);
+    for(var kU=1;kU<=RU.n;kU++)ys.push([kU===RU.n?topY:cy+RU.s*kU,'sobre']);
+    ys.forEach(function(fy,kf){var yf=Math.round(fy[0]*100)/100,hwf=anchoFila(yf);if(hwf<0)return;var Rf=repartir(2*hwf,Ef),pts=[];
+      if(2*hwf<0.5*Ef)pts=[0];else for(var ic=0;ic<=Rf.n;ic++)pts.push(-hwf+Rf.off+Rf.s*ic);
+      var puestos=0;pts.forEach(function(xf){xf=Math.round(xf*100)/100;if(enCuele(xf,yf,0.35))return;if(!libre(xf,yf,dMinG))return;holes.push({x:xf,y:yf,t:'destrozo',g:'Destrozo',r:Math.hypot(xf-cx,yf-cy),fila:kf+1});puestos++});
+      if(puestos)guias.filas.push({y:yf,n:puestos,s:pts.length>1?Rf.s:0,x0:pts[0],x1:pts[pts.length-1],k:kf+1,zona:fy[1]})})}
+  ayudasContorno();
   if(d.sequia==='izq'||d.sequia==='der'){var sx=(d.sequia==='izq'?-1:1)*(g.W/2-margen-0.25);holes.push({x:sx,y:0.15+0.35,t:'sequia',g:'Sequía'})}
   /* barrenos duplicados: dos barrenos de grupos distintos a menos de dMin se reducen a uno (se conserva el de mayor prioridad:
      cuele > sequía > zapatera > contorno > ayudas exteriores del cuele > destrozo). Así el conteo es el mismo en el esquema, la carga, los costos y el PDF. */
@@ -286,7 +316,8 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
   var periodos=Object.keys(porP).map(function(k){var o=porP[k];o.grupo=Object.keys(o.grupos).join(' + ');delete o.grupos;return o}).sort(function(a,b){return a.p-b.p});
   var res={zonasH:zonasH,cR:CR,c:c,cbar:cbar,cUser:cU!=null,Bmax:Bmax,errP:errP,f:f,d:d,prod:ex,A:A,perim:perimetro(g),av:av,vol:vol,ton:ton,kr:kr,q:q,Bsug:Bsug,corte:C,phiEq:corteAvance(d.corte.dAliv,d.corte.nAliv).phiEq,
     Lmax:corteAvance(d.corte.dAliv,d.corte.nAliv).Lmax,holes:holes,nCarg:cargados.length,nAl:nAl,kg:kg,fc:vol?kg/vol:0,pf:ton?kg/ton:0,
-    perfM:holes.length*g.L,periodos:periodos,cy:cy,cx:cx,nDup:nDup};
+    perfM:holes.length*g.L,periodos:periodos,cy:cy,cx:cx,nDup:nDup,guias:guias,
+    tolerancia:{emb:0.05,desvM:0.03,fondo:errP,txt:'Emboquille ±5 cm de la marca; desviación ≤ 3 cm por metro ('+Math.round(errP*100)+' cm al fondo de '+g.L.toFixed(1).replace('.',',')+' m).'}};
   if(C.cuna)res.Lmax=C.cuna.Lmax;
   res.fcObjANFO=(14/A+0.8)*kr*kr/0.84;res.fcObj=res.fcObjANFO/((ex.rws||100)/100);res.energia=kg*3.7*ex.rws/100;
   analizar(res);costos(res);return res}
