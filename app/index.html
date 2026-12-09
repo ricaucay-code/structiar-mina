@@ -180,6 +180,7 @@ section.view[hidden]{display:none!important}
 .kpi .s{font-size:12.5px;color:var(--mute)}
 .kpi svg.spark{width:100%;height:30px;display:block;margin-top:4px}
 .spark .a{fill:var(--accent-soft)}.spark .l2{fill:none;stroke:var(--accent);stroke-width:1.6}.spark .d{fill:var(--accent)}
+.vis-h{font-size:14px;margin:0 0 8px}.vis-l{list-style:none;margin:0 0 14px;padding:0}.vis-r li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start}.vis-r .mono{padding-top:2px}.vis-l li{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.4}
 .segl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 16px}.segi{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer}.segi input{width:20px;min-height:20px;height:20px;flex:none;margin-top:0;accent-color:var(--ok)}.segi input:checked+span{color:var(--mute)}
 .onb{border-left:5px solid var(--accent)}.onb ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}.onb li{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start}.onb .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--surface2);border:1px solid var(--line)}.onb li.ok .n{background:var(--ok);color:#fff;border-color:var(--ok)}.onb li.ok b{text-decoration:line-through;opacity:.7}.onb .row{flex-wrap:wrap;gap:8px;margin-top:6px}.onb input{max-width:150px}
 .pill{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:999px;font:600 12px var(--f-body);white-space:nowrap}
@@ -426,6 +427,9 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
           <div class="row w" style="margin-top:10px"><button class="btn ghost sm" data-act="copyPlan">Copiar meta del turno anterior</button><span class="note">La meta se guarda al escribirla y la ve todo el equipo.</span></div></div>
           <div class="kpis" id="tKpis"></div>
           <div class="panel" id="tSeg"></div>
+          <div class="panel" id="tVis"><div class="ph"><h3>Visitas a frentes</h3><small id="visSub"></small></div>
+            <p class="note" style="margin:0 0 12px">Al llegar a cada frente, registra lo que encuentras. Todo el equipo lo ve al instante y alimenta la Pizarra.</p>
+            <form id="visForm" class="w"></form><div id="visRes"></div></div>
           <div class="g2">
             <div class="panel chart"><div class="ph"><h3>Plan contra real</h3></div><div id="tChart"></div></div>
             <div class="panel"><div class="ph"><h3>Controles</h3></div><div class="tbl"><table id="tCtrl"></table></div>
@@ -737,8 +741,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 'use strict';
 /* ================= constantes ================= */
 var LKEY='structiar-mina-v2';
-var COLL=['frentes','tareas','turnos','controles','disparos','equipos','paradas','reportes','unidades','habil'];
-var WINDOWED={controles:1,disparos:1,paradas:1,reportes:1,habil:1};
+var COLL=['frentes','tareas','turnos','controles','disparos','equipos','paradas','reportes','unidades','habil','visitas'];
+var WINDOWED={controles:1,disparos:1,paradas:1,reportes:1,habil:1,visitas:1};
 var DEF={nombre:'Mi mina',turnoHoras:12,inicio:7,intervalo:2,dens:2.7,demo:false};
 var COLS=[['hacer','Por hacer','var(--mute)'],['prog','Programado','#B8740F'],['curso','En curso','var(--accent)'],['hecho','Hecho','var(--ok)']];
 var TIPOS=['Avance','Producción','Sostenimiento','Mantenimiento','Seguridad','Acción','Otro'];
@@ -786,8 +790,8 @@ function wErr(e){var c=e&&e.code;
   else toast('No se pudo guardar: la base rechazó el registro. Recarga la página e inténtalo de nuevo; si sigue, escríbenos.');}
 function clean(o){return JSON.parse(JSON.stringify(o))}
 var IDRE=/^[A-Za-z0-9_-]{1,64}$/,CLS=/^(I|II|III|IV|V)$/;
-var NUMF={controles:['h','i','av','t','dis','min'],disparos:['turno','barra','perf','tal','talc','kg','avance','ancho','alto'],turnos:['i'],frentes:['ancho','alto','prior'],reportes:['i','pct'],unidades:['N','prior','k','n'],habil:['k']};
-var STRF=['nombre','titulo','tipo','resp','nota','causa','bloq','origen','fecha','frente','equipo','col','prio','estado','cierre','inicio','fin','tareaId','por','ed','act','sig','ej','queda','seg','geol','sost','zona','unidad'];
+var NUMF={controles:['h','i','av','t','dis','min'],disparos:['turno','barra','perf','tal','talc','kg','avance','ancho','alto'],turnos:['i'],frentes:['ancho','alto','prior'],reportes:['i','pct'],unidades:['N','prior','k','n'],habil:['k'],visitas:['i','cant']};
+var STRF=['nombre','titulo','tipo','resp','nota','causa','bloq','origen','fecha','frente','equipo','col','prio','estado','cierre','inicio','fin','tareaId','por','ed','act','sig','ej','queda','seg','geol','sost','zona','unidad','hora','est','und','obs','sev','sdesc','eqe','req','area','pn'];
 function norm(c,o,id){if(!o||typeof o!=='object'||!IDRE.test(String(id)))return null;o.id=String(id);
   Object.keys(o).forEach(function(k){if(typeof o[k]==='string'&&o[k].length>2000)o[k]=o[k].slice(0,2000)});
   STRF.forEach(function(k){if(o[k]!=null&&typeof o[k]!=='string')o[k]=String(o[k]).slice(0,300)});
@@ -1355,6 +1359,7 @@ function renderTurno(full){
        '<td class="w">'+(ui.confirm==='ctrl'+x.id?'<span class="confirm"><button class="btn danger sm" type="button" data-act="delCtrl" data-id="'+esc(x.id)+'">Borrar</button><button class="btn ghost sm" type="button" data-act="noConfirm">No</button></span>':(canAdmin||!x.por||x.por===me?'<button class="btn ghost sm" type="button" data-act="askDelCtrl" data-id="'+esc(x.id)+'" aria-label="Borrar control">✕</button>':''))+'</td></tr>'}).join(''):'<tr><td colspan="6" class="mute">Aún no hay controles en este turno.</td></tr>')+'</tbody>';
   if(full||!$('#ctrlForm').innerHTML)ctrlForm(c,r,cs,isNow,n);
   if(document.activeElement!==$('#tCierre')){$('#tCierre').value=t.cierre||'';$('#tCierre').disabled=!canWrite}
+  visRender(c,full,isNow,isPast);
   $('#tResumen').value=resumen(c.f,c.i);
 }
 function ctrlForm(c,r,cs,isNow,n){
@@ -1389,6 +1394,107 @@ function segGuardar(campo,val){var c=curT(),t=Object.assign({},tGet(c.f,c.i)),sg
   sg.por=(typeof meProf!=='undefined'&&meProf&&meProf.name)||sg.por||'';sg.ts=Date.now();segLoc[t.id]=sg;t.seg=sg;put('turnos',t)}
 document.addEventListener('change',function(e){var el=e.target;if(!el||!el.dataset||!el.dataset.seg||!canWrite)return;segGuardar(el.dataset.seg,el.checked);var c=curT();segRender(c,tGet(c.f,c.i))});
 var segT;document.addEventListener('input',function(e){if(!e.target||e.target.id!=='segObs'||!canWrite)return;var v=e.target.value;clearTimeout(segT);segT=setTimeout(function(){segGuardar('obs',v)},800)});
+/* ---------- visitas a frentes: cada supervisor registra lo que encuentra al llegar (colección visitas) ---------- */
+var VEST=[['ok','Completo','ok'],['curso','En curso','n'],['pend','Pendiente','warn'],['no','No realizado','bad']];
+var VSEV=[['alto','Alto','bad'],['medio','Medio','warn'],['bajo','Bajo','n']];
+var VEQ=[['op','Operativo','ok'],['obs','Con observación','warn'],['par','Parado','bad']];
+var VAREA=['Mantenimiento','Logística / almacén','Geomecánica','Topografía','Ventilación','Seguridad','Servicios','Otro'];
+var VUND=['m','t','taladros','pernos','m³','%'];
+function vFind(L,k,d){return L.filter(function(x){return x[0]===k})[0]||d}
+function vEst(k){return vFind(VEST,k,['','Sin estado','n'])}
+function hmNow(){var d=new Date();return z(d.getHours())+':'+z(d.getMinutes())}
+function vKey(v){var m=String(v.hora||'').match(/^(\d{1,2}):(\d{2})$/),st=((cfg().inicio+(+v.i||0)*H())%24)*60;if(!m)return 9999+((v.ts||0)%1e6)/1e6;return (((+m[1])*60+(+m[2])-st)%1440+1440)%1440}
+function visOf(f,i){return arr('visitas').filter(function(v){return v.fecha===f&&+v.i===+i&&v.frente}).sort(function(a,b){return vKey(a)-vKey(b)||(a.ts||0)-(b.ts||0)})}
+function visLast(f,i,fr){var l=visOf(f,i).filter(function(v){return v.frente===fr});return l[l.length-1]||null}
+function visQuien(v){return (me&&v.por===me)||(mode!=='db'&&!v.pn)?'Tú':(v.pn||'Supervisor')}
+function fCant(v){var c=num(v.cant);return c?(c%1?f1(c):f0(c))+(v.und?' '+v.und:''):''}
+function visTxt(v){return (v.act||'Visita')+' · '+vEst(v.est)[1].toLowerCase()+(fCant(v)?' · '+fCant(v):'')}
+function visPill(v){var e=vEst(v.est);return '<span class="pill '+(esPar(v.act)?'bad':e[2])+'">'+esc((v.act||'Visita')+' · '+e[1].toLowerCase())+'</span>'}
+var visD=null;
+function visNew(fr){visD={frente:fr||'',hora:hmNow(),act:'',est:'',cant:'',und:'m',causa:'',obs:'',sev:'',sdesc:'',equipo:'',eqe:'',req:'',area:'',mas:false}}
+function visChips(k,list,sel,lbl){return '<div class="chips" role="group" aria-label="'+esc(lbl)+'">'+list.map(function(x){var v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x,on=String(sel)===String(v);return '<button type="button" data-visc="'+k+'" data-v="'+esc(v)+'" aria-pressed="'+on+'"'+(on?' class="on"':'')+'>'+esc(l)+'</button>'}).join('')+'</div>'}
+function visFrOpts(f,sel){var act=pzFrentes(f),ids={};act.forEach(function(x){ids[x.id]=1});var otros=arr('frentes').filter(function(x){return !ids[x.id]}).sort(function(a,b){return a.nombre.localeCompare(b.nombre)});
+  function o(x){return '<option value="'+esc(x.id)+'"'+(x.id===sel?' selected':'')+'>'+esc(x.nombre)+'</option>'}
+  return '<option value="">Elige el frente</option>'+(act.length?'<optgroup label="Frentes activos">'+act.map(o).join('')+'</optgroup>':'')+(otros.length?'<optgroup label="Otros frentes">'+otros.map(o).join('')+'</optgroup>':'')}
+function visForm(c,isFut){var fm=$('#visForm');if(!fm)return;
+  if(!canWrite){fm.hidden=true;fm.innerHTML='';return}fm.hidden=false;
+  if(isFut){fm.innerHTML='<p class="note">Este turno todavía no empieza. Las visitas se registran durante el turno.</p>';return}
+  if(!arr('frentes').length){fm.innerHTML='<div class="empty">Agrega tus frentes en <a href="#mina">Mina</a> para registrar visitas.</div>';return}
+  if(!visD)visNew('');var d=visD,falta=d.est==='pend'||d.est==='no',eqs=arr('equipos').sort(function(a,b){return String(a.nombre).localeCompare(String(b.nombre))});
+  fm.innerHTML='<h3 style="font-size:16px;margin-bottom:10px">Registrar visita</h3><div class="fields">'+
+   '<label class="f">Frente<select id="visFr" data-vis="frente">'+visFrOpts(c.f,d.frente)+'</select></label>'+
+   '<label class="f">Hora de llegada<input type="time" id="visHora" data-vis="hora" value="'+esc(d.hora)+'"></label></div>'+
+   '<div class="f" style="margin:12px 0 6px">Actividad que encuentras</div>'+visChips('act',ciclo(),d.act,'Actividad')+
+   '<div class="f" style="margin:12px 0 6px">Estado</div>'+visChips('est',VEST,d.est,'Estado')+
+   '<div class="fields" style="margin-top:12px">'+
+   '<label class="f">Cantidad<input type="number" id="visCant" data-vis="cant" step="0.1" min="0" inputmode="decimal" value="'+esc(d.cant)+'" placeholder="Opcional"></label>'+
+   '<label class="f">Unidad<select data-vis="und">'+opts(VUND,d.und)+'</select></label>'+
+   (falta?'<label class="f">Causa<select id="visCausa" data-vis="causa"><option value="">Elige la causa</option>'+opts(CAUSAS,d.causa)+'</select></label>':'')+
+   '<label class="f full">Observación<input data-vis="obs" maxlength="300" value="'+esc(d.obs)+'" placeholder="Lo que viste y lo que se acordó en el frente"></label></div>'+
+   '<details id="visMas" style="margin-top:12px"'+(d.mas?' open':'')+'><summary style="cursor:pointer;font-weight:600">Seguridad, equipo o requerimiento</summary>'+
+     '<div class="f" style="margin:12px 0 6px">Hallazgo de seguridad · severidad</div>'+visChips('sev',VSEV,d.sev,'Severidad')+
+     '<label class="f" style="margin-top:8px">Descripción del hallazgo<input id="visSd" data-vis="sdesc" maxlength="300" value="'+esc(d.sdesc)+'" placeholder="Qué condición, dónde y qué se hizo"></label>'+
+     '<div class="fields" style="margin-top:12px"><label class="f">Equipo en el frente<select id="visEq" data-vis="equipo"><option value="">Ninguno</option>'+eqs.map(function(e){return '<option value="'+esc(e.id)+'"'+(e.id===d.equipo?' selected':'')+'>'+esc(e.nombre)+'</option>'}).join('')+'</select></label></div>'+
+     (eqs.length?'<div style="margin-top:8px">'+visChips('eqe',VEQ,d.eqe,'Estado del equipo')+'</div>':'<p class="note">Registra los equipos en Equipos para elegirlos aquí.</p>')+
+     '<div class="fields" style="margin-top:12px"><label class="f full">Requerimiento<input data-vis="req" maxlength="300" value="'+esc(d.req)+'" placeholder="Ej.: 20 pernos y una malla para el frente"></label>'+
+     '<label class="f">Área que atiende<select data-vis="area"><option value="">Elige el área</option>'+opts(VAREA,d.area)+'</select></label></div></details>'+
+   '<div class="row w" style="margin-top:14px"><button class="btn" type="submit">Guardar visita</button><span class="note">Se guarda sin señal y se envía al volver la conexión.</span></div>'}
+document.addEventListener('input',function(e){var el=e.target;if(!el||!el.dataset||!el.dataset.vis||!visD)return;visD[el.dataset.vis]=el.value});
+document.addEventListener('change',function(e){var el=e.target;if(!el||!el.dataset||!el.dataset.vis||!visD)return;visD[el.dataset.vis]=el.value;
+  if(el.dataset.vis==='equipo'&&el.value&&!visD.eqe){visD.eqe='op';visForm(curT(),false)}});
+document.addEventListener('toggle',function(e){if(e.target&&e.target.id==='visMas'&&visD)visD.mas=e.target.open},true);
+document.addEventListener('click',function(e){var b=e.target.closest('[data-visc]');if(!b||!visD)return;var k=b.dataset.visc,v=b.dataset.v;
+  visD[k]=visD[k]===v&&k!=='act'&&k!=='est'?'':v;if(k==='est'&&v!=='pend'&&v!=='no')visD.causa='';visForm(curT(),false);
+  var nb=document.querySelector('[data-visc="'+k+'"][data-v="'+(window.CSS&&CSS.escape?CSS.escape(v):v)+'"]');if(nb)nb.focus()});
+document.addEventListener('submit',function(e){if(!e.target||e.target.id!=='visForm')return;e.preventDefault();e.stopImmediatePropagation();if(!visD||!canWrite)return;
+  var d=visD,c=curT();
+  if(!d.frente){toast('Elige el frente que estás visitando');$('#visFr').focus();return}
+  if(!/^\d{1,2}:\d{2}$/.test(d.hora||'')){toast('Indica la hora de llegada');$('#visHora').focus();return}
+  if(!d.act){toast('Elige la actividad que encuentras en el frente');return}
+  if(!d.est){toast('Elige el estado de la actividad');return}
+  if((d.est==='pend'||d.est==='no')&&!d.causa){toast('Indica la causa: queda '+vEst(d.est)[1].toLowerCase());var cs=$('#visCausa');if(cs)cs.focus();return}
+  if(d.sev&&String(d.sdesc||'').trim().length<5){visD.mas=true;visForm(c,false);toast('Describe el hallazgo de seguridad');var sd=$('#visSd');if(sd)sd.focus();return}
+  if(String(d.sdesc||'').trim()&&!d.sev){visD.mas=true;visForm(c,false);toast('Marca la severidad del hallazgo: alto, medio o bajo');return}
+  if(d.eqe&&!d.equipo){visD.mas=true;visForm(c,false);toast('Elige el equipo');var se=$('#visEq');if(se)se.focus();return}
+  var o={id:uid(),fecha:c.f,i:+c.i,frente:d.frente,hora:d.hora,act:d.act,est:d.est,pn:(meProf&&meProf.name)||''};
+  if(num(d.cant)>0){o.cant=num(d.cant);o.und=d.und||''}
+  ['causa','obs','sev','sdesc','equipo','eqe','req'].forEach(function(k){var v=String(d[k]||'').trim();if(v)o[k]=v.slice(0,300)});
+  if(o.req)o.area=d.area||'Otro';
+  put('visitas',o);var nm=frName(o.frente);visNew('');visForm(c,false);schedule();toast('Visita a '+nm+' guardada ('+o.hora+')')},true);
+function visRender(c,full,isNow,isPast){var el=$('#visRes');if(!el)return;var isFut=!isNow&&!isPast;
+  if(full||!$('#visForm').innerHTML||(visD&&!canWrite))visForm(c,isFut);
+  var V=visOf(c.f,c.i),F=pzFrentes(c.f),vis={},sup={};
+  V.forEach(function(v){vis[v.frente]=v;var k=v.por||v.pn||'?';var s=sup[k]||(sup[k]={q:visQuien(v),n:0,fr:{},last:v,me:me&&v.por===me});s.n++;s.fr[v.frente]=1;s.last=v});
+  var nV=Object.keys(vis).length,sin=F.filter(function(fr){return !vis[fr.id]});
+  $('#visSub').textContent=V.length?V.length+' visita'+(V.length>1?'s':'')+' · '+nV+' frente'+(nV>1?'s':'')+(F.length?' de '+F.length+' activos':''):'';
+  if(!V.length){el.innerHTML=isFut?'':'<div class="empty" style="margin-top:12px">Aún no hay visitas en este turno.'+(sin.length&&!isFut?' Frentes activos por visitar: '+esc(sin.map(function(x){return x.nombre}).join(', '))+'.':'')+'</div>';return}
+  var h='<div class="g2" style="margin-top:16px"><div><h4 class="vis-h">Supervisores</h4><ul class="vis-l">'+Object.keys(sup).map(function(k){var s=sup[k];
+      return '<li><b>'+esc(s.q)+'</b> · '+Object.keys(s.fr).length+' frente'+(Object.keys(s.fr).length>1?'s':'')+' · '+s.n+' visita'+(s.n>1?'s':'')+' · última '+esc(s.last.hora)+' en '+esc(frName(s.last.frente))+
+        (s.me&&canWrite&&!isFut?'<div class="chips" style="margin-top:6px" role="group" aria-label="Volver a un frente">'+Object.keys(s.fr).map(function(fr){return '<button type="button" data-act="visOtra" data-id="'+esc(fr)+'">+ '+esc(frName(fr))+'</button>'}).join('')+'</div>':'')+'</li>'}).join('')+'</ul>'+
+    (sin.length?'<h4 class="vis-h">Frentes activos sin visita</h4><p>'+sin.map(function(x){return '<span class="pill warn" style="margin:0 4px 4px 0">'+esc(x.nombre)+'</span>'}).join('')+'</p>':'<p class="note">Todos los frentes activos tienen visita.</p>')+'</div>';
+  var sg=V.filter(function(v){return v.sev}).sort(function(a,b){return VSEV.indexOf(vFind(VSEV,a.sev))-VSEV.indexOf(vFind(VSEV,b.sev))||vKey(a)-vKey(b)});
+  var eq=V.filter(function(v){return v.equipo&&v.eqe&&v.eqe!=='op'}),rq=V.filter(function(v){return v.req});
+  h+='<div><h4 class="vis-h">Seguridad</h4>'+(sg.length?'<ul class="vis-l">'+sg.map(function(v){var s=vFind(VSEV,v.sev,VSEV[2]);return '<li><span class="pill '+s[2]+'">'+s[1]+'</span> <b>'+esc(frName(v.frente))+'</b> · '+esc(v.sdesc||'')+'<small class="mute"> · '+esc(v.hora)+' · '+esc(visQuien(v))+'</small></li>'}).join('')+'</ul>':'<p class="note">Sin hallazgos registrados.</p>')+
+    (eq.length?'<h4 class="vis-h">Equipos</h4><ul class="vis-l">'+eq.map(function(v){var e=D.equipos[v.equipo],s=vFind(VEQ,v.eqe,VEQ[1]);return '<li><span class="pill '+s[2]+'">'+s[1]+'</span> <b>'+esc(e?e.nombre:'Equipo')+'</b> en '+esc(frName(v.frente))+'<small class="mute"> · '+esc(v.hora)+'</small></li>'}).join('')+'</ul>':'')+
+    (rq.length?'<h4 class="vis-h">Requerimientos</h4><ul class="vis-l">'+rq.slice().sort(function(a,b){return String(a.area).localeCompare(String(b.area))}).map(function(v){return '<li><b>'+esc(v.area||'Otro')+'</b> · '+esc(frName(v.frente))+': '+esc(v.req)+'<small class="mute"> · '+esc(visQuien(v))+'</small></li>'}).join('')+'</ul>':'')+'</div></div>';
+  h+='<h4 class="vis-h" style="margin-top:16px">Recorrido del turno</h4><ul class="vis-l vis-r">'+V.slice().reverse().map(function(v){
+      var det=[];if(fCant(v))det.push(fCant(v));if(v.causa)det.push('<b>'+esc(v.causa)+'</b>');if(v.obs)det.push(esc(v.obs));
+      var own=canAdmin||(me&&v.por===me)||(!me&&mode!=='db');
+      return '<li><span class="mono">'+esc(v.hora)+'</span><div><b>'+esc(frName(v.frente))+'</b> '+visPill(v)+(det.length?'<br><small>'+det.join(' · ')+'</small>':'')+'<br><small class="mute">'+esc(visQuien(v))+'</small></div>'+
+        '<span>'+(!canWrite?'':ui.confirm==='vis'+v.id?'<span class="confirm"><button class="btn danger sm" type="button" data-act="delVis" data-id="'+esc(v.id)+'">Borrar</button><button class="btn ghost sm" type="button" data-act="noConfirm">No</button></span>':(own?'<button class="btn ghost sm" type="button" data-act="askDelVis" data-id="'+esc(v.id)+'" aria-label="Borrar visita">✕</button>':''))+'</span></li>'}).join('')+'</ul>';
+  if(el._k!==h){el._k=h;el.innerHTML=h}}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,id=b.dataset.id;
+  if(a==='askDelVis'){ui.confirm='vis'+id;schedule()}
+  else if(a==='delVis'){del('visitas',id);ui.confirm=null;toast('Visita borrada')}
+  else if(a==='visOtra'){visNew(id);visForm(curT(),false);var fm=$('#visForm');if(fm){fm.scrollIntoView({block:'start',behavior:'smooth'})}}});
+/* texto del turno: estado de cada frente según la última visita */
+function visResumen(f,i){var V=visOf(f,i),L=[];if(!V.length)return L;var last={};V.forEach(function(v){last[v.frente]=v});var nS={};V.forEach(function(v){nS[v.por||v.pn]=1});
+  L.push('Visitas a frentes: '+V.length+' ('+Object.keys(last).length+' frentes, '+Object.keys(nS).length+' supervisor'+(Object.keys(nS).length>1?'es':'')+')');
+  Object.keys(last).map(function(k){return last[k]}).sort(function(a,b){return frName(a.frente).localeCompare(frName(b.frente))}).forEach(function(v){L.push('· '+frName(v.frente)+': '+visTxt(v)+(v.causa?' ('+v.causa+')':'')+' · '+v.hora+(v.pn?' '+v.pn:''))});
+  var sg=V.filter(function(v){return v.sev});if(sg.length){L.push('Hallazgos de seguridad:');sg.forEach(function(v){L.push('· '+vFind(VSEV,v.sev,VSEV[2])[1]+' · '+frName(v.frente)+': '+v.sdesc)})}
+  var eq=V.filter(function(v){return v.equipo&&v.eqe&&v.eqe!=='op'});if(eq.length)L.push('Equipos en visitas: '+eq.map(function(v){var e=D.equipos[v.equipo];return (e?e.nombre:'Equipo')+' '+vFind(VEQ,v.eqe,VEQ[1])[1].toLowerCase()+' ('+frName(v.frente)+')'}).join(', '));
+  var rq=V.filter(function(v){return v.req});if(rq.length){L.push('Requerimientos:');rq.forEach(function(v){L.push('· '+(v.area||'Otro')+' · '+frName(v.frente)+': '+v.req)})}
+  return L}
 function resumen(f,i){
   var t=tGet(f,i),r=realOf(f,i),L=[];
   L.push('*'+cfg().nombre+'*');L.push(sLabel(i)+' · '+fDate(f)+' ('+sHours(i)+')');
@@ -1396,6 +1502,7 @@ function resumen(f,i){
   var sgE=segEstado(t);if(sgE.n>0||sgE.obs)L.push('Seguridad al inicio: '+sgE.n+' de '+sgE.N+(sgE.n<sgE.N&&sgE.falta.length<=3?' (pendiente: '+sgE.falta.map(function(x){return x[1].split(/[:(]/)[0].trim().toLowerCase()}).join(', ')+')':'')+(sgE.obs?' · '+sgE.obs:''));
   L.push(ln('Avance',r.av,num(t.plan.av),'m',1));L.push(ln('Extracción',r.t,num(t.plan.t),'t',0));L.push(ln('Disparos',r.dis,num(t.plan.dis),'',0));
   if(r.shots.length){L.push('Voladuras:');r.shots.forEach(function(d){var c=calc(d);L.push('· '+frName(d.frente)+': '+f2(num(d.avance))+' m, '+f0(c.eff)+' % ('+effWord(c.eff).toLowerCase()+')')})}
+  visResumen(f,i).forEach(function(x){L.push(x)});
   var ds=r.ctrls.filter(function(c){return c.causa});if(ds.length){L.push('Demoras:');ds.forEach(function(c){L.push('· '+c.h+' h: '+c.causa+(num(c.min)?' ('+f0(num(c.min))+' min)':'')+(c.nota?' · '+c.nota:''))})}
   var eq=arr('equipos').filter(function(e){return e.estado==='rep'});if(eq.length)L.push('Equipos parados: '+eq.map(function(e){return e.nombre}).join(', '));
   var bq=arr('tareas').filter(function(x){return x.bloq&&x.col!=='hecho'});if(bq.length){L.push('Bloqueos:');bq.forEach(function(x){L.push('· '+x.titulo+': '+x.bloq)})}
@@ -1832,6 +1939,12 @@ async function pdfTurno(){var c=curT(),t=tGet(c.f,c.i),r=realOf(c.f,c.i);toast('
   [['Avance (m)',num(t.plan.av),r.av,1],['Extracción (t)',num(t.plan.t),r.t,0],['Disparos',num(t.plan.dis),r.dis,0]].forEach(function(k){row([k[0],k[3]?f1(k[1]):f0(k[1]),k[3]?f1(k[2]):f0(k[2]),k[1]?f0(k[2]/k[1]*100)+' %':'-'],ws)});y+=4;
   h2('Voladuras del turno');if(r.shots.length){var w2=[52,22,22,22,24,22,14];row(['Frente','Perf. m','Avance m','Efic. %','Explos. kg','FC kg/m3','Tal.'],w2,1);r.shots.forEach(function(d){var k=calc(d);row([frName(d.frente),f2(num(d.perf)),f2(num(d.avance)),f0(k.eff),f1(num(d.kg)),f2(k.fc),f0(num(d.tal))],w2)})}else ln('Sin disparos registrados en el turno.');y+=4;
   h2('Controles y demoras');if(r.ctrls.length){var w3=[16,24,24,44,18,52];row(['Hora','Avance m','Extr. t','Causa de demora','Min','Nota'],w3,1);var tm=0;r.ctrls.forEach(function(x){tm+=num(x.min);row([f0(num(x.h))+' h',f1(num(x.av)),f0(num(x.t)),x.causa||'-',num(x.min)?f0(num(x.min)):'-',x.nota||''],w3)});y+=1;ln('Minutos perdidos en el turno: '+f0(tm),1)}else ln('Sin controles registrados.');y+=4;
+  var VV=visOf(c.f,c.i);if(VV.length){h2('Visitas a frentes ('+VV.length+')');var w5=[13,30,26,24,20,14,51];row(['Hora','Frente','Supervisor','Actividad','Estado','Cant.','Causa / obs.'],w5,1);
+    VV.forEach(function(v){row([v.hora,frName(v.frente),v.pn||'-',v.act||'-',vEst(v.est)[1],fCant(v)||'-',[v.causa,v.obs].filter(Boolean).join(' · ')||'-'],w5)});y+=2;
+    var vs=VV.filter(function(v){return v.sev});if(vs.length){ln('Hallazgos de seguridad',1);vs.forEach(function(v){ln('- '+vFind(VSEV,v.sev,VSEV[2])[1]+' · '+frName(v.frente)+' ('+v.hora+'): '+v.sdesc)})}
+    var vq=VV.filter(function(v){return v.req});if(vq.length){ln('Requerimientos',1);vq.forEach(function(v){ln('- '+(v.area||'Otro')+' · '+frName(v.frente)+': '+v.req)})}
+    var ve=VV.filter(function(v){return v.equipo&&v.eqe&&v.eqe!=='op'});if(ve.length){ln('Equipos observados en visitas',1);ve.forEach(function(v){var e=D.equipos[v.equipo];ln('- '+(e?e.nombre:'Equipo')+': '+vFind(VEQ,v.eqe,VEQ[1])[1].toLowerCase()+' en '+frName(v.frente)+' ('+v.hora+')')})}
+    y+=4}
   var eq=arr('equipos').filter(function(e){return e.estado==='rep'});h2('Equipos');ln(eq.length?'Parados al cierre: '+eq.map(function(e){return e.nombre}).join(', '):'Todos los equipos operativos al cierre.');y+=4;
   var bq=arr('tareas').filter(function(x){return x.bloq&&x.col!=='hecho'});if(bq.length){h2('Bloqueos abiertos');bq.forEach(function(x){ln('- '+x.titulo+' ('+frName(x.frente)+'): '+x.bloq)});y+=4}
   h2('Novedades y traspaso');ln(t.cierre||'Sin novedades registradas.');y+=14;
@@ -2174,6 +2287,7 @@ function renderPz(full){if(ui.pzM==null){try{ui.pzM=localStorage.getItem('struct
   else h+='<ul class="pzl">'+F.map(function(fr){var r=repOf(f,i,fr.id),p=prevRep(f,i,fr.id),k=rid(f,i,fr.id);
       var st=r?'<span class="pill '+(esPar(r.act)?'bad':pct(r)<100?'warn':'ok')+'">'+esc(actTxt(r))+'</span>':(c<=0?'<span class="pill '+(c<0?'bad':'n')+'">Falta</span>':'<span class="pill n">Por venir</span>');
       var sub=r?(r.sig?'Sigue: '+esc(r.sig):'')+(r.causa&&esPar(r.act)?(r.sig?' · ':'')+esc(r.causa):''):(p&&p.sig?'Planificado: '+esc(p.sig):'');
+      var vl=visLast(f,i,fr.id);if(vl){if(!r){st=visPill(vl);sub='Visita '+esc(vl.hora)+' · '+esc(visQuien(vl))+(fCant(vl)?' · '+esc(fCant(vl)):'')+(vl.causa?' · '+esc(vl.causa):'')+(vl.sev?' · seguridad '+esc(vFind(VSEV,vl.sev,VSEV[2])[1].toLowerCase()):'')}else sub+=(sub?' · ':'')+'última visita '+esc(vl.hora)}
       return '<li><button type="button" class="pzrow" data-pz="edit" data-fr="'+esc(fr.id)+'"'+(c>0?' disabled':'')+'><span class="nm">'+esc(fr.nombre)+(PH[k]?' <svg class="ico-f" viewBox="0 0 24 24" role="img" aria-label="con foto"><title>Con foto</title><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>':'')+'<small>'+sub+'</small></span>'+st+'</button></li>'}).join('')+'</ul>';
   h+='<div class="row w" style="margin-top:12px"><button type="button" class="btn" data-pz="share" data-s="t"'+(hechos?'':' disabled')+'>Enviar por WhatsApp</button><button type="button" class="btn ghost" data-pz="copy" data-s="t"'+(hechos?'':' disabled')+'>Copiar texto</button>'+
     '<span class="note">'+(nf?nf+' foto'+(nf>1?'s':'')+' de este teléfono se adjuntan':'Las fotos que tomes aquí se adjuntan al mensaje')+'</span></div>';
@@ -2187,6 +2301,7 @@ function pzBoard(f){var F=pzFrentes(f),T=nT(),tot={rn:0,pn:0,rm:0,pm:0},cum=0,pl
     var cells='';for(var j=0;j<T;j++){var r=repOf(f,j,fr.id),pv=prevRep(f,j,fr.id),c=cmpT(f,j),cls='pzc',inner;
       if(r){var ok=pv&&pv.sig?pv.sig===r.act:null;if(ok!=null){pl++;if(ok)cum++}cls+=esPar(r.act)?' par':ok===false?' dif':'';
         inner='<b>'+esc(actTxt(r))+'</b>'+(esPar(r.act)&&r.causa?'<small class="bad">'+esc(r.causa)+'</small>':'')+(r.ej?'<small>'+esc(r.ej)+'</small>':'')+(r.sig?'<small class="nx">→ '+esc(r.sig)+'</small>':'')+(ok===false?'<small class="mute">plan: '+esc(pv.sig)+'</small>':'')}
+      else if(c<=0&&visLast(f,j,fr.id)){var vj=visLast(f,j,fr.id);ns++;inner='<b>'+esc(vj.act||'Visita')+'</b><small>'+esc(vEst(vj.est)[1].toLowerCase())+(fCant(vj)?' · '+esc(fCant(vj)):'')+'</small>'+(vj.causa?'<small class="bad">'+esc(vj.causa)+'</small>':'')+'<small class="mute">visita '+esc(vj.hora)+'</small>'}
       else if(c<=0){ns++;cls+=' miss';inner=(pv&&pv.sig?'<small class="nx">plan: '+esc(pv.sig)+'</small>':'')+'<small class="bad">Sin reporte</small>'}
       else{cls+=' fut';inner=pv&&pv.sig?'<small class="nx">→ '+esc(pv.sig)+'</small>':''}
       cells+='<td class="tc" data-l="'+esc(sN(j))+'">'+(c<=0?'<button type="button" class="'+cls+'" data-pz="edit" data-fr="'+esc(fr.id)+'" data-i="'+j+'" aria-label="'+esc(fr.nombre+' · '+sLabel(j))+'">'+inner+'</button>':'<div class="'+cls+'">'+inner+'</div>')+'</td>'}
@@ -2207,8 +2322,8 @@ function pzBoard(f){var F=pzFrentes(f),T=nT(),tot={rn:0,pn:0,rm:0,pm:0},cum=0,pl
     (F.length?'<div class="tbl pzt" style="--tcs:'+(T===3?2:3)+'"><table><thead>'+head+'</thead><tbody>'+rows.join('')+foot+'</tbody></table></div><p class="note" style="margin:8px 0 0">Toca una celda para reportar o corregir. Los números de la semana se comparan con lo esperado a la fecha. En ámbar, lo que se hizo distinto a lo que dejó planificado el turno anterior. El plan de la semana sale de Plan; lo real, de Voladura.</p>':'<div class="empty">Sin frentes activos.</div>')}
 
 /* ---------- ficha del frente ---------- */
-function pzOpen(frId,f,i){var r=repOf(f,i,frId),p=prevRep(f,i,frId);
-  pzD={fr:frId,f:f,i:i,act:r?r.act:(p&&p.sig)||'',pct:r?pct(r):100,sig:r?r.sig||'':'',causa:r?r.causa||'':'',ej:r?r.ej||'':'',queda:r?r.queda||'':'',seg:r?r.seg||'':'',nuevo:!r};pzForm();
+function pzOpen(frId,f,i){var r=repOf(f,i,frId),p=prevRep(f,i,frId),vl=r?null:visLast(f,i,frId);
+  pzD={fr:frId,f:f,i:i,act:r?r.act:(vl&&vl.act)||(p&&p.sig)||'',pct:r?pct(r):vl&&vl.est==='curso'&&vl.und==='%'&&num(vl.cant)>0&&num(vl.cant)<100?Math.min(75,Math.max(25,Math.round(num(vl.cant)/25)*25)):100,sig:r?r.sig||'':'',causa:r?r.causa||'':(vl&&vl.causa)||'',ej:r?r.ej||'':(vl&&vl.obs)||'',queda:r?r.queda||'':'',seg:r?r.seg||'':(vl&&vl.sdesc)||'',nuevo:!r};pzForm();
   var fm=$('#pzForm');if(fm){fm.scrollIntoView({block:'start',behavior:'smooth'});var h=fm.querySelector('h3');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})}}}
 function pzChips(k,list,sel){return '<div class="chips" role="group" aria-label="'+(k==='act'?'Qué se hizo':k==='sig'?'Toca al siguiente turno':'Avance')+'">'+list.map(function(x){var v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;return '<button type="button" data-pz="'+k+'" data-v="'+esc(v)+'" aria-pressed="'+(String(sel)===String(v))+'"'+(String(sel)===String(v)?' class="on"':'')+'>'+esc(l)+'</button>'}).join('')+'</div>'}
 function pzForm(){var fm=$('#pzForm');if(!fm)return;if(!pzD){fm.hidden=true;fm.innerHTML='';return}
