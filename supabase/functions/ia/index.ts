@@ -31,7 +31,7 @@ const ESQ_FOTOS = {
   type: "object", additionalProperties: false,
   required: ["tipo_foto","riesgos_seguridad","escala_referencia","medias_canas","calidad_fotos","resumen","fragmentacion","paralelismo","tiros_fallados_visibles","sobrerotura","clase_roca_estimada","discontinuidades","hallazgos","acciones"],
   properties: {
-    tipo_foto: { type: "string", enum: ["Frente o pila después del disparo","Inestabilidad o sostenimiento","Frente antes de perforar o tras limpieza","Equipo u operación","Otro"] },
+    tipo_foto: { type: "string", enum: ["Frente o pila después del disparo","Cámara de explotación","Inestabilidad o sostenimiento","Frente antes de perforar o tras limpieza","Equipo u operación","Otro"] },
     riesgos_seguridad: { type: "array", items: { type: "string" } },
     escala_referencia: { type: "string" },
     medias_canas: { type: "string", enum: ["Visibles (más de la mitad)","Parciales","No visibles","No aplica"] },
@@ -77,6 +77,10 @@ Deno.serve(async (req) => {
   const usados = uso?.n || 0;
   if (usados >= cupo) return out({ error: "cupo", msg: `Se usaron las ${cupo} consultas de IA de este mes.`, cupo, usados }, 429);
 
+  // Criterios técnicos aprendidos (globales, se agregan en la tabla ia_criterios sin redesplegar)
+  const { data: crit } = await adm.from("ia_criterios").select("tema,texto").eq("activo", true).order("id");
+  const criterios = (crit || []).map((c: any) => `- ${c.tema}: ${c.texto}`).join("\n");
+
   // Memoria de la mina: lecciones confirmadas o corregidas por el equipo
   const { data: mem } = await user.from("docs").select("data,updated_at").eq("mina_id", mina).eq("coll", "iamem")
     .order("updated_at", { ascending: false }).limit(30);
@@ -111,7 +115,7 @@ Deno.serve(async (req) => {
       betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
       thinking: { type: "adaptive" },
       output_config: modo === "fotos" ? { effort: "medium", format: { type: "json_schema", schema: ESQ_FOTOS } } : { effort: "medium" },
-      system: [{ type: "text", text: SISTEMA, cache_control: { type: "ephemeral" } }],
+      system: [{ type: "text", text: SISTEMA + (criterios ? `\n\nCriterios técnicos aprendidos de casos reales (aplícalos):\n${criterios}` : ""), cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content }],
     } as any);
   } catch (e: any) {

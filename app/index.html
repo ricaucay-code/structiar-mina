@@ -1795,7 +1795,7 @@ function iaRender(){var o=$('#iaOut');if(!o)return;
   o.innerHTML='<div style="margin-top:10px;font-size:13.5px">'+(r.tipo_foto?'<span class="pill'+(dis?'':' warn')+'">'+esc(r.tipo_foto)+'</span>':'')+
    (rg.length?'<div class="nc" style="margin-top:8px"><div><b>Riesgos de seguridad</b><ul style="margin:4px 0 0">'+rg.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul></div></div>':'')+
    '<p style="margin:8px 0 0">'+esc(r.resumen||'')+'</p>'+
-   (!dis?'<p class="note" style="margin:4px 0 0">Sin disparo en la foto: no se evaluó la voladura.</p>':'')+
+   (!dis&&r.tipo_foto!=='Cámara de explotación'?'<p class="note" style="margin:4px 0 0">Sin disparo en la foto: no se evaluó la voladura.</p>':'')+
 
    (Array.isArray(r.hallazgos)&&r.hallazgos.length?'<ul style="margin:6px 0 0">'+r.hallazgos.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul>':'')+
    (Array.isArray(r.acciones)&&r.acciones.length?'<b style="display:block;margin-top:4px">Hacer</b><ul style="margin:2px 0 0">'+r.acciones.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul>':'')+
