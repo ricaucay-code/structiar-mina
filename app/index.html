@@ -567,7 +567,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
   <div class="brand"><img src="icons/icon-192.png" alt="" width="64" height="64" style="display:block;margin:0 auto 10px;border-radius:14px">STRUCT<b>IAR</b> MINA<small>Gestión de mina · prueba gratis de 30 días</small></div>
   <div class="card" id="authCard"></div>
 </div></div>
-<script src="pro/engine.js?v=20261210s"></script><script src="pro/engine-ciclo.js?v=20261123a"></script><script src="pro/engine-geomec.js?v=20261123a"></script><script src="pro/engine-seq.js?v=20261123a"></script><script src="vendor/supabase-2.118.0.js"></script>
+<script src="pro/engine.js?v=20261210t"></script><script src="pro/engine-ciclo.js?v=20261123a"></script><script src="pro/engine-geomec.js?v=20261123a"></script><script src="pro/engine-seq.js?v=20261123a"></script><script src="vendor/supabase-2.118.0.js"></script>
 <script>
 (function(){'use strict';
 var S=window.STRUCTIAR_CFG||{};
@@ -1639,9 +1639,9 @@ function proDis(fr,roca,P){var E=window.SVE,d=E.defaults(),cls=/^(I|II|III|IV|V)
   var gr=fr.geo&&fr.geo.res;if(gr&&gr.clase===cls&&+gr.rmr>0){d.roca.rmr=Math.round(+gr.rmr)}
   return d}
 function engine(fr,roca,P){var E=window.SVE,d=proDis(fr,roca,P),R=E.disenar(d,E.CATALOGO),W=d.geom.W,Ht=d.geom.H,L=d.geom.L,cls=/^(I|II|III|IV|V)$/.test(roca)?roca:'III';
-  var holes=R.holes.map(function(h){return {t:TMAP[h.t]||'prod',x:h.x+W/2,y:h.y,kg:+h.kg||0,cart:+h.cart||0}}),cnt={};holes.forEach(function(h){cnt[h.t]=(cnt[h.t]||0)+1});
+  var holes=R.holes.map(function(h){return {t:TMAP[h.t]||'prod',x:h.x+W/2,y:h.y,kg:+h.kg||0,cart:+h.cart||0,prod:h.prod||''}}),cnt={};holes.forEach(function(h){cnt[h.t]=(cnt[h.t]||0)+1});
   var Hc=R.Lmax,A=Math.min(R.av,Hc*0.95),limita=Hc<L-0.005,cargas=[];
-  ['cut','prod','cont','arr'].forEach(function(t){var hs=holes.filter(function(h){return h.t===t});if(!hs.length)return;var kg=0,ct=0;hs.forEach(function(h){kg+=h.kg;ct+=h.cart});cargas.push({t:t,n:hs.length,kh:kg/hs.length,cart:Math.round(ct/hs.length)})});
+  ['cut','prod','cont','arr'].forEach(function(t){var hs=holes.filter(function(h){return h.t===t});if(!hs.length)return;var kg=0,ct=0;hs.forEach(function(h){kg+=h.kg;ct+=h.cart});var px=E.CATALOGO.filter(function(x){return x.id===hs[0].prod})[0]||{};cargas.push({t:t,n:hs.length,kh:kg/hs.length,cart:Math.round(ct/hs.length),granel:px.pres==='granel',pn:px.nombre||''})});
   var vol=R.A*A;
   return {pro:true,R:R,d:d,W:W,H:Ht,g:{S:R.A},pts:E.perfilPts(d.geom,48),cls:cls,L:L,A:A,eff:A/L*100,Hc:Hc,phi:R.phiEq,B1:R.corte&&R.corte.B1,limita:limita,alt:[],holes:holes,cnt:cnt,N:holes.length,carg:R.nCarg,kg:R.kg,cargas:cargas,vol:vol,fc:vol>0?R.kg/vol:0,ton:vol*(cfg().dens||2.7),P:P,Na:d.corte.nAliv,prodN:R.prod&&R.prod.nombre}}
 function mallaSVG(e){
@@ -1698,7 +1698,7 @@ function renderDis(full){
    '<div class="sol"><div><span>Taladros</span><b>'+e.N+'</b><em>'+e.carg+' cargados · '+(e.cnt.rel||0)+' de alivio</em></div><div><span>Avance esperado</span><b>'+f2(e.A)+'<small>m</small></b><em>de '+f2(e.L)+' m perforados · '+f0(e.eff)+' %</em></div><div><span>Explosivo</span><b>'+f1(e.kg)+'<small>kg</small></b><em>FC '+f2(e.fc)+' kg/m³</em></div><div><span>Material roto</span><b>'+f1(e.ton)+'<small>t</small></b><em>'+f1(e.vol)+' m³ por disparo</em></div></div>'+
    '<ul class="alerts" style="margin-top:12px">'+al.map(function(a){return '<li class="'+a[0]+'"><span>'+a[1]+'</span></li>'}).join('')+'</ul>'+
    '<div class="malla"><div>'+mallaSVG(e)+'</div><div><div class="tbl"><table><thead><tr><th>Taladro</th><th class="n">N.º</th><th class="n">Carga</th><th class="n">Cartuchos</th></tr></thead><tbody>'+
-     e.cargas.map(function(c){return '<tr><td><i class="hk h-'+c.t+'"></i>'+HNAME[c.t]+'</td><td class="n">'+c.n+'</td><td class="n">'+f2(c.kh)+' kg</td><td class="n">≈ '+c.cart+'</td></tr>'}).join('')+
+     e.cargas.map(function(c){return '<tr><td><i class="hk h-'+c.t+'"></i>'+HNAME[c.t]+(c.pn?'<br><small class="mute">'+esc(c.pn)+'</small>':'')+'</td><td class="n">'+c.n+'</td><td class="n">'+f2(c.kh)+' kg</td><td class="n">'+(c.granel?'granel':'≈ '+c.cart)+'</td></tr>'}).join('')+
      '<tr><td><i class="hk h-rel" style="border:1px solid var(--ink)"></i>Alivio (vacío)</td><td class="n">'+(e.cnt.rel||0)+'</td><td class="n">—</td><td class="n">—</td></tr></tbody></table></div>'+
      '<p class="note" style="margin:8px 0 0">Secuencia de salida: arranque → producción → contorno → arrastre. Explosivo: '+esc(e.prodN||'')+'. Detalle de retardos, carguío y vibración en Voladura Pro.</p></div></div>'+
    '<div class="advice ok" style="margin-top:14px"><b>Sostenimiento según el estándar de la mina (clase '+esc(e.cls)+')</b>'+esc(std)+'. Se instala siempre antes del siguiente ciclo de perforación.</div>'+

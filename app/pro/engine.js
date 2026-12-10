@@ -211,6 +211,7 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var df0=defaults();['mal
   var A=area(g),av=g.L*g.eff/100,vol=A*av,ton=vol*ro.dens,kr=kRoca(ro),dm=ml.d/1000;
   /* tope físico: un cartucho atacado se expande ~12 % en diámetro; no puede llenar un barreno mucho mayor.
      Validado con casos publicados: Ø45 mm con cartucho de 1¼" carga ≈ 1,0–1,1 kg/m, no 1,5. */
+  if(ex.pres==='granel')ml.acopl=1; /* a granel (neumático o bombeado) llena el barreno */
   var acoplPide=ml.acopl,acoplMax=ex.cart?Math.min(1,ex.cart[0]*25.4/ml.d*1.12):1;if(ml.acopl>acoplMax){ml.acoplPide=acoplPide;ml.acopl=Math.round(acoplMax*100)/100}
   var q=cargaLineal(ml.d,ml.acopl,ex.rho);
   // burden sugerido (Langefors simplificado, corregido por roca)
