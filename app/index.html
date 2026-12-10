@@ -1772,7 +1772,7 @@ function qaFormRender(){
    '<label class="f" style="margin-top:12px">Observaciones<input id="qObs" value="'+esc(q.obs)+'" placeholder="Ej.: tacos de 15 cm en el hastial derecho"></label>'+
    '<div class="iabox w"><div class="row" style="justify-content:space-between"><b style="font-size:14px">Análisis de fotos con IA</b><span class="note">Opcional · hasta 4 fotos del frente disparado</span></div>'+
    '<div class="row" style="margin-top:8px"><input type="file" id="qFotos" accept="image/*" multiple style="flex:1 1 200px"><button class="btn ghost sm" type="button" data-act="runIA">Analizar</button></div><div id="iaOut"></div>'+
-   (window.__mina?'<p class="note" style="margin:6px 0 0">Las fotos y los datos del disparo se envían al proveedor de IA (Anthropic) solo para generar la respuesta; no se guardan ni se usan para entrenar.</p>':'')+'</div>'+
+   (window.__mina?'<p class="note" style="margin:6px 0 0">Fotos y datos van a Anthropic solo para responder; no se guardan.</p>':'')+'</div>'+
    '<div class="row w" style="margin-top:14px"><button class="btn" type="submit">Guardar evaluación</button><span class="note">La ve todo el equipo y entra al informe.</span></div></form>';
   iaRender();
 }
@@ -1795,14 +1795,17 @@ function iaRender(){var o=$('#iaOut');if(!o)return;
   o.innerHTML='<div style="margin-top:10px;font-size:13.5px">'+(r.tipo_foto?'<span class="pill'+(dis?'':' warn')+'">'+esc(r.tipo_foto)+'</span>':'')+
    (rg.length?'<div class="nc" style="margin-top:8px"><div><b>Riesgos de seguridad</b><ul style="margin:4px 0 0">'+rg.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul></div></div>':'')+
    '<p style="margin:8px 0 0">'+esc(r.resumen||'')+'</p>'+
-   (!dis?'<p class="note" style="margin:6px 0 0">Las fotos no muestran el resultado de un disparo, así que no se evaluó la voladura.</p>':'')+
-   '<p class="note" style="margin:6px 0 0">Calidad de fotos: '+esc(r.calidad_fotos||'—')+' · Roca estimada: clase '+esc(r.clase_roca_estimada||'—')+' · Fragmentación: '+esc(r.fragmentacion||'—')+' · Paralelismo: '+esc(r.paralelismo||'—')+(r.sobrerotura?' · Sobrerotura: '+esc(r.sobrerotura):'')+(r.tiros_fallados_visibles?' · Tiros fallados visibles: '+esc(r.tiros_fallados_visibles):'')+(r.medias_canas&&r.medias_canas!=='No aplica'?' · Medias cañas: '+esc(r.medias_canas):'')+'</p>'+
+   (!dis?'<p class="note" style="margin:4px 0 0">Sin disparo en la foto: no se evaluó la voladura.</p>':'')+
+
+   (Array.isArray(r.hallazgos)&&r.hallazgos.length?'<ul style="margin:6px 0 0">'+r.hallazgos.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul>':'')+
+   (Array.isArray(r.acciones)&&r.acciones.length?'<b style="display:block;margin-top:4px">Hacer</b><ul style="margin:2px 0 0">'+r.acciones.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul>':'')+
+   '<details style="margin-top:6px"><summary class="note">Detalle</summary>'+
+   '<p class="note" style="margin:4px 0 0">Calidad de fotos: '+esc(r.calidad_fotos||'—')+' · Roca estimada: clase '+esc(r.clase_roca_estimada||'—')+' · Fragmentación: '+esc(r.fragmentacion||'—')+' · Paralelismo: '+esc(r.paralelismo||'—')+(r.sobrerotura?' · Sobrerotura: '+esc(r.sobrerotura):'')+(r.tiros_fallados_visibles?' · Tiros fallados visibles: '+esc(r.tiros_fallados_visibles):'')+(r.medias_canas&&r.medias_canas!=='No aplica'?' · Medias cañas: '+esc(r.medias_canas):'')+'</p>'+
    (r.escala_referencia?'<p class="note" style="margin:4px 0 0">Escala usada: '+esc(r.escala_referencia)+'</p>':'')+
    (r.discontinuidades?'<p class="note" style="margin:4px 0 0">Macizo: '+esc(r.discontinuidades)+'</p>':'')+
-   (Array.isArray(r.hallazgos)&&r.hallazgos.length?'<b style="display:block;margin-top:6px">Por qué</b><ul>'+r.hallazgos.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul>':'')+
-   (Array.isArray(r.acciones)&&r.acciones.length?'<b style="display:block;margin-top:6px">Acciones sugeridas</b><ul>'+r.acciones.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul>':'')+
+   '</details>'+
    (dis?'<button class="btn ghost sm" type="button" data-act="iaApply" style="margin-top:8px">Usar fragmentación y paralelismo sugeridos</button>':'')+iaMemBtns('foto')+
-   '<p class="note" style="margin:6px 0 0">La IA orienta; la medición en campo manda.'+(ia.cupo?' Consultas de IA este mes: '+esc(ia.usados)+' de '+esc(ia.cupo)+'.':'')+'</p></div>';
+   '<p class="note" style="margin:6px 0 0">La IA orienta; el campo manda.'+(ia.cupo?' · '+esc(ia.usados)+'/'+esc(ia.cupo)+' este mes':'')+'</p></div>';
 }
 /* memoria de la mina: el equipo confirma o corrige lo que dijo la IA y eso se usa en las siguientes consultas */
 function iaMemBtns(tema){if(!window.__mina||!canWrite)return '';return ' <button class="btn ghost sm" type="button" data-act="iaMem" data-tema="'+tema+'" data-ok="1" style="margin-top:8px">Confirmar</button> <button class="btn ghost sm" type="button" data-act="iaMem" data-tema="'+tema+'" style="margin-top:8px">Corregir</button>'}
@@ -1854,8 +1857,8 @@ function iaPRender(){var o=$('#iaPor');if(!o)return;if(!iaP){o.innerHTML='';o.hi
   if(iaP.err){o.innerHTML=head+'<p class="note" style="color:var(--bad)">'+esc(iaP.err)+'</p>';return}
   var html=esc(iaP.res||'').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^\s*[-•]\s+/gm,'· ').replace(/\n/g,'<br>');
   o.innerHTML=head+'<div style="font-size:14px;line-height:1.5">'+html+'</div>'+iaMemBtns('semana')+
-   '<div class="row" style="margin-top:10px;gap:8px"><input id="iaPq" maxlength="300" placeholder="Pregunta algo más sobre esta semana" style="flex:1 1 220px"><button class="btn ghost sm" type="button" data-act="iaPor">Preguntar</button></div>'+
-   '<p class="note" style="margin:6px 0 0">La IA interpreta los datos de la app; verifica en terreno.'+(iaP.cupo?' Consultas de IA este mes: '+esc(iaP.usados)+' de '+esc(iaP.cupo)+'.':'')+' Los datos de la semana se envían al proveedor de IA (Anthropic) solo para responder.</p>'}
+   '<div class="row" style="margin-top:10px;gap:8px"><input id="iaPq" maxlength="300" placeholder="Otra pregunta" style="flex:1 1 220px"><button class="btn ghost sm" type="button" data-act="iaPor">Preguntar</button></div>'+
+   '<p class="note" style="margin:6px 0 0">La IA orienta; el campo manda.'+(iaP.cupo?' · '+esc(iaP.usados)+'/'+esc(iaP.cupo)+' este mes':'')+' · Datos van a Anthropic solo para responder.</p>'}
 async function runIAPor(){if(!window.__mina){toast('El ¿Por qué? con IA necesita entrar con tu cuenta de mina');return}
   var q=$('#iaPq')?$('#iaPq').value.trim():'';iaP={busy:true};iaPRender();
   try{var r=await window.__iaCall({modo:'porque',tema:'semana',contexto:iaSemanaCtx(),pregunta:q});iaP={res:String(r.res||''),cupo:r.cupo,usados:r.usados}}
