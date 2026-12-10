@@ -446,6 +446,8 @@ function analizar(R){var d=R.d,v=d.vibr,ml=d.malla,g=d.geom;
   chk(R.dano.sobre<=0.15,R.dano.sobre<=0.3,'Sobreexcavación estimada por daño: '+r2(R.dano.sobre)+' m.','Baja la carga de contorno o usa explosivo de contorno.','dano');
   R.estr.forEach(function(e){chk(e.clase!=='desfavorable',e.clase==='regular',e.nombre+' ('+e.dip+'°/'+String(Math.round(e.dd)).padStart(3,'0')+'°): '+(e.clase==='favorable'?'orientación favorable al eje de la labor.':'forma '+Math.round(e.angEje)+'° con el eje → riesgo de sobreexcavación en '+e.zona+'.'),e.clase==='favorable'?'':'Reduce la carga de contorno en '+e.zona+' y acorta el disparo si hay cuñas.','estr')});
   chk(kr.fuera<=2,kr.fuera<=8,'Salidas fuera de secuencia por dispersión de detonadores: '+r2(kr.fuera)+' % de corridas.','Separa más los tiempos entre periodos.','sec');
+  /* reparto de energía: el punto de la sección más alejado de un barreno cargado (zona sin energía) */
+  var cv=cobertura(R);R.cob=cv;if(cv)chk(cv.hueco<=cv.adm,cv.hueco<=cv.adm*1.25,cv.hueco<=cv.adm?'Energía repartida en toda la sección: ningún punto queda a más de '+r2(cv.hueco)+' m de un barreno cargado (admisible '+r2(cv.adm)+' m).':'Zona sin energía: un punto a '+r2(cv.x)+' m del eje y '+r2(cv.y)+' m del piso queda a '+r2(cv.hueco)+' m del barreno cargado más cercano (admisible '+r2(cv.adm)+' m con esta malla).','Agrega un barreno en esa zona o cierra la malla.','cob');
   chk(R.frag.bolones<=5,R.frag.bolones<=12,'Fragmentación estimada: P80 '+r2(R.frag.P80)+' cm, bolones > 50 cm '+r2(R.frag.bolones)+' %.','Sube energía en el destrozo.','frag');
   /* ---- validaciones del estándar (errores típicos de las hojas de campo) ---- */
   var cgV=R.holes.filter(function(h){return h.t!=='alivio'}),sumN=R.periodos.reduce(function(s2,p){return s2+p.n},0),sumKg=cgV.reduce(function(s2,h){return s2+h.kg},0),maxK=R.periodos.reduce(function(m,p){return Math.max(m,p.kg)},0);
@@ -543,7 +545,49 @@ var LITO=[
  {id:'veta-cuarzo',n:'Veta de cuarzo',g:'Mineralización',ucs:[100,180,300],st:12,ei:70,dens:2.65,vp:5800,mi:20},
  {id:'sulfuro-masivo',n:'Sulfuro masivo',g:'Mineralización',ucs:[60,120,200],st:7,ei:80,dens:3.6,vp:5500,mi:15}];
 function lito(id){for(var i=0;i<LITO.length;i++)if(LITO[i].id===id)return LITO[i];return null}
+/* cobertura de la malla: barrido de la sección cada 0,20 m; hueco = distancia máxima a un barreno cargado.
+   Admisible: 0,65·√(B²+E²) (el centro de un rectángulo B×E está a 0,5·√(B²+E²); se deja 30 % de holgura). */
+function cobertura(R){var g=R.d.geom,ml=R.d.malla,cg=R.holes.filter(function(h){return h.t!=='alivio'});if(!cg.length)return null;
+  var st=0.2,m=0.2,best={hueco:0,x:0,y:0},r=g.W/2,top=g.H+(g.forma==='rect'?0:g.W);
+  for(var x=-r+m;x<=r-m+1e-9;x+=st)for(var y=m;y<=top;y+=st){if(!dentro(g,x,y,m))continue;var dm=99;for(var i=0;i<cg.length;i++){var dd=Math.hypot(cg[i].x-x,cg[i].y-y);if(dd<dm)dm=dd}if(dm>best.hueco)best={hueco:dm,x:x,y:y}}
+  best.adm=0.65*Math.hypot(ml.B,ml.E);return best}
+/* ---------- optimizador para campo ----------
+   Toma un diseño (por ejemplo el estándar de Pro) y corrige lo que el propio motor observa: agua, contorno, taco, pase según
+   la roca (tiempo de autosoporte), arranque, malla (burden/espaciamiento) y vibración. Prueba variantes y se queda con la de
+   menos observaciones; cada cambio lleva su justificación. */
+var PASE={IV:2.5,V:1.5};
+function claseRMR(r){r=+r;return r>80?'I':r>60?'II':r>40?'III':r>20?'IV':'V'}
+function puntaje(R){var s=0,ml=R.d.malla,bd=ml.B/(ml.d/1000);R.alertas.forEach(function(a){if(a.nivel==='error')s+=10;else if(a.nivel==='aviso')s+=1});if(bd>32)s+=(bd-32)*2;if(bd<18)s+=(18-bd)*2;return s+Math.min(3,Math.abs((R.fcEq||R.fc)/R.fcObj-1))}
+function cl0(o){return JSON.parse(JSON.stringify(o))}
+function optimizar(d0,cat){cat=cat||CATALOGO;var d=cl0(d0),cam=[],run=function(x){return disenar(cl0(x),cat)},R0=run(d0),ml=d.malla,ex=prodX(d.exp.id,cat)||CATALOGO[0];
+  if(d.roca.agua&&d.roca.agua!=='seco'&&(ex.agua==='Nula'||(d.roca.agua==='inundado'&&ex.agua==='Baja'))){d.exp.id='emul-cart';d.exp.rho=null;cam.push({k:'agua',t:'Explosivo: '+ex.nombre+' → emulsión encartuchada.',p:'Hay agua en los barrenos y el '+ex.nombre+' no la resiste.'});ex=prodX('emul-cart',cat)}
+  if(d.exp.zap&&d.exp.zap!=='auto'){var pz=d.exp.zap==='igual'?ex:prodX(d.exp.zap,cat);if(pz&&(pz.agua==='Nula'||pz.agua==='Baja')){d.exp.zap='auto';cam.push({k:'zap',t:'Zapateras: '+pz.nombre+' → emulsión encartuchada.',p:'El agua se junta en el piso; el '+pz.nombre+' no la resiste y la zapatera falla.'})}}
+  if(R0.alertas.some(function(a){return a.k==='acopl'&&a.nivel!=='ok'})&&ex.cart){var am=Math.floor(Math.min(1,ex.cart[0]*25.4/ml.d*1.12)*100)/100;cam.push({k:'acopl',t:'Acoplamiento: '+r2(ml.acopl)+' → '+r2(am)+'.',p:'Un cartucho de '+ex.cart[0]+'" atacado no llena más que eso en Ø'+ml.d+' mm; la carga por metro queda como se carga de verdad.'});ml.acopl=am}
+  if(ml.contMod!=='recorte'&&R0.contorno&&R0.contorno.ratio>2){var q0=R0.qCont;ml.contMod='recorte';if(!ml.contTipo)ml.contTipo='recorte';d.exp.cont=d.exp.cont||'contorno';var Rc=run(d);cam.push({k:'cont',t:'Contorno: '+(d0.malla.contMod==='completa'?'columna completa':(d0.malla.contornoPct||50)+' % de la columna')+' ('+r2(q0)+' kg/m) → recorte con cartuchos de baja densidad ('+r2(Rc.qCont)+' kg/m).',p:'Recorte ≈ 90·Ø² kg/m (Holmberg): corta en la línea de diseño'+(R0.dano.sobre-Rc.dano.sobre>=0.05?' y baja la sobreexcavación de '+r2(R0.dano.sobre)+' a '+r2(Rc.dano.sobre)+' m.':'.')})}
+  var tc=ml.taco/(ml.d/1000);if(tc<10||tc>22){var nt=Math.round(ml.d*15/1000*20)/20;cam.push({k:'taco',t:'Taco: '+r2(ml.taco)+' → '+r2(nt)+' m.',p:'Taco de 10 a 22 veces el diámetro; 15 × '+ml.d+' mm evita el soplado sin dejar pata.'});ml.taco=nt}
+  var cl=claseRMR(d.roca.rmr),pm=PASE[cl],ef=(+d.geom.eff||90)/100;if(pm&&d.geom.L*ef>pm+0.01){var L0=d.geom.L,nL=Math.round(pm/ef*100)/100;d.geom.L=nL;cam.push({k:'pase',t:'Perforación: '+r2(L0)+' → '+r2(nL)+' m (avance ≈ '+r2(pm)+' m por disparo).',p:'Roca clase '+cl+' (RMR '+d.roca.rmr+'): el techo abierto debe sostenerse antes de su tiempo de autosoporte (Bieniawski 1989). Avance máximo '+r2(pm)+' m con sostenimiento en cada ciclo.'})}
+  var R=run(d);if(R.Lmax<d.geom.L-0.005&&!R.corte.cuna){var n0=d.corte.nAliv,ok=false;for(var n=n0+1;n<=6&&!ok;n++){d.corte.nAliv=n;R=run(d);ok=R.Lmax>=d.geom.L-0.005}
+    if(ok)cam.push({k:'corte',t:'Arranque: '+n0+' → '+d.corte.nAliv+' alivios de '+d.corte.dAliv+' mm.',p:'Con '+n0+' alivio(s) el arranque rompe hasta '+r2(run(Object.assign(cl0(d),{corte:Object.assign({},d.corte,{nAliv:n0})})).Lmax)+' m y se perforan '+r2(d.geom.L)+' m (Holmberg); con '+d.corte.nAliv+' rompe '+r2(R.Lmax)+' m.'});
+    else{d.corte.nAliv=n0;R=run(d);var L1=d.geom.L,nL2=Math.floor(R.Lmax*20)/20;d.geom.L=nL2;cam.push({k:'corte',t:'Perforación: '+r2(L1)+' → '+r2(nL2)+' m.',p:'El arranque de '+n0+' alivio(s) de '+d.corte.dAliv+' mm solo rompe '+r2(R.Lmax)+' m (Holmberg): perforar más deja tacos en el fondo.'})}}
+  /* malla: diseño actual, automática (Langefors–Holmberg) y variantes de ±20 % sobre la automática; gana la de menos observaciones */
+  var cur=cl0(d),Rcur=run(cur),best={d:cur,R:Rcur,s:puntaje(Rcur),lbl:null};
+  var au=cl0(d);au.malla.auto=true;var Ra=run(au),Bb=Ra.d.malla.B,Eb=Ra.d.malla.E,cands=[[au,'automática']];
+  /* burden acotado a 18–32 veces el diámetro (práctica de campo) y espaciamiento 1,15–1,25 · burden */
+  var bLo=Math.ceil(18*ml.d/1000*20)/20,bHi=Math.floor(32*ml.d/1000*20)/20,seen={};
+  [0.8,0.9,1.1,1.2].map(function(f){return [Math.round(Bb*f*20)/20,Eb/Bb]}).concat([[bHi,1.15],[bHi,1.25],[Math.round((bLo+bHi)/2*20)/20,1.2]]).forEach(function(c){var B=Math.min(bHi,Math.max(bLo,c[0])),Ex=Math.round(B*Math.min(1.5,Math.max(1,c[1]))*20)/20,k=B+'|'+Ex;if(seen[k])return;seen[k]=1;var x=cl0(d);x.malla.auto=false;x.malla.B=B;x.malla.E=Ex;cands.push([x,'ajustada'])});
+  cands.forEach(function(c){var Rx=run(c[0]),sx=puntaje(Rx);if(sx<best.s-0.05){best={d:c[0],R:Rx,s:sx,lbl:c[1]}}});
+  /* si el factor de carga sigue fuera del objetivo, se prueba otro explosivo de columna (menos o más energía por metro) */
+  var fcOut=function(Rx){return Rx.alertas.some(function(a){return a.k==='fc'&&a.nivel==='error'})};
+  if(fcOut(best.R)){var exB=null,alto=(best.R.fcEq||best.R.fc)>best.R.fcObj,en0=best.R.q*(best.R.prod.rws||100);cat.filter(function(p){var qp=cargaLineal(ml.d,p.cart?Math.min(1,p.cart[0]*25.4/ml.d*1.12):1,p.rho)*(p.rws||100);return (alto?qp<en0:qp>en0)&&!(d.roca.agua&&d.roca.agua!=='seco'&&(p.agua==='Nula'||(d.roca.agua==='inundado'&&p.agua==='Baja')))}).forEach(function(p){
+      cands.filter(function(c,i){return i===0||c[0].malla.B>=bHi-0.001||i===cands.length-1}).forEach(function(c){var x=cl0(c[0]);x.exp.id=p.id;x.exp.rho=null;if(p.cart)x.malla.acopl=Math.min(+x.malla.acopl||0.9,Math.floor(Math.min(1,p.cart[0]*25.4/x.malla.d*1.12)*100)/100);var Rx=run(x),sx=puntaje(Rx);if(!fcOut(Rx)&&sx<best.s-0.5){best={d:x,R:Rx,s:sx,lbl:c[1]};exB=p}})});
+    if(exB)cam.push({k:'exp',t:'Explosivo de columna: '+ex.nombre+' → '+exB.nombre+'.',p:'Con '+ex.nombre+' ('+r2(Rcur.q)+' kg/m) el factor de carga queda fuera del objetivo para esta roca aun con la malla en su límite práctico; '+exB.nombre+' da '+r2(best.R.q)+' kg/m.'})}
+  if(best.lbl){var B0=Rcur.d.malla.B,E0=Rcur.d.malla.E;d=best.d;R=best.R;cam.push({k:'malla',t:'Malla: burden '+r2(B0)+' → '+r2(R.d.malla.B)+' m, espaciamiento '+r2(E0)+' → '+r2(R.d.malla.E)+' m ('+Rcur.holes.length+' → '+R.holes.length+' barrenos).',p:'Langefors–Holmberg con la roca (c = '+r2(R.c)+') y '+r2(R.q)+' kg/m de '+R.prod.nombre+': factor de carga '+r2(Rcur.fcEq||Rcur.fc)+' → '+r2(R.fcEq||R.fc)+' kg/m³ (objetivo '+r2(R.fcObj*0.7)+'–'+r2(R.fcObj*1.3)+').'})}else R=Rcur;
+  if(R.alertas.some(function(a){return a.k==='vib'&&a.nivel==='error'})&&d.tiempos.serie!=='ELEC'){var x2=cl0(d);x2.tiempos.serie='ELEC';var Rv=run(x2);if(puntaje(Rv)<puntaje(R)){cam.push({k:'vib',t:'Detonadores: '+(SERIES[d.tiempos.serie]||{}).nombre+' → electrónicos.',p:'La carga por retardo da '+Math.round(R.ppv)+' mm/s; con un barreno por tiempo baja a '+Math.round(Rv.ppv)+' mm/s (límite '+d.vibr.lim+').'});d=x2;R=Rv}}
+  var resta=R.alertas.filter(function(a){return a.nivel!=='ok'});
+  var notas=[];if(fcOut(R)){var bdF=R.d.malla.B/(R.d.malla.d/1000),alt=(R.fcEq||R.fc)>R.fcObj;notas.push(alt?'Energía alta para esta roca'+(bdF>=30?' con la malla ya en su límite práctico (burden '+Math.round(bdF)+' × Ø)':'')+': para bajarla usa cartuchos de menor diámetro espaciados con taco intermedio, o una broca más chica.':'Energía baja para esta roca: cierra la malla o usa un explosivo de mayor potencia.')}
+  var ne=function(Rx,n){return Rx.alertas.filter(function(a){return a.nivel===n}).length},e1=ne(R,'error'),e0=ne(R0,'error'),w1=ne(R,'aviso'),w0=ne(R0,'aviso');
+  return {d:d,R:R,antes:R0,cambios:cam,resta:resta,notas:notas,mejora:cam.length>0&&(e1<e0||(e1===e0&&w1<w0))}}
 var API={kpiDisparo:kpiDisparo,kpiResumen:kpiResumen,KPIS:KPIS,REFS:REFS,formulasUsadas:formulasUsadas,variantesCuele:variantesCuele,revisionLit:revisionLit,cunaV:cunaV,lmaxPhi:lmaxPhi,phiNecesario:phiNecesario,CATALOGO:CATALOGO,SERIES:SERIES,CORTES:CORTES,defaults:defaults,disenar:disenar,sensibilidad:sensibilidad,comparar:comparar,planCarga:planCarga,materiales:materiales,arco:arco,perfilPts:perfilPts,numLbl:numLbl,area:area,
-  area:area,dentro:dentro,ppv:ppv,qAdm:qAdm,ajustarVibracion:ajustarVibracion,eficienciaReal:eficienciaReal,corteAvance:corteAvance,cargaLineal:cargaLineal,cartuchoKg:cartuchoKg,kRoca:kRoca,LITO:LITO,lito:lito};
+  area:area,dentro:dentro,ppv:ppv,qAdm:qAdm,ajustarVibracion:ajustarVibracion,eficienciaReal:eficienciaReal,corteAvance:corteAvance,cargaLineal:cargaLineal,cartuchoKg:cartuchoKg,kRoca:kRoca,LITO:LITO,lito:lito,optimizar:optimizar,cobertura:cobertura,PASE:PASE};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.SVE=API;
 })(this);
