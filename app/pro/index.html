@@ -126,7 +126,7 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 </div></div>
 <script src="../vendor/supabase-2.118.0.js"></script>
 <script src="config.js?v=20261118c"></script>
-<script src="engine.js?v=20261210t"></script>
+<script src="engine.js?v=20261210u"></script>
 <script src="engine-geo.js?v=20261207b"></script>
 <script src="engine-lh.js?v=20261207b"></script>
 <script src="engine-onda.js?v=20261210s"></script>
@@ -200,7 +200,7 @@ var STEPS=[
   ['sel','malla.contMod','Carga de contorno',[['recorte','Recorte: cartuchos desacoplados (≈ 90·d² kg/m)'],['pct','Porcentaje de la columna'],['completa','Columna completa (sin voladura controlada)']]],
   ['sel','malla.contTipo','Técnica de contorno',[['recorte','Recorte (sale al final)'],['precorte','Precorte (sale antes del cuele, 10·Ø)']]],
   ['sel','exp.cont','Cartucho de contorno',E.CATALOGO.filter(function(p){return p.cart}).map(function(p){return [p.id,p.nombre+' '+p.cart[0]+'"×'+p.cart[1]+'"']})],
-  ['num','exp.ceboG','Peso del cebo (booster)','g',5,0,1000,'Vacío = un cartucho de emulsión como cebo en explosivos a granel.'],['num','malla.acopl','Acoplamiento (Ø carga / Ø barreno)','',0.05,0.5,1,'Cartucho sin atacar ≈ 0,8–0,85; atacado o granel ≈ 0,95–1.'],['num','malla.contornoPct','Porcentaje de contorno','%',5,10,100,'Solo si la carga de contorno es «Porcentaje de la columna».'],['num','malla.evCont','Relación E/V del contorno','',0.01,0.6,1,'0,8 Holmberg · 0,67 USBR. Define el burden de la fila vecina.'],['sel','malla.sbAbajo','S/B de la destroza hacia abajo',[['1.25','1,25 (López Jimeno)'],['1.75','1,75 (informe INL/CSM)']]]]},
+  ['num','exp.ceboG','Peso del cebo (booster)','g',5,0,1000,'En gramos: booster de 1 lb ≈ 450 g. Si escribes menos de 10 se toma en kg (0,45 = 450 g). Vacío = un cartucho de emulsión como cebo.'],['num','malla.acopl','Acoplamiento (Ø carga / Ø barreno)','',0.05,0.5,1,'Solo cartuchos: sin atacar ≈ 0,8–0,85; atacado ≈ 0,95. Con ANFO u otro granel queda en 1: llena el barreno.'],['num','malla.contornoPct','Porcentaje de contorno','%',5,10,100,'Solo si la carga de contorno es «Porcentaje de la columna».'],['num','malla.evCont','Relación E/V del contorno','',0.01,0.6,1,'0,8 Holmberg · 0,67 USBR. Define el burden de la fila vecina.'],['sel','malla.sbAbajo','S/B de la destroza hacia abajo',[['1.25','1,25 (López Jimeno)'],['1.75','1,75 (informe INL/CSM)']]]]},
  {n:'4',t:'Tiempos y secuencia',sum:function(){return ((E.SERIES[D.tiempos.serie]||{}).nombre||'')+(R&&R.periodos?' · '+R.periodos.length+' números':'')},k:['sec','vib'],f:[
   ['sel','tiempos.serie','Serie de retardos',Object.keys(E.SERIES).map(function(k){return [k,E.SERIES[k].nombre]})],['num','tiempos.disp','Dispersión de los detonadores','± %',0.5,0,10,'Pirotécnicos ≈ 3 %; electrónicos ≈ 0,1 %.'],['num','tiempos.reserva','Reserva de detonadores','%',1,0,30]]},
  {n:'5',t:'Vibración',sum:function(){return f0(D.vibr.lim)+' mm/s a '+f0(D.vibr.dist)+' m · K '+f0(D.vibr.K)+' β '+f2(D.vibr.beta)},k:['vib'],f:[
@@ -258,6 +258,7 @@ function renderSteps(){var bh=document.getElementById('bHoja');if(bh)bh.hidden=L
   $('#steps').innerHTML=h;fillInputs()}
 function fillInputs(){var DF=LHm()?null:E.defaults();document.querySelectorAll('[data-p]').forEach(function(el){if(document.activeElement===el)return;var v=get(D,el.dataset.p);if(v==null&&DF&&el.tagName==='SELECT')v=get(DF,el.dataset.p);
     if(R&&R.d&&/^(malla|perf)\.(B|E)$/.test(el.dataset.p)&&get(R.d,el.dataset.p.split('.')[0]+'.auto')===true)v=get(R.d,el.dataset.p);if(el.dataset.p==='corte.y'&&v==null&&R&&R.cy!=null)v=Math.round(R.cy*100)/100;el.value=v==null?'':String(v)});
+  var ai=document.querySelector('[data-p="malla.acopl"]');if(ai){var gra=!!(R&&R.prod&&R.prod.pres==='granel');ai.disabled=gra;if(gra)ai.value='1'}
   $('#mNombre').value=D.nombre||'';$('#mResp').value=D.responsable||'';
   var fr=Object.keys(S.frentes).map(function(k){return S.frentes[k]}).filter(function(f){return esTajo(f)===LHm()||D.frente===f.id}).sort(function(a,b){return String(a.nombre).localeCompare(b.nombre)});
   $('#mFrente').innerHTML='<option value="">'+(LHm()?'Sin tajo':'Sin frente')+'</option>'+fr.map(function(f){return '<option value="'+esc(f.id)+'"'+(D.frente===f.id?' selected':'')+'>'+esc(f.nombre)+'</option>'}).join('')}

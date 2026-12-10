@@ -329,7 +329,8 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var df0=defaults();['mal
     h.col=col;if(h.t==='contorno'){h.prod=cC?pC.id:ex.id;if(cC){h.kg=cC.n*cC.kgCart;h.cart=cC.n;h.paso=cC.paso}else h.kg=qCont*col;return}
     h.kg=q*col;h.prod=ex.id;if(ex.cart)h.cart=Math.max(1,Math.round(h.kg/cartuchoKg(ex)))});
   /* cebo: con explosivo a granel cada barreno lleva un cebo (booster del peso indicado o un cartucho de emulsión); con cartuchos ceba el primero */
-  var ceboKg=(+d.exp.ceboG>0)?(+d.exp.ceboG)/1000:0,ceboTipo=+d.exp.ceboG>0?'booster':'cartucho';
+  var cebG=+d.exp.ceboG;if(cebG>0&&cebG<10)cebG*=1000; /* 0,45 escrito en kg = 450 g */
+  var ceboKg=cebG>0?cebG/1000:0,ceboTipo=+d.exp.ceboG>0?'booster':'cartucho';
   holes.forEach(function(h){if(h.t==='alivio')return;var pp=h.prod===ex.id?ex:(prodX(h.prod,catL)||ex);h.cebo=0;if(pp.pres==='granel'){h.cebo=ceboKg>0?ceboKg:cartuchoKg(prodX('emul-cart',catL));h.kg+=h.cebo}});
   /* ---- retardos reales ----
      Cada etapa (sección del cuele, capa de destroza, hastiales, bóveda, zapateras) se reparte en números de la serie:

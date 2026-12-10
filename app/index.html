@@ -569,7 +569,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
   <div class="brand"><img src="icons/icon-192.png" alt="" width="64" height="64" style="display:block;margin:0 auto 10px;border-radius:14px">STRUCT<b>IAR</b> MINA<small>Gestión de mina · prueba gratis de 30 días</small></div>
   <div class="card" id="authCard"></div>
 </div></div>
-<script src="pro/engine.js?v=20261210t"></script><script src="pro/engine-ciclo.js?v=20261123a"></script><script src="pro/engine-geomec.js?v=20261123a"></script><script src="pro/engine-seq.js?v=20261123a"></script><script src="vendor/supabase-2.118.0.js"></script>
+<script src="pro/engine.js?v=20261210u"></script><script src="pro/engine-ciclo.js?v=20261123a"></script><script src="pro/engine-geomec.js?v=20261123a"></script><script src="pro/engine-seq.js?v=20261123a"></script><script src="vendor/supabase-2.118.0.js"></script>
 <script>
 (function(){'use strict';
 var S=window.STRUCTIAR_CFG||{};
@@ -1658,6 +1658,7 @@ function engine(fr,roca,P,barra){var E=window.SVE,bp=disPro(fr.id),d,cls=/^(I|II
   var R=E.disenar(d,E.CATALOGO),W=d.geom.W,L=d.geom.L;
   var holes=R.holes.map(function(h){return {t:TMAP[h.t]||'prod',g:h.g||'',x:h.x+W/2,y:h.y,kg:+h.kg||0,cart:+h.cart||0,prod:h.prod||'',col:+h.col||0,nro:h.nro,ms:h.ms}}),cnt={};holes.forEach(function(h){cnt[h.t]=(cnt[h.t]||0)+1});
   var grupos=[],gi={};holes.forEach(function(h){if(h.t==='rel')return;var k=h.g||HNAME[h.t];if(!gi[k]){gi[k]={g:k,t:h.t,n:0,kg:0,cart:0,col:0,prod:h.prod,nmin:1e9,nmax:0};grupos.push(gi[k])}var o=gi[k];o.n++;o.kg+=h.kg;o.cart+=h.cart;o.col+=h.col;if(h.nro!=null){o.nmin=Math.min(o.nmin,h.nro);o.nmax=Math.max(o.nmax,h.nro)}});
+  grupos.sort(function(a,b){return (a.nmin||1e9)-(b.nmin||1e9)});
   grupos.forEach(function(o){var px=E.CATALOGO.filter(function(x){return x.id===o.prod})[0]||{};o.kh=o.kg/o.n;o.ct=Math.round(o.cart/o.n);o.granel=px.pres==='granel';o.pn=px.nombre||'';o.lc=o.col/o.n;o.taco=Math.max(0,L-o.lc)});
   return {pro:true,base:bp,cambios:ch,R:R,d:d,W:W,H:d.geom.H,g:{S:R.A},pts:E.perfilPts(d.geom,48),cls:clsOf(d.roca.rmr),L:L,A:R.av,eff:R.av/L*100,Hc:R.Lmax,phi:R.phiEq,limita:R.Lmax<L-0.005,holes:holes,cnt:cnt,N:holes.length,carg:R.nCarg,kg:R.kg,grupos:grupos,vol:R.vol,fc:R.fc,ton:R.ton,P:P,Na:d.corte.nAliv,dAl:d.corte.dAliv,dB:d.malla.d,prodN:R.prod&&R.prod.nombre,barra:barraOf(L)}}
 function mallaSVG(e){
@@ -1745,8 +1746,8 @@ function disGuardar(){var fr=disFrente();if(!fr)return;var e=engine(fr,ui.disRoc
     patch('frentes',fr.id,{roca:e.cls,diseno:snap});ui.disenos=null;ui.disSync=null;disCargar(true);toast('Diseño del frente '+fr.nombre+': '+snap.N+' barrenos cargados y de arranque. Pro y el QAQC usan este.')},
    function(er){toast(/row-level|permission/i.test(er&&er.message||'')?'Sin permiso: requiere plan Pro y rol Colaborador o Administrador.':'No se pudo guardar el diseño. Revisa la conexión.')})}
 function probLeer(){var d=ui.disDraft=ui.disDraft||{tipo:'corto'},v=$('#probV'),r=$('#probDir');if(v)d.v=v.value;if(r)d.dir=r.value}
-function disCargar(force){if(!window.__disLoad||(ui.disenos&&!force)||ui.disCargando)return;ui.disCargando=true;
-  window.__disLoad().then(function(o){ui.disenos=o||{};ui.disCargando=false;ui.disSync=null;if(ui.vTab==='dis')renderDis(true)},function(){ui.disenos={};ui.disCargando=false;if(ui.vTab==='dis')renderDis(true)})}
+function disCargar(force,keep){if(!window.__disLoad||(ui.disenos&&!force)||ui.disCargando)return;ui.disCargando=true;
+  window.__disLoad().then(function(o){ui.disenos=o||{};ui.disCargando=false;if(!keep)ui.disSync=null;if(ui.vTab==='dis')renderDis(true)},function(){ui.disenos={};ui.disCargando=false;if(ui.vTab==='dis')renderDis(true)})}
 function renderDis(full){
   var fr=disFrente(),P=pro(),Q=eqp(P);if(window.__mina&&!ui.disenos){disCargar();$('#disOut').innerHTML='<p class="note">Cargando los diseños de la mina…</p>'}
   if(!fr){$('#disIn').innerHTML='<div class="empty">Agrega un frente en <a href="#mina">Mina</a> para diseñar su malla.</div>';$('#disOut').innerHTML='';return}
@@ -2344,6 +2345,9 @@ document.addEventListener('input',function(e){var id=e.target.id;
   if(id==='mCiclo'){var vc=e.target.value;cfgLater(id,function(){var l=vc.split('\n').map(function(x){return x.trim().slice(0,40)}).filter(Boolean).slice(0,20);putCfg({ciclo:l.length?l:CICLO_DEF})},800);return}
   if(id==='mNombre'||id==='mInicio'||id==='mDens'){var v=e.target.value;cfgLater(id,function(){var ch={};if(id==='mNombre')ch.nombre=v.trim()||'Mi mina';if(id==='mInicio')ch.inicio=Math.max(0,Math.min(23,Math.round(num(v))));if(id==='mDens')ch.dens=num(v)||2.7;putCfg(ch)},600)}
 });
+/* al volver a la app (desde Voladura Pro u otra app) se recargan los diseños: lo guardado en Pro se ve al instante */
+function disRefrescar(){if(window.__mina&&ui.disenos&&ui.vTab==='dis')disCargar(true,true)}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)disRefrescar()});window.addEventListener('pageshow',function(ev){if(ev.persisted)disRefrescar()});
 document.addEventListener('change',function(e){var pf=e.target.closest&&e.target.closest('#proForm');if(pf&&!e.target.disabled){if(locked()){lockToast();return}var eqc=e.target.id==='pEq';putPro(ajLeer());ui.disBarra=null;if(eqc)renderAj(true);else{var nt=pf.querySelector('.note');if(nt)nt.innerHTML=ajRangos(pro())+'El Diseño calcula burden, espaciamiento y carga con el motor de Voladura Pro según la roca y este explosivo. Los cambios se guardan solos.'}toast('Ajuste guardado');return}});
 document.addEventListener('change',function(e){var id=e.target.id;
   if(id==='fFrente'){ui.fFrente=e.target.value;renderPlan()}else if(id==='fTipo'){ui.fTipo=e.target.value;renderPlan()}else if(id==='fResp'){ui.fResp=e.target.value;renderPlan()}
