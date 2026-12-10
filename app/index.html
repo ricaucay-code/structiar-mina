@@ -1,4 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://qxcqzdytpcwgzsaaabsx.supabase.co wss://qxcqzdytpcwgzsaaabsx.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><script>if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location=window.self.location}catch(e){}}</script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0E2233"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Structiar Mina</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/favicon.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Structiar"><style>*{box-sizing:border-box}body{margin:0}@media (max-width:700px){#planMes thead{display:none}#planMes table,#planMes tbody,#planMes tr,#planMes td{display:block;width:100%;min-width:0}#planMes tr{border-bottom:1px solid var(--line);padding:10px 0}#planMes td{text-align:left!important;padding:4px 12px;border:0}#planMes td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);margin-bottom:2px}}@media (max-width:700px){#seqTajos thead{display:none}#seqTajos table,#seqTajos tbody,#seqTajos tr,#seqTajos td{display:block;width:100%;min-width:0}#seqTajos tr{border-bottom:1px solid var(--line);padding:10px 0}#seqTajos td{text-align:left!important;padding:4px 12px;border:0}#seqTajos td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);margin-bottom:2px}}.gk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media (max-width:900px){.gk{grid-template-columns:repeat(2,minmax(0,1fr))}}.gt{display:grid;gap:4px;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:var(--r);padding:12px 14px;text-decoration:none;color:inherit;min-width:0;box-shadow:var(--shadow)}.gt.ok{border-left-color:var(--ok)}.gt.warn{border-left-color:var(--warn)}.gt.bad{border-left-color:var(--bad)}.gt .l{font:500 13px var(--f-body);color:var(--mute)}.gt .v{font:600 30px/1.05 var(--f-disp);font-variant-numeric:tabular-nums}.gt .v small{font-size:14px;color:var(--mute);margin-left:3px}.gt .s{font-size:12.5px;color:var(--mute);min-height:1.2em}.gbar{height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}.gbar i{position:absolute;inset:0 auto 0 0;border-radius:3px}@media (max-width:420px){.gt .v{font-size:24px}}.tcampo{font-size:12.5px}.tcampo th,.tcampo td{padding:7px 4px;white-space:nowrap}.tcampo td:first-child{white-space:normal;min-width:80px}.tcampo small{font-size:11px}
+.seq{margin:8px 0 0;padding-left:20px;font-size:13.5px}.seq li{margin:3px 0}
 </style><style>
 .pzbar{align-items:flex-end;margin-bottom:10px;gap:10px 14px}.pzbar label.f{max-width:190px;flex:0 0 auto}.pzbar .chips{flex:0 0 auto}
 .pzprog{margin-bottom:10px}
@@ -1662,13 +1663,60 @@ function engine(fr,roca,P,barra){var E=window.SVE,bp=disPro(fr.id),d,cls=/^(I|II
 function mallaSVG(e){
   var Wpx=300,sc=Wpx/e.W,Hpx=e.H*sc,pad=26,vbW=Wpx+pad*2,vbH=Hpx+pad*2,X=function(x){return pad+x*sc},Y=function(y){return pad+Hpx-y*sc},p='';
   e.pts.forEach(function(q,i){p+=(i?' L':'M')+X(q[0]+e.W/2).toFixed(1)+' '+Y(q[1]).toFixed(1)});p+=' Z';
-  var out='<svg viewBox="0 0 '+vbW+' '+vbH.toFixed(0)+'" role="img" aria-label="Malla de perforación: '+e.N+' taladros"><path class="sh" d="'+p+'"/>';
-  var rr=Math.max(3.2,Math.min(5.5,0.045*sc));
-  e.holes.forEach(function(h){if(h.t==='rel')out+='<circle class="h-rel" cx="'+X(h.x).toFixed(1)+'" cy="'+Y(h.y).toFixed(1)+'" r="'+Math.max(rr*1.6,e.P.rim/1000/2*sc).toFixed(1)+'"/>';else out+='<circle class="h-'+h.t+'" cx="'+X(h.x).toFixed(1)+'" cy="'+Y(h.y).toFixed(1)+'" r="'+rr.toFixed(1)+'"><title>'+HNAME[h.t]+'</title></circle>'});
+  var sq=!!ui.disSeq,out='<svg viewBox="0 0 '+vbW+' '+vbH.toFixed(0)+'" role="img" aria-label="Malla de perforación: '+e.N+' taladros"><path class="sh" d="'+p+'"/>';
+  var rr=Math.max(3.2,Math.min(5.5,0.045*sc)),mal={};(ui.disProb||[]).forEach(function(q){mal[q.i]=1});
+  e.holes.forEach(function(h,i){var cx=X(h.x).toFixed(1),cy=Y(h.y).toFixed(1);
+    if(h.t==='rel'){out+='<circle class="h-rel" cx="'+cx+'" cy="'+cy+'" r="'+Math.max(rr*1.6,e.dAl/1000/2*sc).toFixed(1)+'"/>';return}
+    var sel=ui.disSel===i;
+    out+='<g data-act="disHole" data-i="'+i+'" style="cursor:pointer"><circle cx="'+cx+'" cy="'+cy+'" r="'+(rr*2.6).toFixed(1)+'" fill="transparent"/>'+
+      '<circle class="h-'+h.t+'" cx="'+cx+'" cy="'+cy+'" r="'+rr.toFixed(1)+'"'+(mal[i]?' style="fill:#E5484D"':'')+'><title>'+esc(h.g||HNAME[h.t])+(h.nro?' · retardo '+h.nro:'')+'</title></circle>'+
+      (sel?'<circle cx="'+cx+'" cy="'+cy+'" r="'+(rr*2.2).toFixed(1)+'" fill="none" stroke="#E5484D" stroke-width="2"/>':'')+
+      (sq&&h.nro?'<text x="'+(+cx+rr+1).toFixed(1)+'" y="'+(+cy-rr-1).toFixed(1)+'" font-size="9" fill="currentColor">'+h.nro+'</text>':'')+'</g>'});
   out+='<line class="dim" x1="'+X(0)+'" x2="'+X(e.W)+'" y1="'+(Y(0)+14)+'" y2="'+(Y(0)+14)+'"/><text x="'+X(e.W/2)+'" y="'+(Y(0)+24)+'" text-anchor="middle">'+f1(e.W)+' m</text>';
   out+='<line class="dim" x1="'+(X(e.W)+12)+'" x2="'+(X(e.W)+12)+'" y1="'+Y(0)+'" y2="'+Y(e.H)+'"/><text x="'+(X(e.W)+16)+'" y="'+(Y(e.H/2)+3)+'" transform="rotate(90 '+(X(e.W)+16)+' '+Y(e.H/2)+')" text-anchor="middle">'+f1(e.H)+' m</text>';
   return out+'</svg>';
 }
+/* ---- secuencia de salida (del motor de Pro) ---- */
+function seqHTML(e){var G=[],gi={};e.holes.forEach(function(h){if(h.t==='rel'||!h.nro)return;var k=h.g||HNAME[h.t];if(!gi[k]){gi[k]={g:k,a:1e9,b:0,ma:1e9,mb:0,n:0};G.push(gi[k])}var o=gi[k];o.n++;o.a=Math.min(o.a,h.nro);o.b=Math.max(o.b,h.nro);if(h.ms!=null){o.ma=Math.min(o.ma,h.ms);o.mb=Math.max(o.mb,h.ms)}});
+  G.sort(function(x,y){return x.a-y.a});var R=e.R,last=G.length?Math.max.apply(null,G.map(function(o){return o.mb})):0;
+  return '<ol class="seq">'+G.map(function(o){return '<li><b>'+esc(o.g)+'</b> · '+o.n+' barreno'+(o.n>1?'s':'')+' · n.º '+o.a+(o.b>o.a?'–'+o.b:'')+(o.ma<1e9?' · '+f0(o.ma)+(o.mb>o.ma?'–'+f0(o.mb):'')+' ms':'')+'</li>'}).join('')+'</ol>'+
+   '<p class="note" style="margin:6px 0 0">Serie '+esc((R.serie&&R.serie.nombre)||R.serie||'')+(R.kgRet&&R.kgRet.nom?' · máx. '+f1(R.kgRet.nom)+' kg por retardo':'')+(R.ppv?' · vibración estimada '+f0(R.ppv)+' mm/s':'')+'. Sale primero el arranque contra los alivios; cada grupo abre cara libre al siguiente.</p>'}
+/* ---- problema en campo: decisión sustentada ---- */
+var PROB=[['corto','Corto'],['perdido','Tapado o perdido'],['desv','Desviado'],['agua','Con agua']];
+function disVecino(e,i){var h=e.holes[i],d=1e9;e.holes.forEach(function(o,j){if(j===i||o.t==='rel')return;var x=Math.hypot(o.x-h.x,o.y-h.y);if(x<d)d=x});return d}
+function disBmax(e,h){var z=e.R.zonasH||[],k=h.t==='arr'?0:h.t==='cont'?3:1;return z[k]?z[k].Bmax:null}
+function disDecide(e,q){var h=e.holes[q.i],L=e.L,col=h.col||0,taco=Math.max(0,L-col),qL=col>0?h.kg/col:0,nm=(h.g||HNAME[h.t])+(h.nro?' n.º '+h.nro:''),cut=h.t==='cut',d1=disVecino(e,q.i),Bm=disBmax(e,h),r={nm:nm,dkg:0,dav:0,acc:'',why:'',nivel:'warn'};
+  if(q.tipo==='corto'){var Lr=Math.min(L,num(q.v)||0);if(!(Lr>0)){r.acc='Escribe el largo real perforado.';return r}var falta=L-Lr,pct=Lr/L*100;
+    if(cut&&pct<90){r.nivel='bad';r.acc='Reperforar hasta '+f2(L)+' m antes de cargar.';r.why='El arranque crea la cara libre: todo el disparo avanza lo que avance el arranque. Con '+f2(Lr)+' m ('+f0(pct)+' %) el frente rompe ≈ '+f2(Lr*e.d.geom.eff/100)+' m en vez de '+f2(e.A)+' m.';r.dav=Lr*e.d.geom.eff/100-e.A}
+    else if(h.t==='arr'&&pct<90){r.nivel='bad';r.acc='Reperforar la zapatera.';r.why='Una zapatera corta deja el piso alto ('+f2(falta)+' m de pata) y el siguiente ciclo arranca con gradiente perdida.'}
+    else{var colN=Math.max(0,Lr-taco);r.nivel=pct<80?'warn':'ok';r.acc='Cargar: columna '+f2(colN)+' m con el mismo taco de '+f2(taco)+' m'+(h.cart&&col?' ('+Math.max(1,Math.round(h.cart*colN/col))+' cartuchos)':'')+'.';r.dkg=qL*(colN-col);
+      r.why='Misma carga lineal ('+f2(qL)+' kg/m) y mismo taco: la energía por metro no cambia. '+(pct<80?'Quedará pata local de ≈ '+f2(falta)+' m: márcala para el siguiente ciclo.':'Diferencia menor al 20 %: no afecta el avance.')}}
+  else if(q.tipo==='perdido'){var esp=2*d1;
+    if(cut){r.nivel='bad';r.acc='No disparar sin reemplazo: perforar uno nuevo paralelo a ≤ 10 cm del original.';r.why='Un arranque incompleto no abre la cara libre: el resto «congela», quedan tiros soplados y el avance cae.'}
+    else if(h.t==='cont'){var techo=/corona|hombro|b[oó]veda/i.test(h.g||'');r.nivel=techo?'bad':'warn';r.acc='Perforar reemplazo a ≤ 10 cm del original y cargarlo igual que el contorno. No reforzar a los vecinos.';
+      r.why='El contorno controla la sobreexcavación: sin este barreno el espaciamiento sube a ≈ '+f2(esp)+' m (el doble del diseño) y el corte queda irregular'+(techo?'; en '+(h.g||'la bóveda').toLowerCase()+' eso deja roca suelta en el techo (riesgo de caída de rocas).':'.')+' Cargar más a los vecinos rompe más allá de la línea de diseño.'}
+    else if(Bm&&esp>Bm*1.25){r.nivel='bad';r.acc='Perforar reemplazo a ≤ 15 cm del original.';r.why='Sin él, el espaciamiento local sube a ≈ '+f2(esp)+' m, sobre el máximo de '+f2(Bm*1.25)+' m (Langefors, E ≤ 1,25·Bmáx = '+f2(Bm)+' m): queda bolón o '+(h.t==='cont'?'roca sin cortar en el perímetro':'pata')+'.';r.dkg=0}
+    else{r.nivel='warn';r.acc='Se puede disparar sin reemplazo: llenar la columna de los 2 vecinos hasta taco de 0,30 m.';r.why='Espaciamiento local ≈ '+f2(esp)+' m, dentro de 1,25·Bmáx = '+f2((Bm||esp)*1.25)+' m (Langefors).';r.dkg=-h.kg+2*qL*Math.max(0,taco-0.3)}}
+  else if(q.tipo==='desv'){var dv=(num(q.v)||0)/100,cerca=q.dir!=='lejos',Bf=cerca?d1-dv:d1+dv;
+    if(!(dv>0)){r.acc='Escribe la desviación en el fondo (cm).';return r}
+    if(cerca&&Bf<0.5*d1){r.nivel=cut?'bad':'warn';r.acc=cut?'Reperforar: en el arranque la distancia al alivio manda.':'Cargar solo hasta la mitad de la columna (fondo sin carga) y verificar que no comunique.';r.why='En el fondo queda a '+f2(Math.max(0,Bf))+' m del vecino (menos de la mitad de '+f2(d1)+' m): riesgo de detonación por simpatía o desensibilización.';r.dkg=cut?0:-h.kg/2}
+    else if(!cerca&&Bm&&Bf>Bm){r.nivel='bad';r.acc='Reperforar o agregar un barreno auxiliar entre este y el vecino.';r.why='En el fondo el burden real sube a '+f2(Bf)+' m, sobre el máximo de '+f2(Bm)+' m (Langefors): queda pata.'}
+    else{r.nivel='ok';r.acc='Cargar normal.';r.why='En el fondo queda a '+f2(Bf)+' m del vecino, dentro del rango del diseño'+(Bm?' (máx. '+f2(Bm)+' m)':'')+'.'}}
+  else if(q.tipo==='agua'){var px=SVE.CATALOGO.filter(function(x){return x.id===h.prod})[0]||{};
+    if(px.agua==='Nula'||px.agua==='Baja'){r.nivel='warn';r.acc='Soplar el barreno y cargarlo con emulsión encartuchada en lugar de '+px.nombre+'.';r.why=px.nombre+' tiene resistencia al agua '+String(px.agua).toLowerCase()+': mojado pierde energía y puede fallar.'}
+    else{r.nivel='ok';r.acc='Soplar el barreno y cargar normal.';r.why=(px.nombre||'El producto')+' resiste el agua ('+String(px.agua||'').toLowerCase()+').'}}
+  return r}
+function probHTML(e){var P=ui.disProb||[],sel=ui.disSel,h=sel!=null?e.holes[sel]:null,dq=ui.disDraft||{tipo:'corto'};
+  var res=P.map(function(q){var r=disDecide(e,q);return {q:q,r:r}}),dk=0,da=0;res.forEach(function(x){dk+=x.r.dkg;da=Math.min(da,x.r.dav)});
+  var form=h?'<div class="row w" style="gap:6px;margin:6px 0"><b>'+esc((h.g||HNAME[h.t])+(h.nro?' · n.º '+h.nro:''))+'</b></div><div class="chips">'+PROB.map(function(p){return '<button type="button" data-act="probT" data-t="'+p[0]+'"'+(dq.tipo===p[0]?' class="on"':'')+'>'+p[1]+'</button>'}).join('')+'</div>'+
+     (dq.tipo==='corto'?'<label class="f" style="margin-top:8px">Largo real perforado (m) · diseño '+f2(e.L)+'<input type="number" id="probV" step="0.05" min="0" value="'+esc(dq.v||'')+'"></label>':'')+
+     (dq.tipo==='desv'?'<div class="fields" style="margin-top:8px"><label class="f">Desviación en el fondo (cm)<input type="number" id="probV" step="1" min="0" value="'+esc(dq.v||'')+'"></label><label class="f">Hacia<select id="probDir"><option value="cerca"'+(dq.dir!=='lejos'?' selected':'')+'>el vecino (se junta)</option><option value="lejos"'+(dq.dir==='lejos'?' selected':'')+'>afuera (se separa)</option></select></label></div>':'')+
+     '<div class="row w" style="margin-top:8px"><button class="btn sm" type="button" data-act="probAdd">Evaluar</button><button class="btn ghost sm" type="button" data-act="probX">Cancelar</button></div>'
+    :'<p class="note" style="margin:4px 0 0">Toca el barreno con problema en el plano.</p>';
+  return '<div class="panel" style="margin-top:14px"><div class="ph"><h3>Problema en campo</h3><small>decisión con su porqué</small></div>'+form+
+   (res.length?'<ul class="alerts" style="margin-top:10px">'+res.map(function(x,k){return '<li class="'+x.r.nivel+'"><span><b>'+esc(x.r.nm)+' · '+esc((PROB.filter(function(p){return p[0]===x.q.tipo})[0]||[])[1]||'')+':</b> '+esc(x.r.acc)+'<br><small>'+esc(x.r.why)+'</small> <button type="button" class="btn ghost sm" data-act="probDel" data-k="'+k+'">Quitar</button></span></li>'}).join('')+'</ul>'+
+    '<p class="note">Con estos ajustes: explosivo '+f1(e.kg+dk)+' kg ('+(dk>=0?'+':'')+f1(dk)+')'+(da<0?' · avance ≈ '+f2(e.A+da)+' m':' · avance '+f2(e.A)+' m')+'.</p><div class="row w"><button class="btn ghost sm" type="button" data-act="probCopy">Copiar para el reporte</button></div>':'')+'</div>'}
+function probTexto(e){var fr=disFrente();return ['*Ajustes de voladura · '+(fr?fr.nombre:'')+'*','Diseño: '+e.N+' barrenos · '+f1(e.kg)+' kg · '+e.barra+' pies'].concat((ui.disProb||[]).map(function(q){var r=disDecide(e,q);return '- '+r.nm+': '+r.acc+' ('+r.why+')'})).join('\n')}
 var VT=[['reg','Registro',0,'Registro de disparos','Un disparo en un minuto: calcula eficiencia, volumen, toneladas y factor de carga, y suma el avance al control del turno.'],
   ['pol','Polvorín',0,'Control de explosivos','Ingresos al polvorín, consumo de cada disparo y saldo estimado desde el último conteo físico.'],
   ['dis','Diseño',1,'Diseño de malla','Elige el frente y la calidad de roca. El motor calcula la malla, el arranque, la carga y el sostenimiento según el estándar de la mina.'],
@@ -1696,6 +1744,7 @@ function disGuardar(){var fr=disFrente();if(!fr)return;var e=engine(fr,ui.disRoc
   window.__disSave(id,doc).then(function(){return Promise.all(otros.map(function(x){var o=Object.assign({},x,{estandar:false});delete o.id;return window.__disSave(x.id,o)}))}).then(function(){
     patch('frentes',fr.id,{roca:e.cls,diseno:snap});ui.disenos=null;ui.disSync=null;disCargar(true);toast('Diseño del frente '+fr.nombre+': '+snap.N+' barrenos cargados y de arranque. Pro y el QAQC usan este.')},
    function(er){toast(/row-level|permission/i.test(er&&er.message||'')?'Sin permiso: requiere plan Pro y rol Colaborador o Administrador.':'No se pudo guardar el diseño. Revisa la conexión.')})}
+function probLeer(){var d=ui.disDraft=ui.disDraft||{tipo:'corto'},v=$('#probV'),r=$('#probDir');if(v)d.v=v.value;if(r)d.dir=r.value}
 function disCargar(force){if(!window.__disLoad||(ui.disenos&&!force)||ui.disCargando)return;ui.disCargando=true;
   window.__disLoad().then(function(o){ui.disenos=o||{};ui.disCargando=false;ui.disSync=null;if(ui.vTab==='dis')renderDis(true)},function(){ui.disenos={};ui.disCargando=false;if(ui.vTab==='dis')renderDis(true)})}
 function renderDis(full){
@@ -1703,7 +1752,7 @@ function renderDis(full){
   if(!fr){$('#disIn').innerHTML='<div class="empty">Agrega un frente en <a href="#mina">Mina</a> para diseñar su malla.</div>';$('#disOut').innerHTML='';return}
   if(!window.SVE){$('#disOut').innerHTML='<p class="note">No se pudo cargar el motor de diseño. Recarga la página.</p>';return}
   var bp=disPro(fr.id);
-  if(ui.disSync!==fr.id+'|'+(bp?bp.id+bp.actualizado:'')){ui.disSync=fr.id+'|'+(bp?bp.id+bp.actualizado:'');if(bp){ui.disRoca=clsOf(bp.design.roca.rmr);ui.disBarra=barraOf(bp.design.geom.L)}else{ui.disRoca=fr.roca||'III';ui.disBarra=P.barra}full=true}
+  if(ui.disSync!==fr.id+'|'+(bp?bp.id+bp.actualizado:'')){ui.disSync=fr.id+'|'+(bp?bp.id+bp.actualizado:'');ui.disProb=[];ui.disSel=null;ui.disDraft=null;if(bp){ui.disRoca=clsOf(bp.design.roca.rmr);ui.disBarra=barraOf(bp.design.geom.L)}else{ui.disRoca=fr.roca||'III';ui.disBarra=P.barra}full=true}
   if(ui.disBarra==null)ui.disBarra=P.barra;
   var bars=Q.barras.slice();if(bars.indexOf(+ui.disBarra)<0){bars.push(+ui.disBarra);bars.sort(function(a,b){return a-b})}
   var e=engine(fr,ui.disRoca,P,+ui.disBarra),std=P.std[e.cls]||'';
@@ -1730,7 +1779,9 @@ function renderDis(full){
    '<ul class="alerts" style="margin-top:12px">'+al.map(function(a){return '<li class="'+a[0]+'"><span>'+a[1]+'</span></li>'}).join('')+'</ul>'+
    '<div class="malla"><div>'+mallaSVG(e)+'</div><div><div class="tbl"><table class="tcampo"><thead><tr><th>Grupo</th><th class="n">N.º</th><th class="n">kg</th><th class="n">Cart.</th><th class="n">Taco</th><th class="n">Ret.</th></tr></thead><tbody>'+T+
      '<tr><td><i class="hk h-rel" style="border:1px solid var(--ink)"></i>Alivio (vacío)</td><td class="n">'+(e.cnt.rel||0)+'</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr></tbody></table></div>'+
-     '<p class="note" style="margin:8px 0 0">Mismo cálculo que Voladura Pro. La hoja estándar con plano numerado, carguío y secuencia sale en Pro.</p></div></div>'+
+     '<p class="note" style="margin:8px 0 0">Mismo cálculo que Voladura Pro. La hoja estándar en PDF sale en Pro.</p></div></div>'+
+   '<div class="row w" style="margin-top:10px"><button class="btn ghost sm" type="button" data-act="disSeq">'+(ui.disSeq?'Ocultar secuencia':'Ver secuencia de salida')+'</button></div>'+(ui.disSeq?seqHTML(e):'')+
+   probHTML(e)+
    '<div class="advice ok" style="margin-top:14px"><b>Sostenimiento (clase '+esc(e.cls)+')</b>'+esc(std)+'. Antes del siguiente ciclo.</div>'+
    '<div class="row w" style="margin-top:14px">'+(canWrite?'<button class="btn" type="button" data-act="saveDis">'+(bp&&!e.cambios.length?(bp.estandar?'Es el diseño del frente ✓':'Usar como diseño del frente'):'Guardar como diseño del frente')+'</button>':'')+'<a class="btn ghost" href="pro/?frente='+encodeURIComponent(fr.id)+'">Abrir en Voladura Pro</a><span class="note">Se guarda en Pro y el QAQC compara cada disparo contra él.</span></div>'+
    '<details class="calc"><summary>Ver cálculo</summary><pre>'+esc(
@@ -2180,7 +2231,14 @@ document.addEventListener('click',function(e){
   case 'vtab':ui.vTab=b.dataset.t;if(ui.view!=='voladura')location.hash='#voladura';else renderVol(true);return;
   case 'goQA':ui.vTab='qa';ui.qaId=null;if(ui.view==='voladura'){e.preventDefault();renderVol(true)}return;
   case 'roca':ui.disRoca=b.dataset.r;renderDis(true);return;
-  case 'saveDis':disGuardar();return;if(fr.diseno&&fr.diseno.src==='pro'&&!confirm('Este frente usa el diseño de Voladura Pro como referencia del QAQC. ¿Reemplazarlo por este diseño rápido?'))return;var eg=engine(fr,ui.disRoca,Object.assign({},pro(),{barra:+ui.disBarra}));patch('frentes',fr.id,{roca:eg.cls,diseno:designSnap(eg)});toast('Diseño guardado para '+fr.nombre+': '+eg.N+' taladros'+(eg.limita?'. Ojo: el arranque no rompe toda la barra':''));return;
+  case 'saveDis':disGuardar();return;
+  case 'disSeq':ui.disSeq=!ui.disSeq;renderDis(false);return;
+  case 'disHole':ui.disSel=+b.dataset.i;ui.disDraft={tipo:(ui.disDraft&&ui.disDraft.tipo)||'corto'};renderDis(false);var pz=document.querySelector('#disOut .panel:last-child');if(pz)pz.scrollIntoView({block:'nearest',behavior:'smooth'});return;
+  case 'probT':probLeer();ui.disDraft.tipo=b.dataset.t;ui.disDraft.v='';renderDis(false);return;
+  case 'probX':ui.disSel=null;ui.disDraft=null;renderDis(false);return;
+  case 'probAdd':probLeer();var dq=ui.disDraft;if((dq.tipo==='corto'||dq.tipo==='desv')&&!(num(dq.v)>0)){toast(dq.tipo==='corto'?'Escribe el largo real':'Escribe la desviación');return}ui.disProb=(ui.disProb||[]).filter(function(x){return x.i!==ui.disSel});ui.disProb.push({i:ui.disSel,tipo:dq.tipo,v:dq.v,dir:dq.dir});ui.disSel=null;ui.disDraft=null;renderDis(false);return;
+  case 'probDel':(ui.disProb||[]).splice(+b.dataset.k,1);renderDis(false);return;
+  case 'probCopy':copy(probTexto(engine(disFrente(),ui.disRoca,pro(),+ui.disBarra)));return;if(fr.diseno&&fr.diseno.src==='pro'&&!confirm('Este frente usa el diseño de Voladura Pro como referencia del QAQC. ¿Reemplazarlo por este diseño rápido?'))return;var eg=engine(fr,ui.disRoca,Object.assign({},pro(),{barra:+ui.disBarra}));patch('frentes',fr.id,{roca:eg.cls,diseno:designSnap(eg)});toast('Diseño guardado para '+fr.nombre+': '+eg.N+' taladros'+(eg.limita?'. Ojo: el arranque no rompe toda la barra':''));return;
   case 'qaPick':var dd=D.disparos[id];if(!dd)return;ui.qaId=id;ia=null;var q0=dd.qa||{};qaDraft={tal:q0.tal!=null?q0.tal:dd.tal,Lm:q0.Lm!=null?q0.Lm:dd.perf,fall:q0.fall!=null?q0.fall:0,anchoR:q0.anchoR||'',altoR:q0.altoR||'',par:q0.par||'',frag:q0.frag||'',obs:q0.obs||''};ui.vTab='qa';if(ui.view!=='voladura')location.hash='#voladura';else{renderVol(true);$('#qaForm').scrollIntoView({block:'start',behavior:'smooth'})}return;
   case 'qaClose':ui.qaId=null;qaDraft=null;ia=null;renderVol(true);return;
   case 'qaChip':qaRead();qaDraft[b.dataset.k]=qaDraft[b.dataset.k]===b.dataset.v?'':b.dataset.v;b.parentNode.querySelectorAll('button').forEach(function(x){var on=x.dataset.v===qaDraft[b.dataset.k];x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});qaResRender();return;
