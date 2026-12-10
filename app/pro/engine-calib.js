@@ -63,8 +63,10 @@ function calibrar(disparos,kpi,objetivo){var filas=[];(disparos||[]).forEach(fun
   var base=mean(X.map(function(r,i){var e=modelo.pred(r)-y[i];return e*e})),rnd=rng(5),imp=usados.map(function(F,j){var perm=X.map(function(r){return r[j]});for(var a=perm.length-1;a>0;a--){var b=Math.floor(rnd()*(a+1)),t=perm[a];perm[a]=perm[b];perm[b]=t}
     var mse=mean(X.map(function(r,i){var rr=r.slice();rr[j]=perm[i];var e=modelo.pred(rr)-y[i];return e*e}));return {k:F[0],n:F[1],imp:Math.max(0,mse-base)}});var tot=imp.reduce(function(s,o){return s+o.imp},0)||1;imp.forEach(function(o){o.pct=o.imp/tot*100});imp.sort(function(a,b){return b.pct-a.pct});
   var dir=tipo==='ridge'?usados.map(function(F,j){return {k:F[0],signo:modelo.w[j]>0?1:modelo.w[j]<0?-1:0}}):[];
-  return {ok:true,n:n,tipo:tipo,usados:usados,rmse:rmse,skill:Math.max(0,1-rmse/sdY),imp:imp,dir:dir,confianza:n>=100?'alta':n>=30?'media':'preliminar',
-    predecir:function(f){var r=usados.map(function(F,j){var v=f[F[0]];return v!=null&&isFinite(v)?v:med[j]});var v=modelo.pred(r);return {v:v,lo:v-1.96*rmse,hi:v+1.96*rmse}}}}
+  /* rango probado por la mina: fuera de él el modelo extrapola y no se le cree */
+  var rango=usados.map(function(F,j){var c=X.map(function(r){return r[j]}),mn=Math.min.apply(null,c),mx=Math.max.apply(null,c),tol=Math.max((mx-mn)*0.15,Math.abs(med[j])*0.05,1e-6);return {k:F[0],n:F[1],min:mn,max:mx,tol:tol}});
+  return {ok:true,n:n,tipo:tipo,usados:usados,rango:rango,rmse:rmse,skill:Math.max(0,1-rmse/sdY),imp:imp,dir:dir,confianza:n>=100?'alta':n>=30?'media':'preliminar',
+    predecir:function(f){var r=usados.map(function(F,j){var v=f[F[0]];return v!=null&&isFinite(v)?v:med[j]});var v=modelo.pred(r),fuera=rango.filter(function(g,j){return r[j]<g.min-g.tol||r[j]>g.max+g.tol});return {v:v,lo:v-1.96*rmse,hi:v+1.96*rmse,fuera:fuera}}}}
 
 /* ---------- 3) perfil medido ---------- */
 function perfilDiseno(g){var W=g.W,H=g.H,pts=[];if(g.forma==='rect')return [[-W/2,0],[-W/2,H],[W/2,H],[W/2,0]];var r=W/2,f=+g.flecha>0?Math.min(Math.max(+g.flecha,0.1),r):r,h=Math.max(0,H-f),R=(r*r+f*f)/(2*f),yc=h+f-R,a0=Math.asin(Math.min(1,r/R));pts.push([-r,0],[-r,h]);for(var i=1;i<36;i++){var b=-a0+2*a0*i/36;pts.push([R*Math.sin(b),yc+R*Math.cos(b)])}pts.push([r,h],[r,0]);return pts}

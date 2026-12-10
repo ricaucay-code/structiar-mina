@@ -66,18 +66,27 @@ function cambios(a,b){var o=[];if(a.malla.contornoPct!==b.malla.contornoPct)o.pu
 /* modelo que aprende de los disparos registrados con ficha: sobreexcavación y eficiencia previstas */
 function modeloMina(disparos,frente,geomDe){var C=root.SVE&&root.SVE.CAL,E=E0();if(!C||!E||!E.kpiDisparo)return null;var todos=(disparos||[]).filter(function(x){return x&&x.dis}),fr=frente?todos.filter(function(x){return x.frente===frente}):[],base=fr.length>=8?fr:todos;
   var kp=base.map(function(x){return E.kpiDisparo(x,geomDe(x))});return {alcance:base===fr&&fr.length?'frente':'mina',n:base.length,sobre:C.calibrar(base,kp,'sobre'),eff:C.calibrar(base,kp,'eff')}}
-function predDe(M){if(!M||!M.sobre.ok&&!M.eff.ok)return null;var f=function(dd,r){var x={L:dd.geom.L,B:+dd.malla.B,E:+dd.malla.E,contRatio:r.contorno&&r.contorno.ratio,EV:r.contorno&&r.contorno.EV,rmr:+dd.roca.rmr,fc:r.fc,kgm3:r.fc,phi:r.phiEq};
-  return {sobre:M.sobre.ok?M.sobre.predecir(x):null,eff:M.eff.ok?M.eff.predecir(x):null,n:M.sobre.n||M.eff.n}};f.n=M.n;f.alcance=M.alcance;return f}
+function predDe(M){if(!M||!M.sobre.ok&&!M.eff.ok)return null;var lim=function(o,a,b){if(!o)return null;o.v=Math.max(a,Math.min(b,o.v));o.lo=Math.max(a,o.lo);o.hi=Math.min(b,o.hi);return o};
+  var f=function(dd,r){var x={L:dd.geom.L,B:+dd.malla.B,E:+dd.malla.E,contRatio:r.contorno&&r.contorno.ratio,EV:r.contorno&&r.contorno.EV,rmr:+dd.roca.rmr,fc:r.fc,kgm3:r.fc,phi:r.phiEq};
+  var so=M.sobre.ok?lim(M.sobre.predecir(x),0,100):null,ef=M.eff.ok?lim(M.eff.predecir(x),0,100):null,fu={};[so,ef].forEach(function(p){if(p)p.fuera.forEach(function(g){fu[g.k]=g})});
+  return {sobre:so,eff:ef,n:M.sobre.n||M.eff.n,fuera:Object.keys(fu).map(function(k){return fu[k]})}};f.n=M.n;f.alcance=M.alcance;return f}
 /* reglas de ingeniería (optimizar) + afinado con el modelo de la mina si existe: menos sobreexcavación o más eficiencia prevista
    sin sumar observaciones graves */
+/* reglas de ingeniería (optimizar) + afinado con el modelo de la mina si existe.
+   El modelo solo opina dentro de lo que la mina ya probó (más un margen): fuera de ese rango la propuesta queda como disparo de prueba.
+   Un afinado se acepta si baja la sobreexcavación sin perder avance, o sube el avance sin más sobreexcavación, y no suma observaciones graves. */
 function optimizarPro(d,cat,pred){var E=E0(),O=E.optimizar(d,cat);O.modelo=pred?{n:pred.n,alcance:pred.alcance}:null;if(!pred)return O;
-  var nErr=function(R){return R.alertas.filter(function(a){return a.nivel==='error'}).length},sc=function(p){return (p&&p.sobre?p.sobre.v:0)-(p&&p.eff?p.eff.v:0)};
-  var p0=pred(O.d,O.R),best=null,B0=+O.R.d.malla.B,EB=(+O.R.d.malla.E)/B0;
+  var nErr=function(R){return R.alertas.filter(function(a){return a.nivel==='error'}).length},num=function(v){return (Math.round(v*100)/100+'').replace('.',',')};
+  var g=function(p,k){return p&&p[k]?p[k].v:null},dif=function(a,b,k){var x=g(a,k),y=g(b,k);return x!=null&&y!=null?x-y:0};
+  var mejor=function(a,b){var ds=dif(a,b,'sobre'),de=dif(a,b,'eff');return (ds<-0.5&&de>-1)||(de>1&&ds<0.5)?de-ds:null};
+  var Rb;try{Rb=E.disenar(JSON.parse(JSON.stringify(d)),cat)}catch(e){Rb=null}
+  var pb=Rb?pred(d,Rb):null,p0=pred(O.d,O.R),best=null,B0=+O.R.d.malla.B,EB=(+O.R.d.malla.E)/B0;O.pred={base:pb,prop:p0};
+  if(p0&&p0.fuera.length){O.prueba=true;O.notas=O.notas||[];O.notas.push('La propuesta sale de lo que tus disparos han probado ('+p0.fuera.map(function(r){return r.n.toLowerCase()+' '+num(r.min)+(r.max>r.min+1e-9?'–'+num(r.max):'')}).join('; ')+'). Es ingeniería (Holmberg y reglas), no experiencia de tu mina: hazla primero en un disparo de prueba y regístralo; con ese dato el modelo aprende.')}
   [0.85,0.9,0.95,1.05,1.1].forEach(function(f){var dd=JSON.parse(JSON.stringify(O.d));dd.malla.auto=false;dd.malla.B=Math.round(B0*f*20)/20;dd.malla.E=Math.round(dd.malla.B*EB*20)/20;var r;try{r=E.disenar(JSON.parse(JSON.stringify(dd)),cat)}catch(e){return}
-    if(nErr(r)>nErr(O.R)||r.ppv>Math.max(dd.vibr.lim,O.R.ppv)*1.001||r.Lmax<Math.min(dd.geom.L,O.R.Lmax)*0.999)return;var pp=pred(dd,r);if(sc(pp)<sc(p0)-0.5&&(!best||sc(pp)<best.s))best={d:dd,R:r,p:pp,s:sc(pp)}});
+    if(nErr(r)>nErr(O.R)||r.ppv>Math.max(dd.vibr.lim,O.R.ppv)*1.001||r.Lmax<Math.min(dd.geom.L,O.R.Lmax)*0.999)return;var pp=pred(dd,r);if(!pp||pp.fuera.length||p0.fuera.length)return;var m=mejor(pp,p0);if(m!=null&&(!best||m>best.m))best={d:dd,R:r,p:pp,m:m}});
   if(best){var t=function(p,k,u){return p&&p[k]?(Math.round(p[k].v*10)/10+'').replace('.',',')+u:'—'};
-    O.cambios.push({k:'modelo',t:'Malla afinada con tus disparos: burden '+B0+' → '+best.R.d.malla.B+' m, espaciamiento '+O.R.d.malla.E+' → '+best.R.d.malla.E+' m.',p:'Modelo de tu '+(pred.alcance==='frente'?'frente':'mina')+' ('+pred.n+' disparos con ficha): sobreexcavación prevista '+t(p0,'sobre',' %')+' → '+t(best.p,'sobre',' %')+', eficiencia '+t(p0,'eff',' %')+' → '+t(best.p,'eff',' %')+'.'});
-    O.d=best.d;O.R=best.R;O.resta=best.R.alertas.filter(function(a){return a.nivel!=='ok'});O.mejora=true}
+    O.cambios.push({k:'modelo',t:'Malla afinada con tus disparos: burden '+B0+' → '+best.R.d.malla.B+' m, espaciamiento '+O.R.d.malla.E+' → '+best.R.d.malla.E+' m.',p:'Modelo de tu '+(pred.alcance==='frente'?'frente':'mina')+' ('+pred.n+' disparos con ficha): sobreexcavación prevista '+t(p0,'sobre',' %')+' → '+t(best.p,'sobre',' %')+', avance '+t(p0,'eff',' %')+' → '+t(best.p,'eff',' %')+'.'});
+    O.d=best.d;O.R=best.R;O.pred.prop=best.p;O.resta=best.R.alertas.filter(function(a){return a.nivel!=='ok'});O.mejora=true}
   return O}
 var API={mapaPPV:mapaPPV,hpPunto:hpPunto,esquemas:esquemas,recomendar:recomendar,modeloMina:modeloMina,predDe:predDe,optimizarPro:optimizarPro};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else{root.SVE=root.SVE||{};root.SVE.OPT=API}

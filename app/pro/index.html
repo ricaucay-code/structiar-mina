@@ -131,8 +131,8 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 <script src="engine-geo.js?v=20261207b"></script>
 <script src="engine-lh.js?v=20261207b"></script>
 <script src="engine-onda.js?v=20261210s"></script>
-<script src="engine-calib.js?v=20261210w"></script>
-<script src="engine-opt.js?v=20261210w"></script><script src="engine-ciclo.js?v=20261122a"></script><script src="engine-viz.js?v=20261210s"></script>
+<script src="engine-calib.js?v=20261210x"></script>
+<script src="engine-opt.js?v=20261210x"></script><script src="engine-ciclo.js?v=20261122a"></script><script src="engine-viz.js?v=20261210s"></script>
 <script>
 (function(){'use strict';
 var E=window.SVE,C=window.STRUCTIAR_CFG||{},sb=null;try{sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true}})}catch(e){}
@@ -248,7 +248,7 @@ function estEditor(){var F=D.estaciones||[];return '<div style="display:grid;gap
   '<div><button type="button" class="btn g sm" data-a="addEst">+ Agregar estación</button></div></div>'}
 function stepState(st){if(!R)return 'ok';var a=R.alertas.filter(function(x){return st.k.indexOf(x.k)>=0});return a.some(function(x){return x.nivel==='error'})?'error':a.some(function(x){return x.nivel==='aviso'})?'aviso':'ok'}
 var openSteps={'1':true};
-function renderSteps(){S.optCam=null;var bh=document.getElementById('bHoja');if(bh)bh.hidden=LHm();document.querySelectorAll('#tipoSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.tipo===(LHm()?'larga':'dev'))});var h=curSteps().map(function(st){return '<details class="step" data-s="'+st.n+'"'+(openSteps[st.n]?' open':'')+'><summary><span class="num">'+st.n+'</span><span><b>'+esc(st.t.toUpperCase())+'</b><small data-sum="'+st.n+'"></small></span><span class="dot '+stepState(st)+'" data-dot="'+st.n+'"></span></summary><div class="fields">'+
+function renderSteps(){S.optCam=null;S.optNotas=null;var bh=document.getElementById('bHoja');if(bh)bh.hidden=LHm();document.querySelectorAll('#tipoSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.tipo===(LHm()?'larga':'dev'))});var h=curSteps().map(function(st){return '<details class="step" data-s="'+st.n+'"'+(openSteps[st.n]?' open':'')+'><summary><span class="num">'+st.n+'</span><span><b>'+esc(st.t.toUpperCase())+'</b><small data-sum="'+st.n+'"></small></span><span class="dot '+stepState(st)+'" data-dot="'+st.n+'"></span></summary><div class="fields">'+
   st.f.map(function(f){if(f[0]==='sub')return '<div class="sub">'+esc(f[1])+'</div>';
     if(f[0]==='sel')return '<div class="fl fs"><span>'+esc(f[2])+'</span><select data-p="'+f[1]+'">'+f[3].map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>'}).join('')+'</select>'+(f[4]==='lito'?'<div class="sug" id="litoNota"></div>':'')+'</div>';
     if(f[0]==='fam')return famEditor();
@@ -459,7 +459,7 @@ function panelRevision(){var V;try{V=E.revisionLit(R,sanear(D))}catch(e){return 
 function vDiseno(){var g=R.d.geom,est=R.estado==='conforme'?'ok':R.estado==='revisar'?'error':'aviso',nok=R.alertas.length-R.nAvisos;
   var h='<div class="panel estado '+est+'"><span class="dot '+est+'"></span><h3>'+(R.estado==='conforme'?'Diseño conforme':R.estado==='revisar'?'Revisar diseño':'Ajuste menor')+'</h3>'+(R.nAvisos?'<span class="pill '+est+'">'+R.nAvisos+' a revisar</span>':'')+'<span class="pill ok">'+nok+' en rango</span><span class="r mute" style="margin-left:auto;font-size:12.5px">'+(S.dirty?'Cambios sin guardar':S.id?'Guardado en la mina':'Sin guardar')+'</span>'+(R.estado!=='conforme'?'<button type="button" class="btn sm" data-a="optim" style="flex-basis:100%;margin-top:8px">Corregir con el motor</button>':'')+'</div>'+
    varCampoHTML()+
-   (S.optCam&&S.optCam.length?'<div class="panel" style="margin-top:10px"><h3 style="margin:0 0 6px">Corregido por el motor</h3><ul style="margin:0;padding-left:18px">'+S.optCam.map(function(c){return '<li style="margin:4px 0"><b>'+esc(c.t.replace(/(\d)\.(\d)/g,'$1,$2'))+'</b><br><span class="mute" style="font-size:12.5px">'+esc(c.p.replace(/(\d)\.(\d)/g,'$1,$2'))+'</span></li>'}).join('')+'</ul><p class="mute" style="font-size:12px;margin:6px 0 0">Revisa y guarda. Lo que siga en la lista de validaciones es un límite del equipo o de la roca.</p></div>':'');
+   (S.optCam&&S.optCam.length?'<div class="panel" style="margin-top:10px"><h3 style="margin:0 0 6px">Corregido por el motor</h3><ul style="margin:0;padding-left:18px">'+S.optCam.map(function(c){return '<li style="margin:4px 0"><b>'+esc(c.t.replace(/(\d)\.(\d)/g,'$1,$2'))+'</b><br><span class="mute" style="font-size:12.5px">'+esc(c.p.replace(/(\d)\.(\d)/g,'$1,$2'))+'</span></li>'}).join('')+'</ul>'+(S.optNotas&&S.optNotas.length?'<p class="warn" style="margin:8px 0 0;font-size:13px"><b>Disparo de prueba primero.</b> '+esc(S.optNotas.join(' '))+'</p>':'')+'<p class="mute" style="font-size:12px;margin:6px 0 0">Revisa y guarda. Lo que siga en la lista de validaciones es un límite del equipo o de la roca.</p></div>':'');
   h+='<div class="kpis"><div class="kpi a"><div class="l">Toneladas por disparo</div><div class="v">'+f0(R.ton)+'<small>t</small></div><div class="s">'+f1(R.vol)+' m³ · avance '+f2(R.av)+' m</div></div>'+
    '<div class="kpi b"><div class="l">Factor de carga</div><div class="v">'+f2(R.fc)+'<small>kg/m³</small></div><div class="s">'+f2(R.pf)+' kg/t · objetivo '+f2(R.fcObj)+'</div></div>'+
    '<div class="kpi"><div class="l">Barrenos</div><div class="v">'+R.holes.length+'</div><div class="s">'+R.nCarg+' cargados · '+f0(R.perfM)+' m perforados</div></div>'+
@@ -887,7 +887,7 @@ document.addEventListener('change',function(e){var el=e.target;if(el.id==='mFren
     D.frente=el.value;if(f){if(D.geom){if(+f.ancho)D.geom.W=+f.ancho;if(+f.alto)D.geom.H=+f.alto}if(D.veta&&D.bloque){if(+f.ancho)D.veta.w=+f.ancho;if(+f.alto>=6)D.bloque.H=+f.alto}if(!D.nombre)D.nombre=f.nombre;if(geoAplicar(f))toast('Se usó la ficha geomecánica del frente: clase '+f.geo.res.clase+', RMR '+Math.round(f.geo.res.rmr))}changed(true)}});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-a="optim"]');if(!b||LHm())return;
   var O=E.OPT&&E.OPT.optimizarPro?E.OPT.optimizarPro(sanear(D),S.cat,predMina()):E.optimizar(sanear(D),S.cat);if(!O.mejora||!O.cambios.length){toast('El motor no encuentra una variante con menos observaciones');return}
-  D=Object.assign(D,O.d);S.optCam=O.cambios;changed(true);toast(O.cambios.length+' correcciones aplicadas: revisa y guarda')});
+  D=Object.assign(D,O.d);S.optCam=O.cambios;S.optNotas=(O.notas||[]).filter(function(t){return /disparo de prueba/.test(t)});changed(true);toast(O.cambios.length+' correcciones aplicadas: revisa y guarda')});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-geo]');if(!b)return;var f=S.frentes[D.frente];if(geoAplicar(f)){toast('Roca actualizada desde la ficha geomecánica');changed(true)}});
 document.addEventListener('change',function(e){var el=e.target;if(el.id==='pShot'){S.perf.shot=el.value;vReal();return}
   if(!el.files||!el.files[0]||['pFile','sisFile','desvFile'].indexOf(el.id)<0)return;var f=el.files[0];if(f.size>5e6){toast('Archivo demasiado grande');return}var rd=new FileReader();rd.onload=function(){var t=String(rd.result);
