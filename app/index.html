@@ -1647,9 +1647,9 @@ function proDis(fr,roca,P){var E=window.SVE,d=E.defaults(),cls=/^(I|II|III|IV|V)
 function clsOf(rmr){rmr=+rmr;return !(rmr>0)?'III':rmr>80?'I':rmr>60?'II':rmr>40?'III':rmr>20?'IV':'V'}
 function barraOf(L){return Math.round((+L+0.12)/0.3048)}
 /* diseño estándar (o el más reciente) de Pro para el frente */
-function disPro(frId){var ds=ui.disenos||{};return Object.keys(ds).map(function(k){return ds[k]}).filter(function(x){return x.frente===frId&&x.kind!=='revision'&&x.design&&x.design.geom&&x.design.tipo!=='larga'}).sort(function(a,b){return (b.estandar?1:0)-(a.estandar?1:0)||String(b.actualizado||'').localeCompare(a.actualizado||'')})[0]||null}
+function disPro(frId){var ds=ui.disenos||{};return Object.keys(ds).map(function(k){return ds[k]}).filter(function(x){return x.frente===frId&&x.kind!=='revision'&&(x.origen!=='campo'||x.estado==='aprobada')&&x.design&&x.design.geom&&x.design.tipo!=='larga'}).sort(function(a,b){return (b.estandar?1:0)-(a.estandar?1:0)||String(b.actualizado||'').localeCompare(a.actualizado||'')})[0]||null}
 /* sin diseño propio: el estándar de Pro de la mina con la sección más parecida se usa como base (explosivo, broca, malla, roca) */
-function disSug(fr){if(/tajo|tajeo|c[aá]mara|stope|caser[oó]n/i.test(String(fr.tipo||'')+' '+String(fr.nombre||'')))return null;var ds=ui.disenos||{},S0=(+fr.ancho||2)*(+fr.alto||2.2);return Object.keys(ds).map(function(k){return ds[k]}).filter(function(x){return x.estandar&&x.kind!=='revision'&&x.design&&x.design.geom&&x.design.tipo!=='larga'}).sort(function(a,b){return Math.abs(Math.log(a.design.geom.W*a.design.geom.H/S0))-Math.abs(Math.log(b.design.geom.W*b.design.geom.H/S0))})[0]||null}
+function disSug(fr){if(/tajo|tajeo|c[aá]mara|stope|caser[oó]n/i.test(String(fr.tipo||'')+' '+String(fr.nombre||'')))return null;var ds=ui.disenos||{},S0=(+fr.ancho||2)*(+fr.alto||2.2);return Object.keys(ds).map(function(k){return ds[k]}).filter(function(x){return x.estandar&&(x.origen!=='campo'||x.estado==='aprobada')&&x.kind!=='revision'&&x.design&&x.design.geom&&x.design.tipo!=='larga'}).sort(function(a,b){return Math.abs(Math.log(a.design.geom.W*a.design.geom.H/S0))-Math.abs(Math.log(b.design.geom.W*b.design.geom.H/S0))})[0]||null}
 /* calcula con el motor de Pro: si hay diseño de Pro se usa TAL CUAL; la roca y la barra solo cambian si las tocas aquí */
 var OPTC={},OPTQ={};
 function disGeomDe(x){if(+x.secW>0&&+x.secH>0)return {forma:x.forma||'herradura',W:+x.secW,H:+x.secH};var f=D.frentes[x.frente];if(f&&+f.ancho>0&&+f.alto>0)return {forma:'herradura',W:+f.ancho,H:+f.alto};return {forma:'herradura',W:3,H:3}}
@@ -1746,16 +1746,18 @@ function renderVol(full){
 }
 /* ---- Diseño ---- */
 function disFrente(){if(!ui.disFr||!D.frentes[ui.disFr]){var f=arr('frentes').filter(function(x){return x.activo})[0]||arr('frentes')[0];ui.disFr=f?f.id:'';ui.disRoca=f&&f.roca||'III'}return D.frentes[ui.disFr]||null}
+/* campo NO cambia el estándar: envía una VARIANTE a Voladura Pro para que el experto la analice y, si corresponde, actualice el estándar */
+function disVarIgual(fr,e){var k=JSON.stringify(e.d.geom)+JSON.stringify(e.d.malla)+JSON.stringify(e.d.exp)+JSON.stringify(e.d.corte)+(e.d.roca.rmr);var ds=ui.disenos||{};return Object.keys(ds).map(function(x){return ds[x]}).filter(function(x){return x.frente===fr.id&&x.origen==='campo'&&x.estado==='pendiente'&&x.design&&JSON.stringify(x.design.geom)+JSON.stringify(x.design.malla)+JSON.stringify(x.design.exp)+JSON.stringify(x.design.corte)+(x.design.roca&&x.design.roca.rmr)===k})[0]||null}
 function disGuardar(){var fr=disFrente();if(!fr)return;var e=engine(fr,ui.disRoca,pro(),+ui.disBarra,ui.disLito),bp=e.base;
-  var snap={cls:e.cls,N:e.holes.filter(function(h){return h.t!=='rel'}).length,carg:e.carg,L:+(+e.L).toFixed(3),A:+(+e.A).toFixed(3),kg:+(+e.kg).toFixed(2),fc:+(+e.fc).toFixed(3),S:+(+e.R.A).toFixed(3),barra:e.barra,fecha:nowShift().fecha,src:'pro',nombre:''};
-  if(!window.__disSave||!window.__mina){snap.src='app';patch('frentes',fr.id,{roca:e.cls,diseno:snap});toast('Diseño guardado para '+fr.nombre);return}
-  var now=new Date(),reuse=bp&&!e.cambios.length&&!e.opt,id=reuse?bp.id:uid(),doc=reuse?Object.assign({},bp,{estandar:true}):{nombre:(fr.nombre+' · clase '+e.cls+' · '+e.barra+' pies'+(e.opt?' · corregido':'')).slice(0,100),frente:fr.id,design:e.d,rev:1,estandar:true,actualizado:now.toISOString().slice(0,16).replace('T',' '),por:window.__uid?window.__uid():null};
-  delete doc.id;snap.nombre=doc.nombre;
-  var otros=Object.keys(ui.disenos||{}).map(function(k){return ui.disenos[k]}).filter(function(x){return x.frente===fr.id&&x.estandar&&x.id!==id});
-  toast('Guardando…');
-  window.__disSave(id,doc).then(function(){return Promise.all(otros.map(function(x){var o=Object.assign({},x,{estandar:false});delete o.id;return window.__disSave(x.id,o)}))}).then(function(){
-    patch('frentes',fr.id,{roca:e.cls,diseno:snap});ui.disenos=null;ui.disSync=null;disCargar(true);toast('Diseño del frente '+fr.nombre+': '+snap.N+' barrenos cargados y de arranque. Pro y el QAQC usan este.')},
-   function(er){toast(/row-level|permission/i.test(er&&er.message||'')?'Sin permiso: requiere plan Pro y rol Colaborador o Administrador.':'No se pudo guardar el diseño. Revisa la conexión.')})}
+  if(bp&&!e.cambios.length&&!e.opt){toast('Es el estándar de Pro: no hay variante que enviar.');return}
+  if(!window.__disSave||!window.__mina){toast('Sin conexión a la mina: la variante se envía a Pro cuando inicies sesión.');return}
+  if(disVarIgual(fr,e)){toast('Esta variante ya está en Pro, pendiente de revisión.');return}
+  var now=new Date(),cam=e.cambios.map(function(c){return 'Campo cambió '+c}).concat(e.opt?e.opt.cambios.map(function(c){return c.t}):[]);
+  var doc={nombre:(fr.nombre+' · variante de campo · clase '+e.cls+' · '+barraOf(e.L)+' pies').slice(0,100),frente:fr.id,design:e.d,rev:1,estandar:false,origen:'campo',estado:'pendiente',base:bp?bp.id:(e.sug?e.sug.id:null),cambios:cam.slice(0,20),
+    resumen:{tipo:'desarrollo',n:e.holes.filter(function(h){return h.t!=='rel'}).length,kg:+(+e.kg).toFixed(2),fc:+(+e.fc).toFixed(3),estado:e.R.estado},actualizado:now.toISOString().slice(0,16).replace('T',' '),por:window.__uid?window.__uid():null};
+  toast('Enviando…');
+  window.__disSave(uid(),doc).then(function(){ui.disenos=null;disCargar(true,true);toast('Variante enviada a Voladura Pro. El estándar del frente no cambia hasta que el experto la apruebe.')},
+   function(er){toast(/row-level|permission/i.test(er&&er.message||'')?'Sin permiso: requiere plan Pro y rol Colaborador o Administrador.':'No se pudo enviar. Revisa la conexión.')})}
 function probLeer(){var d=ui.disDraft=ui.disDraft||{tipo:'corto'},v=$('#probV'),r=$('#probDir');if(v)d.v=v.value;if(r)d.dir=r.value}
 function disCargar(force,keep){if(!window.__disLoad||(ui.disenos&&!force)||ui.disCargando)return;ui.disCargando=true;
   window.__disLoad().then(function(o){ui.disenos=o||{};ui.disCargando=false;if(!keep)ui.disSync=null;if(ui.vTab==='dis')renderDis(true)},function(){ui.disenos={};ui.disCargando=false;if(ui.vTab==='dis')renderDis(true)})}
@@ -1776,7 +1778,7 @@ function renderDis(full){
   if(full||!$('#disIn').innerHTML){
     $('#disIn').innerHTML='<div class="ph"><h3>Datos del frente</h3></div><div class="stack" style="gap:14px">'+
      '<label class="f">Frente<select id="dFr">'+frOpts(ui.disFr)+'</select></label>'+
-     (bp?'<div class="advice ok" style="margin:0"><b>Diseño de Voladura Pro'+(bp.estandar?' · estándar del frente':'')+'</b>'+esc(bp.nombre||'')+(bp.rev?' · rev. '+esc(bp.rev):'')+(bp.actualizado?' · '+esc(bp.actualizado):'')+'. Lo que ves abajo es ese diseño, calculado igual que en Pro.</div>':(e.sug?'<div class="advice ok" style="margin:0"><b>Sugerencia: estándar de Pro «'+esc(e.sug.nombre||'')+'»</b>Este frente aún no tiene diseño propio. Se usan el explosivo, la broca, los alivios, la malla y la roca de ese estándar, ajustados a la sección de '+f1(num(fr.ancho))+' × '+f1(num(fr.alto))+' m. Guárdalo para fijarlo como diseño del frente.</div>':'<div class="note">Este frente no tiene diseño en Voladura Pro y la mina aún no tiene un estándar: se arma uno con la sección del frente, la roca y tu equipo de Ajustes, con el mismo motor de Pro.</div>'))+
+     (bp?'<div class="advice ok" style="margin:0"><b>Diseño de Voladura Pro'+(bp.estandar?' · estándar del frente':'')+'</b>'+esc(bp.nombre||'')+(bp.rev?' · rev. '+esc(bp.rev):'')+(bp.actualizado?' · '+esc(bp.actualizado):'')+'. Lo que ves abajo es ese diseño, calculado igual que en Pro.</div>':(e.sug?'<div class="advice ok" style="margin:0"><b>Sugerencia: estándar de Pro «'+esc(e.sug.nombre||'')+'»</b>Este frente aún no tiene diseño propio. Se usan el explosivo, la broca, los alivios, la malla y la roca de ese estándar, ajustados a la sección de '+f1(num(fr.ancho))+' × '+f1(num(fr.alto))+' m. Envíalo a Pro como variante para que el experto defina el estándar de este frente.</div>':'<div class="note">Este frente no tiene diseño en Voladura Pro y la mina aún no tiene un estándar: se arma uno con la sección del frente, la roca y tu equipo de Ajustes, con el mismo motor de Pro.</div>'))+
      '<div><div class="f" style="margin-bottom:6px">Calidad de roca</div><div class="rk" role="group" aria-label="Calidad de roca">'+ROCA.map(function(r){return '<button type="button" data-act="roca" data-r="'+r[0]+'"'+(ui.disRoca===r[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+r[0]+'<small>'+r[1]+'</small></button>'}).join('')+'</div><p class="note" style="margin:6px 0 0">RMR '+e.d.roca.rmr+(bp&&!e.cambios.length?' (del diseño de Pro)':'')+'. Usa el RMR del geomecánico; afínalo en Pro.</p></div>'+
      '<label class="f">Tipo de roca<select id="dLito"><option value="">Sin elegir (UCS de la clase: '+ROCA_P[ui.disRoca||'III'].ucs+' MPa)</option>'+(window.SVE.LITO||[]).map(function(l){return '<option value="'+l.id+'"'+(l.id===ui.disLito?' selected':'')+'>'+esc(l.n)+'</option>'}).join('')+'</select></label>'+
      (ui.disLito&&window.SVE.lito(ui.disLito)?(function(l){return '<p class="note" style="margin:-6px 0 0">'+esc(l.n)+' (típico, roca intacta): UCS '+l.ucs[1]+' MPa ('+l.ucs[0]+'–'+l.ucs[2]+') · tracción '+l.st+' MPa · Young '+l.ei+' GPa · '+l.dens+' t/m³. Con ensayos propios, cámbialos en Pro.</p>'})(window.SVE.lito(ui.disLito)):'')+
@@ -1784,7 +1786,7 @@ function renderDis(full){
      '<div class="note">'+(bp||e.sug?'Del diseño: ':esc(Q.n)+': ')+'broca '+e.dB+' mm · '+e.Na+' alivio(s) de '+e.dAl+' mm · '+esc(e.prodN||'')+'. '+(bp||e.sug?'Cámbialo en Pro.':'<button type="button" class="btn ghost sm" data-act="vtab" data-t="aj" style="margin-left:4px">Cambiar</button>')+'</div></div>';
   }
   var al=[];
-  var camN=e.cambios.length?'<p class="note" style="margin-top:12px">Cambiaste '+e.cambios.join(', ')+' respecto al diseño de Pro. Guárdalo para que Pro y el QAQC usen este.</p>':'';
+  var camN=e.cambios.length?'<p class="note" style="margin-top:12px">Cambiaste '+e.cambios.join(', ')+' respecto al diseño de Pro. Envíalo a Pro como variante para que el experto lo analice.</p>':'';
   if(e.limita){var bm=Q.barras.filter(function(b){return arrOk(e.dAl,e.Na,b)}).pop(),sol=arrSol(Q,e.dAl,e.barra);
     al.push(['bad','El arranque no rompe toda la barra: '+e.Na+' alivio(s) de '+e.dAl+' mm rompen hasta '+f2(e.Hc)+' m y perforas '+f2(e.L)+' m.'+(sol?' Para '+e.barra+' pies usa '+sol+'.':'')+(bm?' Con este arranque la barra que rompe completa es de '+bm+' pies.':'')])}
   var W0=num(fr.ancho),H0=num(fr.alto);
@@ -1803,7 +1805,7 @@ function renderDis(full){
    '<div class="row w" style="margin-top:10px"><button class="btn ghost sm" type="button" data-act="disSeq">'+(ui.disSeq?'Ocultar secuencia':'Ver secuencia de salida')+'</button></div>'+(ui.disSeq?seqHTML(e):'')+
    probHTML(e)+
    '<div class="advice ok" style="margin-top:14px"><b>Sostenimiento (clase '+esc(e.cls)+')</b>'+esc(std)+'. Antes del siguiente ciclo.</div>'+
-   '<div class="row w" style="margin-top:14px">'+(canWrite?'<button class="btn" type="button" data-act="saveDis">'+(bp&&!e.cambios.length&&!e.opt?(bp.estandar?'Es el diseño del frente ✓':'Usar como diseño del frente'):'Guardar como diseño del frente')+'</button>':'')+'<a class="btn ghost" href="pro/?frente='+encodeURIComponent(fr.id)+'">Abrir en Voladura Pro</a><span class="note">Se guarda en Pro y el QAQC compara cada disparo contra él.</span></div>'+
+   '<div class="row w" style="margin-top:14px">'+(canWrite?'<button class="btn" type="button" data-act="saveDis">'+(bp&&!e.cambios.length&&!e.opt?'Es el estándar de Pro ✓':disVarIgual(fr,e)?'Variante enviada a Pro ✓':'Enviar a Pro como variante')+'</button>':'')+'<a class="btn ghost" href="pro/?frente='+encodeURIComponent(fr.id)+'">Abrir en Voladura Pro</a><span class="note">El estándar lo aprueba el experto en Pro. Lo que cambies o corrijas aquí llega a Pro como variante para su análisis.</span></div>'+
    '<details class="calc"><summary>Ver cálculo</summary><pre>'+esc(
     'Motor de Voladura Pro'+(bp?' · diseño «'+(bp.nombre||'')+'»':' · diseño nuevo')+'\n'+
     'Roca: RMR '+e.d.roca.rmr+', compresión '+e.d.roca.ucs+' MPa → c = '+f2(e.R.c)+'\n'+
