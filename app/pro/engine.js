@@ -516,7 +516,34 @@ function ajustarVibracion(lect){var pts=(lect||[]).filter(function(s){return s.p
 function eficienciaReal(disparos){var v=(disparos||[]).filter(function(x){return +x.perf>0&&+x.avance>0}).map(function(x){return x.avance/x.perf*100});
   if(!v.length)return null;var m=v.reduce(function(a,b){return a+b})/v.length;return {media:m,n:v.length}}
 
+/* Biblioteca de litologías: propiedades típicas de ROCA INTACTA (no del macizo) para cuando no hay ensayos.
+   Fuentes: Hoek (2007) Practical Rock Engineering; Goodman (1989); Kulhawy (1975); Hoek y Brown (1997, mi).
+   ucs [mín, típico, máx] MPa · st tracción MPa · ei módulo de Young GPa · dens t/m³ · vp m/s. Reemplazar por ensayos de laboratorio en cuanto existan. */
+var LITO=[
+ {id:'andesita',n:'Andesita',g:'Ígnea volcánica',ucs:[100,150,250],st:11,ei:50,dens:2.65,vp:5200,mi:25},
+ {id:'basalto',n:'Basalto',g:'Ígnea volcánica',ucs:[100,200,350],st:14,ei:65,dens:2.85,vp:5800,mi:25},
+ {id:'dacita',n:'Dacita',g:'Ígnea volcánica',ucs:[80,140,220],st:10,ei:45,dens:2.6,vp:5000,mi:25},
+ {id:'riolita',n:'Riolita',g:'Ígnea volcánica',ucs:[80,150,250],st:10,ei:40,dens:2.55,vp:4800,mi:25},
+ {id:'toba',n:'Toba volcánica',g:'Ígnea volcánica',ucs:[5,30,80],st:3,ei:8,dens:2.2,vp:3000,mi:13},
+ {id:'brecha-volc',n:'Brecha volcánica',g:'Ígnea volcánica',ucs:[40,90,160],st:7,ei:25,dens:2.5,vp:4200,mi:19},
+ {id:'porfido',n:'Pórfido (dacítico / cuarzo-monzonítico)',g:'Ígnea hipabisal',ucs:[80,130,220],st:9,ei:45,dens:2.65,vp:5000,mi:20},
+ {id:'granito',n:'Granito',g:'Ígnea intrusiva',ucs:[100,170,250],st:11,ei:55,dens:2.65,vp:5500,mi:32},
+ {id:'granodiorita',n:'Granodiorita',g:'Ígnea intrusiva',ucs:[100,160,240],st:11,ei:55,dens:2.7,vp:5500,mi:29},
+ {id:'diorita',n:'Diorita',g:'Ígnea intrusiva',ucs:[120,180,280],st:12,ei:60,dens:2.8,vp:5700,mi:25},
+ {id:'arenisca',n:'Arenisca',g:'Sedimentaria',ucs:[20,70,170],st:5,ei:20,dens:2.45,vp:3800,mi:17},
+ {id:'lutita',n:'Lutita',g:'Sedimentaria',ucs:[10,40,100],st:3,ei:12,dens:2.5,vp:3200,mi:6},
+ {id:'conglomerado',n:'Conglomerado',g:'Sedimentaria',ucs:[30,85,150],st:6,ei:25,dens:2.5,vp:4000,mi:21},
+ {id:'caliza',n:'Caliza',g:'Sedimentaria',ucs:[50,100,200],st:8,ei:50,dens:2.65,vp:5200,mi:10},
+ {id:'marmol',n:'Mármol',g:'Metamórfica',ucs:[60,110,200],st:8,ei:55,dens:2.7,vp:5500,mi:9},
+ {id:'cuarcita',n:'Cuarcita',g:'Metamórfica',ucs:[150,220,300],st:15,ei:75,dens:2.65,vp:5800,mi:20},
+ {id:'esquisto',n:'Esquisto',g:'Metamórfica',ucs:[20,60,150],st:5,ei:25,dens:2.75,vp:4500,mi:10},
+ {id:'pizarra',n:'Pizarra',g:'Metamórfica',ucs:[50,90,180],st:8,ei:40,dens:2.75,vp:4800,mi:7},
+ {id:'gneis',n:'Gneis',g:'Metamórfica',ucs:[80,140,250],st:9,ei:55,dens:2.75,vp:5300,mi:28},
+ {id:'skarn',n:'Skarn',g:'Metamórfica',ucs:[80,150,250],st:10,ei:70,dens:3.0,vp:5800,mi:20},
+ {id:'veta-cuarzo',n:'Veta de cuarzo',g:'Mineralización',ucs:[100,180,300],st:12,ei:70,dens:2.65,vp:5800,mi:20},
+ {id:'sulfuro-masivo',n:'Sulfuro masivo',g:'Mineralización',ucs:[60,120,200],st:7,ei:80,dens:3.6,vp:5500,mi:15}];
+function lito(id){for(var i=0;i<LITO.length;i++)if(LITO[i].id===id)return LITO[i];return null}
 var API={kpiDisparo:kpiDisparo,kpiResumen:kpiResumen,KPIS:KPIS,REFS:REFS,formulasUsadas:formulasUsadas,variantesCuele:variantesCuele,revisionLit:revisionLit,cunaV:cunaV,lmaxPhi:lmaxPhi,phiNecesario:phiNecesario,CATALOGO:CATALOGO,SERIES:SERIES,CORTES:CORTES,defaults:defaults,disenar:disenar,sensibilidad:sensibilidad,comparar:comparar,planCarga:planCarga,materiales:materiales,arco:arco,perfilPts:perfilPts,numLbl:numLbl,area:area,
-  area:area,dentro:dentro,ppv:ppv,qAdm:qAdm,ajustarVibracion:ajustarVibracion,eficienciaReal:eficienciaReal,corteAvance:corteAvance,cargaLineal:cargaLineal,cartuchoKg:cartuchoKg,kRoca:kRoca};
+  area:area,dentro:dentro,ppv:ppv,qAdm:qAdm,ajustarVibracion:ajustarVibracion,eficienciaReal:eficienciaReal,corteAvance:corteAvance,cargaLineal:cargaLineal,cartuchoKg:cartuchoKg,kRoca:kRoca,LITO:LITO,lito:lito};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.SVE=API;
 })(this);

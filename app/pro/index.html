@@ -45,6 +45,7 @@ summary b{font:700 15px var(--f-d);letter-spacing:.03em}summary small{display:bl
 .ofl select{min-width:0}
 .fl>span{font-size:13px}.fl>span em{display:block;font-style:normal;font-size:11.5px;color:var(--mute)}
 .fl .u{display:flex;align-items:center;gap:6px}.fl .u input{width:92px;text-align:right}.fl .u i{width:80px;flex:none;font:500 11px var(--f-m);color:var(--mute);font-style:normal;white-space:nowrap}
+.fl.fs{grid-template-columns:minmax(0,1fr)}.fl.fs select{width:100%;min-width:0}
 .fl .sug{grid-column:1/-1;font-size:12px;color:var(--mute);display:flex;gap:8px;align-items:center}
 .sub{font:700 11px var(--f-b);letter-spacing:.12em;text-transform:uppercase;color:var(--warm);margin-top:6px}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
@@ -126,7 +127,7 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 </div></div>
 <script src="../vendor/supabase-2.118.0.js"></script>
 <script src="config.js?v=20261118c"></script>
-<script src="engine.js?v=20261210u"></script>
+<script src="engine.js?v=20261210v"></script>
 <script src="engine-geo.js?v=20261207b"></script>
 <script src="engine-lh.js?v=20261207b"></script>
 <script src="engine-onda.js?v=20261210s"></script>
@@ -184,7 +185,8 @@ var STEPS=[
   ['sel','sequia','Barreno de cuneta (sequía)',[['no','Sin sequía'],['izq','Sí, lado izquierdo'],['der','Sí, lado derecho']]],
   ['sub','Tu estándar actual (opcional, para auditarlo)'],['num','ref.n','Barrenos totales del estándar','u',1,4,400,'Incluye alivios. Se compara contra la literatura.'],['num','ref.kg','Explosivo total del estándar','kg',1,1,5000],
   ['num','ref.rws','Potencia relativa del explosivo del estándar','% ANFO',1,50,200,'Vacío = la del explosivo de este diseño.'],['num','ref.av','Avance efectivo del estándar','m',0.05,0.3,8],['num','ref.espC','Espaciamiento de contorno del estándar','m',0.01,0.2,2]]},
- {n:'2',t:'Macizo rocoso y estructuras',sum:function(){return 'RMR '+D.roca.rmr+' · UCS '+D.roca.ucs+' MPa · '+((D.estructuras||[]).length?(D.estructuras.length+' familias'):'sin estructuras')+(+D.roca.c>0?' · c '+D.roca.c:'')},k:['fc','dano','frag','estr'],f:[
+ {n:'2',t:'Macizo rocoso y estructuras',sum:function(){var lt=E.lito(D.roca.lito);return (lt?lt.n+' · ':'')+'RMR '+D.roca.rmr+' · UCS '+D.roca.ucs+' MPa · '+((D.estructuras||[]).length?(D.estructuras.length+' familias'):'sin estructuras')+(+D.roca.c>0?' · c '+D.roca.c:'')},k:['fc','dano','frag','estr'],f:[
+  ['sel','roca.lito','Tipo de roca (litología)',[['','Sin elegir: uso mis ensayos']].concat(E.LITO.map(function(l){return [l.id,l.n+' · '+l.g]})),'lito'],
   ['num','roca.rmr','RMR (Bieniawski)','',1,10,95,'Clase I > 80 · II 61–80 · III 41–60 · IV 21–40 · V < 20.'],['num','roca.ucs','Resistencia a compresión (UCS)','MPa',5,5,300],
   ['sel','roca.estructura','Estructura',[['masiva','Masiva / juntas apretadas'],['moderada','Moderadamente fracturada'],['fracturada','Fracturada'],['muy','Muy fracturada / con fallas']]],
   ['num','roca.dens','Densidad de la roca','t/m³',0.05,1.8,4.5],['sel','roca.agua','Condición de agua',[['seco','Seco'],['humedo','Húmedo / goteo'],['inundado','Barrenos con agua']]],
@@ -248,7 +250,7 @@ function stepState(st){if(!R)return 'ok';var a=R.alertas.filter(function(x){retu
 var openSteps={'1':true};
 function renderSteps(){var bh=document.getElementById('bHoja');if(bh)bh.hidden=LHm();document.querySelectorAll('#tipoSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.tipo===(LHm()?'larga':'dev'))});var h=curSteps().map(function(st){return '<details class="step" data-s="'+st.n+'"'+(openSteps[st.n]?' open':'')+'><summary><span class="num">'+st.n+'</span><span><b>'+esc(st.t.toUpperCase())+'</b><small data-sum="'+st.n+'"></small></span><span class="dot '+stepState(st)+'" data-dot="'+st.n+'"></span></summary><div class="fields">'+
   st.f.map(function(f){if(f[0]==='sub')return '<div class="sub">'+esc(f[1])+'</div>';
-    if(f[0]==='sel')return '<div class="fl"><span>'+esc(f[2])+'</span><select data-p="'+f[1]+'">'+f[3].map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>'}).join('')+'</select></div>';
+    if(f[0]==='sel')return '<div class="fl fs"><span>'+esc(f[2])+'</span><select data-p="'+f[1]+'">'+f[3].map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>'}).join('')+'</select>'+(f[4]==='lito'?'<div class="sug" id="litoNota"></div>':'')+'</div>';
     if(f[0]==='fam')return famEditor();
     if(f[0]==='txt')return '<div class="fl" style="grid-template-columns:1fr"><span>'+esc(f[2])+'</span><input type="text" maxlength="80" data-p="'+f[1]+'" placeholder="'+esc(f[3]||'Nombre')+'"></div>';
     if(f[0]==='est')return estEditor();
@@ -258,6 +260,7 @@ function renderSteps(){var bh=document.getElementById('bHoja');if(bh)bh.hidden=L
   $('#steps').innerHTML=h;fillInputs()}
 function fillInputs(){var DF=LHm()?null:E.defaults();document.querySelectorAll('[data-p]').forEach(function(el){if(document.activeElement===el)return;var v=get(D,el.dataset.p);if(v==null&&DF&&el.tagName==='SELECT')v=get(DF,el.dataset.p);
     if(R&&R.d&&/^(malla|perf)\.(B|E)$/.test(el.dataset.p)&&get(R.d,el.dataset.p.split('.')[0]+'.auto')===true)v=get(R.d,el.dataset.p);if(el.dataset.p==='corte.y'&&v==null&&R&&R.cy!=null)v=Math.round(R.cy*100)/100;el.value=v==null?'':String(v)});
+  var ln=$('#litoNota'),lt=D.roca&&E.lito(D.roca.lito);if(ln)ln.innerHTML=lt?'Valores típicos de roca intacta ('+esc(lt.n)+'): UCS '+lt.ucs[0]+'–'+lt.ucs[2]+' MPa (típico '+lt.ucs[1]+') · tracción '+lt.st+' MPa · Young '+lt.ei+' GPa · densidad '+lt.dens+' t/m³ · Vp '+lt.vp+' m/s. Fuente: Hoek 2007, Goodman 1989, Kulhawy 1975. Reemplázalos por tus ensayos cuando los tengas.':'Si no tienes ensayos, elige la roca y se cargan la UCS, la tracción, el módulo de Young y la densidad típicos de la literatura.';
   var ai=document.querySelector('[data-p="malla.acopl"]');if(ai){var gra=!!(R&&R.prod&&R.prod.pres==='granel');ai.disabled=gra;if(gra)ai.value='1'}
   $('#mNombre').value=D.nombre||'';$('#mResp').value=D.responsable||'';
   var fr=Object.keys(S.frentes).map(function(k){return S.frentes[k]}).filter(function(f){return esTajo(f)===LHm()||D.frente===f.id}).sort(function(a,b){return String(a.nombre).localeCompare(b.nombre)});
@@ -854,6 +857,7 @@ document.addEventListener('input',function(e){var el=e.target;if(el.dataset.pl!=
     var mg=/^(malla|perf)\.(B|E)$/.exec(el.dataset.p),aOff=false;if(mg&&D[mg[1]]&&D[mg[1]].auto===true){D[mg[1]].auto=false;aOff=true;var sl=document.querySelector('[data-p="'+mg[1]+'.auto"]');if(sl)sl.value='false';var ot=mg[2]==='B'?'E':'B';if(R&&R.d&&R.d[mg[1]])D[mg[1]][ot]=R.d[mg[1]][ot];toast('Malla manual: el burden y el espaciamiento ya no cambian con la roca')}
     if(/^(roca|veta)\.cModo$/.test(el.dataset.p)&&/^qrcs/.test(String(v))&&sciEstado()==null)setTimeout(sciAbrir,300);
     var ma=/^(malla|perf)\.auto$/.exec(el.dataset.p);if(ma&&v===false&&R&&R.d&&R.d[ma[1]]){D[ma[1]].B=R.d[ma[1]].B;D[ma[1]].E=R.d[ma[1]].E}
+    var lt=el.dataset.p==='roca.lito'&&E.lito(v);if(lt){D.roca.ucs=lt.ucs[1];D.roca.st=lt.st;D.roca.ei=lt.ei;D.roca.dens=lt.dens;set(D,'roca.lito',v);changed(true);toast(lt.n+': UCS '+lt.ucs[1]+' MPa, tracción '+lt.st+' MPa, Young '+lt.ei+' GPa, densidad '+lt.dens+' t/m³');return}
     set(D,el.dataset.p,v);changed(!!ma);return}
   if(el.dataset.fam){var pf=el.dataset.fam.split('|'),fi=+pf[0];D.estructuras[fi][pf[1]]=pf[1]==='nombre'?el.value:(el.value===''?null:+el.value);changed();return}
   if(el.dataset.est){var pe=el.dataset.est.split('|'),ei=+pe[0];D.estaciones[ei][pe[1]]=el.value===''?null:+el.value;changed();return}
@@ -954,6 +958,9 @@ function desdeApp(){var id=new URLSearchParams(location.search).get('frente');if
   var st=Object.keys(S.disenos).map(function(k){return S.disenos[k]}).filter(function(x){return x.frente===id&&x.kind!=='revision'&&x.design}).sort(function(a,b){return (b.estandar?1:0)-(a.estandar?1:0)||String(b.actualizado||'').localeCompare(a.actualizado||'')})[0];
   if(st){var dd=mallaPrevia(JSON.parse(JSON.stringify(st.design)));D=Object.assign(dd.tipo==='larga'?E.LH.defaultsLH():E.defaults(),dd);S.id=st.id;S.dirty=false;S.tab='diseno';renderSteps();toast('Diseño '+(st.estandar?'estándar':'más reciente')+' de '+f.nombre);return}
   if(D.frente===id&&!LHm())return;
+  /* sin diseño propio: parte del estándar de la mina con la sección más parecida (mismo criterio que la app) */
+  var S0=(+f.ancho||2)*(+f.alto||2.2),sg=esTajo(f)?null:Object.keys(S.disenos).map(function(k){return S.disenos[k]}).filter(function(x){return x.estandar&&x.kind!=='revision'&&x.design&&x.design.geom&&x.design.tipo!=='larga'}).sort(function(a,b){return Math.abs(Math.log(a.design.geom.W*a.design.geom.H/S0))-Math.abs(Math.log(b.design.geom.W*b.design.geom.H/S0))})[0];
+  if(sg){var d2=mallaPrevia(JSON.parse(JSON.stringify(sg.design)));D=Object.assign(E.defaults(),d2);D.frente=id;D.nombre=f.nombre||'';if(+f.ancho)D.geom.W=+f.ancho;if(+f.alto)D.geom.H=+f.alto;S.id=null;S.tab='diseno';renderSteps();changed(true);toast('Nuevo diseño para '+f.nombre+' a partir del estándar «'+(sg.nombre||'')+'», con la sección del frente');return}
   D=E.defaults();D.frente=id;D.nombre=f.nombre||'';if(+f.ancho)D.geom.W=+f.ancho;if(+f.alto)D.geom.H=+f.alto;var RP={I:[90,180,'masiva'],II:[70,120,'masiva'],III:[50,80,'moderada'],IV:[30,40,'fracturada'],V:[15,15,'fracturada']}[f.roca];if(RP){D.roca.rmr=RP[0];D.roca.ucs=RP[1];D.roca.estructura=RP[2]}geoAplicar(f);
   var c=S.cfgPro;if(c){if(+c.broca)D.malla.d=+c.broca;if(+c.rim)D.corte.dAliv=+c.rim;if(+c.nAliv)D.corte.nAliv=+c.nAliv;if(+c.barra)D.geom.L=Math.round((+c.barra*0.3048-0.12)*100)/100;if(c.exp)D.exp.id=c.exp;
     D.doc.equipo=c.eq==='jumbo'?'Jumbo electrohidráulico':'Perforadora manual (jackleg)'}
