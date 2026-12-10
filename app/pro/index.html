@@ -948,9 +948,18 @@ function guardar(){if(S.demo){toast('En la demo no se guarda. Crea tu mina grati
   var doc={nombre:String(D.nombre).slice(0,100),frente:D.frente||'',design:D,rev:(S.id&&S.disenos[S.id]?(+S.disenos[S.id].rev||1):0)+1,estandar:S.id&&S.disenos[S.id]?!!S.disenos[S.id].estandar:false,actualizado:now.toISOString().slice(0,16).replace('T',' '),por:S.uid,
     resumen:LHm()?{tipo:'larga',n:R.A.holes.length,kg:+R.kgDisp.toFixed(0),ind:f2(R.pfAn)+' kg/t · '+f2(R.costo.porT)+' USD/t',estado:R.estado}:{n:R.holes.length,kg:+R.kg.toFixed(1),fc:+R.fc.toFixed(2),usdM:+R.costo.porM.toFixed(0),ind:f2(R.fc)+' kg/m³ · '+f0(R.costo.porM)+' USD/m',estado:R.estado,av:+R.av.toFixed(2)}};
   saveDoc('disenos',id,doc).then(function(ok){if(!ok)return;S.id=id;doc.id=id;S.disenos[id]=doc;S.dirty=false;renderAll();if(doc.estandar)syncFrente().then(function(f){toast(f?'Diseño guardado. Es la referencia del QA de '+(S.frentes[D.frente]||{}).nombre:'Diseño guardado para toda la mina')});else toast('Diseño guardado para toda la mina')})}
+/* viene del Diseño de la app con ?frente=: abre su diseño estándar o arma uno nuevo con la sección del frente y el equipo de Ajustes */
+function desdeApp(){var id=new URLSearchParams(location.search).get('frente');if(!id)return;try{history.replaceState(null,'',location.pathname)}catch(e){}var f=S.frentes[id];if(!f)return;
+  var st=Object.keys(S.disenos).map(function(k){return S.disenos[k]}).filter(function(x){return x.frente===id&&x.kind!=='revision'&&x.design}).sort(function(a,b){return (b.estandar?1:0)-(a.estandar?1:0)||String(b.actualizado||'').localeCompare(a.actualizado||'')})[0];
+  if(st){var dd=mallaPrevia(JSON.parse(JSON.stringify(st.design)));D=Object.assign(dd.tipo==='larga'?E.LH.defaultsLH():E.defaults(),dd);S.id=st.id;S.dirty=false;S.tab='diseno';renderSteps();toast('Diseño '+(st.estandar?'estándar':'más reciente')+' de '+f.nombre);return}
+  if(D.frente===id&&!LHm())return;
+  D=E.defaults();D.frente=id;D.nombre=f.nombre||'';if(+f.ancho)D.geom.W=+f.ancho;if(+f.alto)D.geom.H=+f.alto;geoAplicar(f);
+  var c=S.cfgPro;if(c){if(+c.broca)D.malla.d=+c.broca;if(+c.rim)D.corte.dAliv=+c.rim;if(+c.nAliv)D.corte.nAliv=+c.nAliv;if(+c.barra)D.geom.L=Math.round((+c.barra*0.3048-0.12)*100)/100;
+    D.doc.equipo=c.eq==='jumbo'?'Jumbo electrohidráulico':'Perforadora manual (jackleg)'}
+  S.id=null;S.tab='diseno';renderSteps();changed(true);toast('Nuevo diseño para '+f.nombre+' con la sección del frente'+(c?' y el equipo de Ajustes':''))}
 async function cargar(){var m=S.mina.id;
-  var q=await sb.from('docs').select('coll,id,data').eq('mina_id',m).in('coll',['frentes','disenos','sismos','ciencia']).limit(2000);
-  (q.data||[]).forEach(function(x){var o=Object.assign({},x.data,{id:x.id});if(x.coll==='frentes')S.frentes[x.id]=o;else if(x.coll==='disenos')S.disenos[x.id]=o;else if(x.coll==='ciencia'){if(x.id==='consentimiento')S.sciDoc=o}else S.sismos[x.id]=o});
+  var q=await sb.from('docs').select('coll,id,data').eq('mina_id',m).in('coll',['frentes','disenos','sismos','ciencia','config']).limit(2000);
+  (q.data||[]).forEach(function(x){var o=Object.assign({},x.data,{id:x.id});if(x.coll==='frentes')S.frentes[x.id]=o;else if(x.coll==='disenos')S.disenos[x.id]=o;else if(x.coll==='ciencia'){if(x.id==='consentimiento')S.sciDoc=o}else if(x.coll==='config'){if(x.id==='pro')S.cfgPro=o}else S.sismos[x.id]=o});
   var since=new Date(Date.now()-120*864e5).toISOString().slice(0,10);
   var d=await sb.from('docs').select('id,data').eq('mina_id',m).eq('coll','disparos').gte('fecha',since).limit(2000);S.disparos=(d.data||[]).map(function(x){return Object.assign({},x.data,{id:x.id})})}
 
@@ -1197,7 +1206,7 @@ async function boot(){if(!sb){gate('<h2>No se pudo cargar</h2><p class="mute">Re
   var mm=r.data&&r.data[0];if(!mm){gate('<h2>Sin mina</h2><p class="mute">Crea tu mina o únete con un código en la app.</p><a class="btn" href="../">Ir a la app</a>');return}
   S.mina=mm.minas;S.rol=mm.rol;try{var p=await sb.rpc('pro_activo',{m:S.mina.id});S.pro=!!p.data}catch(e){S.pro=false}
   $('#app').hidden=false;$('#gate').hidden=true;renderSteps();renderAll();setTimeout(bootOk,3000);
-  try{await cargar()}catch(e){toast('No se pudieron cargar los datos de la mina')}colaSync();renderAll()}
+  try{await cargar()}catch(e){toast('No se pudieron cargar los datos de la mina')}colaSync();try{desdeApp()}catch(e){}renderAll()}
 boot();
 })();
 </script><script src="../update.js?v=20261207a"></script></body></html>

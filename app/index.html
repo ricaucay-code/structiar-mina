@@ -393,7 +393,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
 
       <!-- GERENCIA -->
       <section class="view" id="v-gerencia" hidden>
-        <div class="vhead"><div><div class="eyebrow">Gerencia</div><h2 id="gTit">Resumen de la mina</h2><p id="gSem"></p></div><div class="tools"><button class="btn ghost" type="button" data-act="iaPor">¿Por qué? · IA</button><button class="btn" type="button" data-act="pdfSemana">Informe semanal PDF</button></div></div>
+        <div class="vhead"><div><div class="eyebrow">Gerencia</div><h2 id="gTit">Resumen de la mina</h2><p id="gSem"></p></div><div class="tools"><button class="btn ghost" type="button" data-act="iaPor" id="iaPorBtn" hidden>¿Por qué? · IA</button><button class="btn" type="button" data-act="pdfSemana">Informe semanal PDF</button></div></div>
         <div class="panel" id="iaPor" hidden style="margin-bottom:14px"></div>
         <div class="stack"><div class="gk" id="gKpis"></div>
           <div class="g2 gmain"><div class="panel"><div class="ph"><h3>Avance semanal</h3><small>metros · 8 semanas</small></div><div id="gSem8"></div></div>
@@ -738,6 +738,7 @@ async function init(){
   if(s){uid=s.user.id;email=s.user.email||'';afterAuth()}else{renderAuth();show(true)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 /* IA en el servidor (función «ia» en Supabase con Sonnet): la clave nunca llega al navegador */
+window.__IA_ACTIVA=false; /* pausada: poner true cuando la clave esté en Supabase y se valide con casos reales */
 window.__iaCall=async function(body){if(!sb||!window.__mina)throw {code:'sin_mina'};
   body=Object.assign({},body,{mina:window.__mina.id});var r=await sb.functions.invoke('ia',{body:body});
   if(r.error){var j=null;try{j=await r.error.context.json()}catch(e){}throw {code:(j&&j.error)||'red',message:(j&&j.msg)||'No se pudo conectar con la IA. Revisa la conexión.'}}
@@ -1261,7 +1262,7 @@ function gSemanas(n){var hoy=nowShift().fecha,d0=new Date(hoy+'T12:00:00'),dow=(
 function gSpark(vals,col){if(vals.length<2)return '';var mn=Math.min.apply(null,vals),mx0=Math.max.apply(null,vals);vals=vals.map(function(v){return v-mn+(mx0-mn)*0.25});var mx=Math.max.apply(null,vals.concat([0.0001])),w=100,h=26,st=w/Math.max(1,vals.length-1);return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" style="width:100%;height:26px" aria-hidden="true"><polyline fill="none" stroke="'+col+'" stroke-width="2" vector-effect="non-scaling-stroke" points="'+vals.map(function(v,i){return (i*st).toFixed(1)+','+(h-2-(v/mx)*(h-4)).toFixed(1)}).join(' ')+'"/></svg>'}
 var GST={ok:'en meta',warn:'en alerta',bad:'crítico'};
 function gTile(o){return '<a class="gt '+(o.st||'')+(o.lead?' lead':'')+'" href="#'+o.go+'"><span class="l">'+(o.st?'<i class="gdot" role="img" aria-label="'+GST[o.st]+'"></i>':'')+o.l+'</span><span class="v">'+o.v+'</span><span class="s">'+o.s+'</span>'+(o.lead&&o.bar!=null?'<span class="gbar"><i style="width:'+Math.max(0,Math.min(100,o.bar)).toFixed(1)+'%"></i></span>':'')+'</a>'}
-function renderGer(){var hoy=nowShift().fecha,mes=hoy.slice(0,7),P=pro();
+function renderGer(){var hoy=nowShift().fecha,mes=hoy.slice(0,7),P=pro();var ib=document.getElementById("iaPorBtn");if(ib){ib.hidden=!iaOn();ib.style.display=iaOn()?"":"none"}
   var frs=arr('frentes').filter(function(f){return f.activo!==false&&f.tipo!=='Tajo'}),R=frs.map(function(f){return pmFr(f,mes)}),con=R.filter(function(r){return r.meta>0}),
     meta=con.reduce(function(a,r){return a+r.meta},0),real=con.reduce(function(a,r){return a+r.real},0),fc=con.reduce(function(a,r){return a+r.fc.p50},0),realTot=R.reduce(function(a,r){return a+r.real},0);
   var dm=arr('disparos').filter(function(d){return String(d.fecha).slice(0,7)===mes}),perf=dm.reduce(function(a,d){return a+num(d.perf)},0),av=dm.reduce(function(a,d){return a+num(d.avance)},0),
@@ -1535,12 +1536,12 @@ function polvorin(conteo,ingresos,disparos,hoy,ventana){
   ingresos.forEach(function(x){if(x.fecha>=desde&&x.fecha<=hoy)ing+=x.kg});
   disparos.forEach(function(d){var kg=num(d.kg);if(!(kg>0))return;if(d.fecha>=desde&&d.fecha<=hoy)cons+=kg;if(d.fecha>=d7&&d.fecha<=hoy){var k=calc(d);cons7+=kg;av7+=num(d.avance);vol7+=k.vol;n7++}});
   var saldo=(c?c.kg:0)+ing-cons,dia=cons7/7;
-  return {conteo:c,desde:desde,ing:ing,cons:cons,saldo:saldo,cons7:cons7,n7:n7,kgm7:av7>0?cons7/av7:null,fc7:vol7>0?cons7/vol7:null,dias:dia>0&&saldo>0?saldo/dia:null,viejo:!!c&&c.fecha<ventana,neg:(!!c||ing>0)&&saldo<-0.05}}
+  return {conteo:c,desde:desde,ing:ing,cons:cons,saldo:saldo,cons7:cons7,n7:n7,kgm7:av7>0?cons7/av7:null,fc7:vol7>0?cons7/vol7:null,dias:dia>0&&saldo>0?saldo/dia:null,viejo:!!c&&c.fecha<ventana,neg:!!c&&saldo<-0.05,sinBase:!c&&saldo<0}}
 function polIngresos(){var r=[];arr('turnos').forEach(function(t){(t.ing||[]).forEach(function(x){r.push(Object.assign({fecha:t.fecha,i:t.i,tid:t.id},x))})});return r.sort(function(a,b){return (b.fecha+(b.ts||0)).localeCompare(a.fecha+(a.ts||0))})}
 function renderPol(full){
   var hoy=ymd(new Date()),ven=addDays(hoy,-60),P=polvorin(cfg().polv,polIngresos(),arr('disparos'),hoy,ven);
   function kp(l,v,u,s,cl){return '<div class="kpi '+(cl||'')+'"><div class="l">'+l+'</div><div class="v">'+v+'<small>'+u+'</small></div><div class="s">'+s+'</div></div>'}
-  $('#polKpis').innerHTML=kp('Saldo estimado',P.conteo||P.ing?f1(P.saldo):'–','kg',P.conteo?'desde el conteo del '+fDate(P.conteo.fecha):'sin conteo físico',P.neg?'bad':(P.dias!=null&&P.dias<3?'warn':''))+
+  $('#polKpis').innerHTML=kp('Saldo estimado',(P.conteo||P.ing)&&!P.sinBase?f1(P.saldo):'–','kg',P.conteo?'desde el conteo del '+fDate(P.conteo.fecha):P.sinBase?'consumo mayor que ingresos: haz un conteo físico':'sin conteo físico',P.neg?'bad':(P.dias!=null&&P.dias<3?'warn':''))+
     kp('Consumo 7 días',f1(P.cons7),'kg',P.n7+' disparo(s)')+
     kp('Explosivo por metro',P.kgm7!=null?f1(P.kgm7):'–','kg/m','últimos 7 días')+
     kp('Alcanza para',P.dias!=null?f0(P.dias):'–','días',P.dias!=null?'al ritmo de la última semana':'registra conteo y disparos',P.dias!=null&&P.dias<3?'warn':'');
@@ -1612,13 +1613,17 @@ function renderVolTbl(){
      (ui.confirm==='shot'+d.id?'<span class="confirm"><button class="btn danger sm" data-act="delShot" data-id="'+esc(d.id)+'">Borrar</button><button class="btn ghost sm" data-act="noConfirm">No</button></span>':'<button class="btn ghost sm" data-act="askDelShot" data-id="'+esc(d.id)+'" aria-label="Borrar disparo">✕</button>')+'</td></tr>'}).join(''):'<tr><td colspan="8" class="mute">Aún no hay disparos registrados.</td></tr>')+'</tbody>'}
 
 /* ================= MÓDULO PRO · MOTOR DE CÁLCULO ================= */
-var PRO_DEF={barra:6,broca:38,rim:64,nAliv:1,qlin:0.6,cart:0.08,tolN:5,tolL:95,tolEff:90,tolOB:10,tolOB2:15,tolFC:15,metaConf:85,
+/* perfiles de perforación: qué barras, brocas y alivios son reales con cada equipo, y qué secciones atiende */
+var EQP={manual:{n:'Perforadora manual (jackleg)',barras:[4,5,6,8],broca:[32,45],rim:[38,102],maxW:4.5,maxH:4},
+  jumbo:{n:'Jumbo electrohidráulico',barras:[8,10,12,14,16],broca:[41,64],rim:[76,127],minW:2.8,minH:2.8}};
+function eqp(P){return EQP[P&&P.eq]||EQP.manual}
+var PRO_DEF={eq:'manual',barra:6,broca:38,rim:64,nAliv:1,qlin:0.6,cart:0.08,tolN:5,tolL:95,tolEff:90,tolOB:10,tolOB2:15,tolFC:15,metaConf:85,
   std:{I:'Pernos puntuales donde el estándar lo indique',II:'Pernos sistemáticos de 1,5 m a 1,5 × 1,5 m',III:'Pernos sistemáticos + malla electrosoldada',IV:'Pernos + malla + shotcrete de 5 cm',V:'Cimbras o cuadros de madera con encostillado'}};
 var ROCA=[['I','Muy buena','RMR 81–100'],['II','Buena','RMR 61–80'],['III','Regular','RMR 41–60'],['IV','Mala','RMR 21–40'],['V','Muy mala','RMR 0–20']];
 var PSPC={I:0.8,II:0.75,III:0.7,IV:0.62,V:0.55},EEMP={I:0.55,II:0.55,III:0.65,IV:0.7,V:0.75},KEMP={I:2,II:2,III:1.5,IV:1,V:1};
 var FRAC={cut:0.85,r2:0.75,prod:0.65,arr:0.75,cont:0.45};
 var HNAME={rel:'Alivio (vacío)',cut:'Arranque',r2:'Ayuda de arranque',prod:'Producción',cont:'Contorno',arr:'Arrastre'};
-function pro(){var p=Object.assign({},PRO_DEF,D.pro||{});p.std=Object.assign({},PRO_DEF.std,(D.pro&&D.pro.std)||{});['barra','broca','rim','nAliv','qlin','cart','tolN','tolL','tolEff','tolOB','tolOB2','tolFC','metaConf'].forEach(function(k){p[k]=num(p[k])||PRO_DEF[k]});p.metaConf=Math.min(100,Math.max(1,p.metaConf));return p}
+function pro(){var p=Object.assign({},PRO_DEF,D.pro||{});if(!EQP[p.eq])p.eq='manual';p.std=Object.assign({},PRO_DEF.std,(D.pro&&D.pro.std)||{});['barra','broca','rim','nAliv','qlin','cart','tolN','tolL','tolEff','tolOB','tolOB2','tolFC','metaConf'].forEach(function(k){p[k]=num(p[k])||PRO_DEF[k]});p.metaConf=Math.min(100,Math.max(1,p.metaConf));return p}
 function putPro(ch){if(locked()){lockToast();return}D.pro=Object.assign({},pro(),ch);if(mode==='db'){var b=clean(D.pro);enqueue('config/pro',function(){return db.doc('config/pro').set(b)})}else saveLocal();schedule(true)}
 function secGeo(W,H){var f=Math.min(0.3*W,0.35*H),hw=H-f;return {W:W,H:H,f:f,hw:hw,S:W*hw+Math.PI/4*W*f}}
 function secArea(W,H){return secGeo(W,H).S}
@@ -1676,26 +1681,32 @@ function renderVol(full){
   $('#vTitle').textContent=cur[3];$('#vLede').textContent=cur[4];
   var lk=cur[2]&&!lic().pro;$('#vt-lock').hidden=!lk;
   VT.forEach(function(t){$('#vt-'+t[0]).hidden=lk||t[0]!==ui.vTab});
-  if(lk){var L=lic();$('#vt-lock').innerHTML='<h3>'+esc(cur[1])+' es parte del Plan Pro</h3><p>El motor de diseño de malla, el QAQC de 8 criterios con informe en PDF y el análisis con IA están en el Plan Pro: USD 99/mes por mina (Básico + USD 70).</p>'+(L.pagoPro?'<a class="btn" href="'+esc(L.pagoPro)+'" target="_blank" rel="noopener">Pasar a Pro</a> ':'')+(L.wa?'<a class="btn ghost" href="'+esc(L.wa)+'" target="_blank" rel="noopener">Escríbenos</a>':'');return}
+  if(lk){var L=lic();$('#vt-lock').innerHTML='<h3>'+esc(cur[1])+' es parte del Plan Pro</h3><p>El motor de diseño de malla y el QAQC de 8 criterios con informe en PDF están en el Plan Pro: USD 99/mes por mina (Básico + USD 70).</p>'+(L.pagoPro?'<a class="btn" href="'+esc(L.pagoPro)+'" target="_blank" rel="noopener">Pasar a Pro</a> ':'')+(L.wa?'<a class="btn ghost" href="'+esc(L.wa)+'" target="_blank" rel="noopener">Escríbenos</a>':'');return}
   if(ui.vTab==='reg')renderReg(full);else if(ui.vTab==='pol')renderPol(full);else if(ui.vTab==='dis')renderDis(full);else if(ui.vTab==='qa')renderQA(full);else if(ui.vTab==='inf')renderInf();else renderAj(full);
 }
 /* ---- Diseño ---- */
 function disFrente(){if(!ui.disFr||!D.frentes[ui.disFr]){var f=arr('frentes').filter(function(x){return x.activo})[0]||arr('frentes')[0];ui.disFr=f?f.id:'';ui.disRoca=f&&f.roca||'III'}return D.frentes[ui.disFr]||null}
 function renderDis(full){
-  var fr=disFrente(),P=pro();if(ui.disBarra==null)ui.disBarra=P.barra;
+  var fr=disFrente(),P=pro(),Q=eqp(P);if(ui.disBarra==null||Q.barras.indexOf(+ui.disBarra)<0)ui.disBarra=P.barra;
   if(!fr){$('#disIn').innerHTML='<div class="empty">Agrega un frente en <a href="#mina">Mina</a> para diseñar su malla.</div>';$('#disOut').innerHTML='';return}
   if(full||!$('#disIn').innerHTML){
     $('#disIn').innerHTML='<div class="ph"><h3>Datos del frente</h3></div><div class="stack" style="gap:14px">'+
      '<label class="f">Frente<select id="dFr">'+frOpts(ui.disFr)+'</select></label>'+
      '<div><div class="f" style="margin-bottom:6px">Calidad de roca</div><div class="rk" role="group" aria-label="Calidad de roca">'+ROCA.map(function(r){return '<button type="button" data-act="roca" data-r="'+r[0]+'"'+(ui.disRoca===r[0]?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+r[0]+'<small>'+r[1]+'</small></button>'}).join('')+'</div><p class="note" style="margin:6px 0 0">'+esc((ROCA.filter(function(r){return r[0]===ui.disRoca})[0]||ROCA[2])[2])+'. Usa el RMR del geomecánico; si no lo tienes, elige por el aspecto de la roca.</p></div>'+
-     '<label class="f">Barra para este diseño<select id="dBarra">'+[4,5,6,8,10,12,14,16].map(function(b){return '<option value="'+b+'"'+(b===+ui.disBarra?' selected':'')+'>'+b+' pies · '+f2(b*0.3048)+' m</option>'}).join('')+'</select></label>'+
-     '<div class="note">Equipo: broca '+P.broca+' mm · '+P.nAliv+' alivio(s) de '+P.rim+' mm · carga '+f2(P.qlin)+' kg/m. <button type="button" class="btn ghost sm" data-act="vtab" data-t="aj" style="margin-left:4px">Cambiar</button></div>'+
-     (fr.diseno?'<div class="note">Diseño guardado del frente: clase '+esc(fr.diseno.cls)+', '+esc(fr.diseno.N)+' taladros, '+(fr.diseno.fecha?fDate(fr.diseno.fecha):'')+'.</div>':'<div class="note">Este frente aún no tiene diseño guardado: el QAQC lo necesita para comparar.</div>')+'</div>';
+     '<label class="f">Barra para este diseño<select id="dBarra">'+Q.barras.map(function(b){return '<option value="'+b+'"'+(b===+ui.disBarra?' selected':'')+'>'+b+' pies · '+f2(b*0.3048)+' m</option>'}).join('')+'</select></label>'+
+     '<div class="note">'+esc(Q.n)+': broca '+P.broca+' mm · '+P.nAliv+' alivio(s) de '+P.rim+' mm · carga '+f2(P.qlin)+' kg/m. <button type="button" class="btn ghost sm" data-act="vtab" data-t="aj" style="margin-left:4px">Cambiar</button></div>'+
+     (fr.diseno?'<div class="note">Diseño guardado del frente'+(fr.diseno.src==='pro'?' (Voladura Pro'+(fr.diseno.nombre?': '+esc(fr.diseno.nombre):'')+')':'')+': clase '+esc(fr.diseno.cls)+', '+esc(fr.diseno.N)+' taladros, '+(fr.diseno.fecha?fDate(fr.diseno.fecha):'')+'.</div>':'<div class="note">Este frente aún no tiene diseño guardado: el QAQC lo necesita para comparar.</div>')+'</div>';
   }
   var P2=Object.assign({},P,{barra:+ui.disBarra}),e=engine(fr,ui.disRoca,P2),std=P.std[e.cls]||'';
   var al=[];
-  if(e.limita)al.push(['bad','El arranque limita el avance: con '+e.Na+' alivio(s) de '+P.rim+' mm rompe hasta '+f2(e.Hc*0.95)+' m y perforas '+f2(e.L)+' m.'+(e.alt.length?' Usa '+e.alt.join(' o ')+'.':' Reduce la barra o aumenta el alivio.')]);
+  if(e.limita){var bm=Q.barras.filter(function(b){return arrOk(P.rim,e.Na,b)}).pop(),sol=arrSol(Q,P.rim,+ui.disBarra);
+    al.push(['bad','El arranque no rompe toda la barra: con '+e.Na+' alivio(s) de '+P.rim+' mm avanzas '+f2(e.A)+' m de '+f2(e.L)+' m perforados ('+f0(e.eff)+' %).'+
+      (sol?' Para '+ui.disBarra+' pies usa '+sol+'.':' Ningún arranque de quemado habitual rompe '+ui.disBarra+' pies.')+(bm?' Con tu arranque actual, la barra que rompe completa es de '+bm+' pies.':' Con tu arranque actual ninguna barra de este equipo rompe completa.')+
+      (P.eq==='manual'?'':'')+' <button type="button" class="btn ghost sm" data-act="vtab" data-t="aj">Ajustar equipo</button>'])}
   else al.push(['ok','Arranque suficiente: el alivio permite romper toda la longitud perforada.']);
+  var W0=num(fr.ancho),H0=num(fr.alto);
+  if(Q.maxW&&(W0>Q.maxW||H0>Q.maxH))al.push(['warn','Sección de '+f1(W0)+' × '+f1(H0)+' m: con perforadora manual necesitas plataforma o andamio y el ciclo se alarga. Para esta sección lo habitual es jumbo (Ajustes → Equipo de perforación).']);
+  if(Q.minW&&(W0<Q.minW||H0<Q.minH))al.push(['warn','Sección de '+f1(W0)+' × '+f1(H0)+' m: muy angosta para un jumbo. Revisa el equipo en Ajustes.']);
   if(e.phi<0.05||e.phi>0.25)al.push(['warn','El alivio equivalente ('+f0(e.phi*1000)+' mm) está fuera del rango de la fórmula (50–250 mm); toma el avance esperado como referencia.']);
   if(e.fc>3)al.push(['warn','Factor de carga alto para esta sección: revisa la carga lineal en Ajustes.']);
   $('#disOut').innerHTML='<div class="ph"><h3>Solución</h3><small>'+esc(fr.nombre)+' · '+f1(e.W)+' × '+f1(e.H)+' m · clase '+esc(e.cls)+'</small></div>'+
@@ -1706,7 +1717,7 @@ function renderDis(full){
      '<tr><td><i class="hk h-rel" style="border:1px solid var(--ink)"></i>Alivio (vacío)</td><td class="n">'+(e.cnt.rel||0)+'</td><td class="n">—</td><td class="n">—</td></tr></tbody></table></div>'+
      '<p class="note" style="margin:8px 0 0">Secuencia de salida: arranque → ayudas de arranque → producción → contorno → arrastre. Cartuchos de '+f2(P.cart)+' kg.</p></div></div>'+
    '<div class="advice ok" style="margin-top:14px"><b>Sostenimiento según el estándar de la mina (clase '+esc(e.cls)+')</b>'+esc(std)+'. Se instala siempre antes del siguiente ciclo de perforación.</div>'+
-   '<div class="row w" style="margin-top:14px"><button class="btn" type="button" data-act="saveDis">Guardar como diseño del frente</button><span class="note">El QAQC compara cada disparo con este diseño.</span></div>'+
+   '<div class="row w" style="margin-top:14px"><button class="btn" type="button" data-act="saveDis">Guardar como diseño del frente</button><a class="btn ghost" href="pro/?frente='+encodeURIComponent(fr.id)+'">Diseño detallado en Voladura Pro</a><span class="note">El QAQC compara cada disparo con el diseño guardado del frente. Pro parte de esta sección y de tu equipo.</span></div>'+
    '<details class="calc"><summary>Ver cálculo</summary><pre>'+esc(
     'Sección: arco de '+f2(e.g.f)+' m sobre hastiales de '+f2(e.g.hw)+' m → área '+f2(e.g.S)+' m²\n'+
     'Longitud perforada L = barra '+P2.barra+' pies × 0,3048 − 0,12 = '+f2(e.L)+' m\n'+
@@ -1719,6 +1730,11 @@ function renderDis(full){
     'Carga: '+f2(P.qlin)+' kg/m × longitud cargada (arranque 85 %, ayudas 75 %, producción 65 %, contorno 45 %, arrastre 75 % de L) = '+f1(e.kg)+' kg\n'+
     'Factor de carga = '+f1(e.kg)+' kg ÷ ('+f2(e.g.S)+' m² × '+f2(e.A)+' m) = '+f2(e.fc)+' kg/m³')+'</pre></details>';
 }
+/* arranque de quemado (Holmberg): ¿n alivios de d mm rompen la barra b (pies)? y la combinación mínima que sí la rompe con este equipo */
+function arrOk(d,n,b){var L=Math.max(0.5,b*0.3048-0.12),ph=d/1000*Math.sqrt(n);return (0.15+34.1*ph-39.4*ph*ph)>=L-0.005}
+function arrSol(Q,rim,b){var ds=[64,76,89,102,127].filter(function(x){return x>=Q.rim[0]&&x<=Q.rim[1]});if(ds.indexOf(rim)<0&&rim>=Q.rim[0]&&rim<=Q.rim[1])ds.unshift(rim);
+  var op=[];ds.forEach(function(d){for(var n=1;n<=4;n++)if(arrOk(d,n,b)){op.push([n,d]);break}});op.sort(function(x,y){return x[0]-y[0]||x[1]-y[1]});
+  return op.slice(0,2).map(function(o){return o[0]+' alivio'+(o[0]>1?'s':'')+' de '+o[1]+' mm'}).join(' o ')}
 function designSnap(e){return {cls:e.cls,N:e.N,carg:e.carg,L:+e.L.toFixed(3),A:+e.A.toFixed(3),kg:+e.kg.toFixed(2),fc:+e.fc.toFixed(3),S:+e.g.S.toFixed(3),barra:e.P.barra,fecha:nowShift().fecha}}
 /* ---- QAQC ---- */
 var QACT={tal:'Marcar la malla con plantilla y verificar el número de taladros antes de cargar.',L:'Perforar a la longitud completa de la barra; revisar desgaste de broca y empates.',eff:'Revisar el arranque: alivios, paralelismo y carga del arranque.',ob:'Bajar la carga del contorno (cartuchos espaciados) y mejorar el paralelismo de la periferia.',fc:'Cargar según el diseño: controlar cartuchos por taladro y entregar el explosivo por disparo.',fall:'Revisar mecha y fulminantes, limpiar taladros antes de cargar y eliminar tiros cortados con procedimiento seguro.',par:'Usar guiadores de paralelismo y reforzar la capacitación del perforista.',frag:'Revisar el burden de las ayudas y la secuencia de salida; si hay bancos, ajustar la carga de producción.'};
@@ -1735,6 +1751,7 @@ function qaEval(d,q){q=q||d.qa||{};var P=pro(),fr=D.frentes[d.frente],dis=q.dis|
   var ev=out.filter(function(c){return c.st!=='na'}),ok=ev.filter(function(c){return c.st==='ok'}).length;
   return {crit:out,score:ev.length?ok/ev.length*100:0,n:ev.length,conforme:!out.some(function(c){return c.st==='fail'}),fails:out.filter(function(c){return c.st==='fail'}),warns:out.filter(function(c){return c.st==='warn'}),dis:dis};
 }
+function iaOn(){return window.__mina?window.__IA_ACTIVA===true:!!(window.claude&&window.claude.use)}
 var qaDraft=null,ia=null;
 function qaPending(){var since=addDays(nowShift().fecha,-14);return arr('disparos').filter(function(d){return !d.qa&&d.fecha>=since}).sort(function(a,b){return (b.fecha+b.turno).localeCompare(a.fecha+a.turno)})}
 function qaList(days,fr){var since=addDays(nowShift().fecha,-(days-1));return arr('disparos').filter(function(d){return d.qa&&d.fecha>=since&&(!fr||d.frente===fr)}).sort(function(a,b){return (b.fecha+b.turno).localeCompare(a.fecha+a.turno)})}
@@ -1752,7 +1769,7 @@ function renderQA(full){
   if(full||!$('#qaForm').innerHTML)qaFormRender();
   qaResRender();
   $('#qaTbl').innerHTML='<thead><tr><th>Fecha</th><th>Frente</th><th>Resultado</th><th>Fuera de meta</th><th class="w"></th></tr></thead><tbody>'+(L.length?L.map(function(d,i){var r=ev[i];
-    return '<tr><td>'+fDate(d.fecha)+'<br><small class="mute">'+esc(sNames()[d.turno]||'')+'</small></td><td>'+esc(frName(d.frente))+'</td><td><span class="pill '+(r.conforme?(r.warns.length?'warn':'ok'):'bad')+'">'+(r.conforme?'Conforme':'No conforme')+' · '+f0(r.score)+' %</span></td><td>'+(r.fails.concat(r.warns).map(function(c){return esc(c.l)}).join(', ')||'<span class="mute">—</span>')+'</td><td class="w"><button class="btn ghost sm" data-act="qaPick" data-id="'+esc(d.id)+'">Revisar</button></td></tr>'}).join(''):'<tr><td colspan="5" class="mute">Aún no hay disparos evaluados.</td></tr>')+'</tbody>';
+    return '<tr><td>'+fDate(d.fecha)+'<br><small class="mute">'+esc(sNames()[d.turno]||'')+'</small></td><td>'+esc(frName(d.frente))+'</td><td><span class="pill '+(r.conforme?(r.warns.length?'warn':'ok'):'bad')+'">'+(r.conforme?(r.warns.length?'Con observaciones':'Conforme'):'No conforme')+'</span></td><td>'+(r.fails.concat(r.warns).map(function(c){return esc(c.l)}).join(', ')||'<span class="mute">—</span>')+'</td><td class="w"><button class="btn ghost sm" data-act="qaPick" data-id="'+esc(d.id)+'">Revisar</button></td></tr>'}).join(''):'<tr><td colspan="5" class="mute">Aún no hay disparos evaluados.</td></tr>')+'</tbody>';
 }
 function qaFormRender(){
   var box=$('#qaForm');
@@ -1770,9 +1787,9 @@ function qaFormRender(){
    '<label class="f">Alto real tras el disparo (m)<input type="number" id="qAl" min="0" step="0.05" value="'+esc(q.altoR)+'" placeholder="Diseño '+f1(num(d.alto))+'"></label></div>'+
    '<div class="fields" style="margin-top:12px"><div><div class="f" style="margin-bottom:6px">Paralelismo</div>'+chips('par',['Bien','Regular','Mal'],q.par)+'</div><div><div class="f" style="margin-bottom:6px">Fragmentación</div>'+chips('frag',['Buena','Regular','Bancos'],q.frag)+'</div></div>'+
    '<label class="f" style="margin-top:12px">Observaciones<input id="qObs" value="'+esc(q.obs)+'" placeholder="Ej.: tacos de 15 cm en el hastial derecho"></label>'+
-   '<div class="iabox w"><div class="row" style="justify-content:space-between"><b style="font-size:14px">Análisis de fotos con IA</b><span class="note">Opcional · hasta 4 fotos del frente disparado</span></div>'+
+   (iaOn()?'<div class="iabox w"><div class="row" style="justify-content:space-between"><b style="font-size:14px">Análisis de fotos con IA</b><span class="note">Opcional · hasta 4 fotos del frente disparado</span></div>'+
    '<div class="row" style="margin-top:8px"><input type="file" id="qFotos" accept="image/*" multiple style="flex:1 1 200px"><button class="btn ghost sm" type="button" data-act="runIA">Analizar</button></div><div id="iaOut"></div>'+
-   (window.__mina?'<p class="note" style="margin:6px 0 0">Fotos y datos van a Anthropic solo para responder; no se guardan.</p>':'')+'</div>'+
+   (window.__mina?'<p class="note" style="margin:6px 0 0">Fotos y datos van a Anthropic solo para responder; no se guardan.</p>':'')+'</div>':'')+
    '<div class="row w" style="margin-top:14px"><button class="btn" type="submit">Guardar evaluación</button><span class="note">La ve todo el equipo y entra al informe.</span></div></form>';
   iaRender();
 }
@@ -1977,7 +1994,7 @@ async function pdfSemana(){var hoy=nowShift().fecha,S=semanaData(hoy);toast('Pre
   if(S.pm.L.length){h2('Frentes contra la meta del mes');var w3=[62,30,30,30,26];row(['Frente','Real m','Meta m','Cierre esperado','Estado'],w3,1);
     S.pm.L.forEach(function(r){row([r.fr.nombre,f1(r.real),f0(r.meta),f0(r.fc.p50)+' m',{ok:'Llega',warn:'En riesgo',bad:'No llega'}[r.estado]||'-'],w3)});y+=4}
   h2('Demoras: las 3 causas mayores');if(S.causas.length){S.causas.forEach(function(c,i){ln((i+1)+'. '+c.causa+': '+f1(c.h)+' h ('+f0(c.pct)+' % del tiempo perdido)')})}else ln('Sin demoras registradas.');y+=4;
-  h2('Polvorín');var P=S.pol;ln('Consumo de la semana: '+f1(P.cons7)+' kg.'+(P.conteo||P.ing?' Saldo estimado: '+f1(P.saldo)+' kg'+(P.dias!=null?' (alcanza para unos '+f0(P.dias)+' días).':'.'):' Sin conteo físico registrado.'));
+  h2('Polvorín');var P=S.pol;ln('Consumo de la semana: '+f1(P.cons7)+' kg.'+((P.conteo||P.ing)&&!P.sinBase?' Saldo estimado: '+f1(P.saldo)+' kg'+(P.dias!=null?' (alcanza para unos '+f0(P.dias)+' días).':'.'):' Sin conteo físico registrado.'));
   if(P.neg)ln('Atención: el saldo dio negativo; falta registrar un ingreso o hay kilos mal anotados.',1);y+=4;
   h2('Equipos y acciones');ln(!S.nEq?'Sin equipos registrados.':S.eqRep.length?'Parados ahora: '+S.eqRep.join(', ')+'.':'Todos los equipos operativos.');ln('Tareas cerradas en la semana: '+S.cerr+'.');
   if(S.bloq.length){ln('Bloqueos abiertos:',1);S.bloq.slice(0,8).forEach(function(x){ln('- '+x.titulo+' ('+frName(x.frente)+'): '+x.bloq)})}y+=4;
@@ -2040,12 +2057,17 @@ function csvQA(){var X=infData(),rows=[['fecha','turno','frente','perforado_m','
   X.L.forEach(function(d,i){var r=X.ev[i],ob=r.crit.filter(function(c){return c.k==='ob'})[0],q=d.qa;rows.push([d.fecha,sNames()[d.turno]||'',frName(d.frente),num(d.perf),num(d.avance),Math.round(calc(d).eff),q.tal||'',r.dis?r.dis.N:'',num(d.kg),Math.round(calc(d).fc*100)/100,ob.st==='na'?'':parseFloat(ob.v.replace(' %','').replace(',','.')),q.fall||0,q.par||'',q.frag||'',r.conforme?'Conforme':'No conforme',Math.round(r.score)])});
   saveFile('QAQC-'+nowShift().fecha+'.csv','\ufeff'+rows.map(function(r){return r.map(csvCell).join(';')}).join('\n'))}
 /* ---- Ajustes ---- */
+function ajRangos(P){var q=eqp(P),w=[];if(P.broca<q.broca[0]||P.broca>q.broca[1])w.push('broca de '+P.broca+' mm (usual '+q.broca[0]+'–'+q.broca[1]+' mm)');if(P.rim<q.rim[0]||P.rim>q.rim[1])w.push('alivio de '+P.rim+' mm (usual '+q.rim[0]+'–'+q.rim[1]+' mm)');
+  return w.length?'<b style="color:var(--warn,#c80)">Revisa: '+w.join(' y ')+' no es lo habitual con '+q.n.toLowerCase()+'.</b> ':''}
+function ajLeer(){var std={};ROCA.forEach(function(r){std[r[0]]=$('#pStd'+r[0]).value.trim()||PRO_DEF.std[r[0]]});var eq=$('#pEq')?$('#pEq').value:'manual',bs=EQP[eq].barras,b=+$('#pBarra').value;if(bs.indexOf(b)<0)b=eq==='jumbo'?12:6;
+  return {eq:eq,barra:b,broca:num($('#pBroca').value)||38,rim:num($('#pRim').value)||64,nAliv:Math.max(1,Math.round(num($('#pNal').value))||1),qlin:num($('#pQlin').value)||0.6,cart:num($('#pCart').value)||0.08,tolN:num($('#pTolN').value)||5,tolL:num($('#pTolL').value)||95,tolEff:num($('#pTolEff').value)||90,tolOB:num($('#pTolOB').value)||10,tolOB2:num($('#pTolOB2').value)||15,tolFC:num($('#pTolFC').value)||15,metaConf:Math.min(100,Math.max(1,num($('#pMetaConf').value)||85)),std:std}}
 function renderAj(full){if(!full&&$('#proForm').innerHTML)return;var P=pro(),dis=!(canAdmin||mode!=='db');
   function n(id,l,v,st,mn){return '<label class="f">'+l+'<input type="number" id="'+id+'" step="'+st+'" min="'+(mn||0)+'" value="'+esc(v)+'"'+(dis?' disabled':'')+'></label>'}
   $('#proForm').innerHTML='<div class="ph"><h3>Equipo y explosivo</h3>'+(dis?'<small>Solo un administrador puede cambiar estos datos</small>':'')+'</div><div class="fields">'+
-   '<label class="f">Barra estándar<select id="pBarra"'+(dis?' disabled':'')+'>'+[4,5,6,8,10,12,14,16].map(function(b){return '<option value="'+b+'"'+(b===+P.barra?' selected':'')+'>'+b+' pies</option>'}).join('')+'</select></label>'+
+   '<label class="f">Equipo de perforación<select id="pEq"'+(dis?' disabled':'')+'>'+Object.keys(EQP).map(function(k){return '<option value="'+k+'"'+(k===P.eq?' selected':'')+'>'+EQP[k].n+'</option>'}).join('')+'</select></label>'+
+   '<label class="f">Barra estándar<select id="pBarra"'+(dis?' disabled':'')+'>'+eqp(P).barras.map(function(b){return '<option value="'+b+'"'+(b===+P.barra?' selected':'')+'>'+b+' pies</option>'}).join('')+'</select></label>'+
    n('pBroca','Diámetro de broca (mm)',P.broca,1,20)+n('pRim','Diámetro del alivio (mm)',P.rim,1,20)+n('pNal','Taladros de alivio',P.nAliv,1,1)+n('pQlin','Carga lineal (kg/m)',P.qlin,0.05,0.1)+n('pCart','Peso por cartucho (kg)',P.cart,0.01,0.01)+'</div>'+
-   '<p class="note" style="margin:8px 0 0">Carga lineal: kg de explosivo por metro de taladro cargado. Dinamita en taladros de 38 mm: 0,5 a 0,8 kg/m.</p>'+
+   '<p class="note" style="margin:8px 0 0">'+ajRangos(P)+'Carga lineal: kg de explosivo por metro de taladro cargado. Dinamita en taladros de 38 mm: 0,5 a 0,8 kg/m.'+(dis?'':' Los cambios se guardan solos.')+'</p>'+
    '<div class="ph" style="margin-top:18px"><h3>Tolerancias de QAQC</h3></div><div class="fields">'+n('pTolN','Taladros ± (%)',P.tolN,1)+n('pTolL','Longitud mínima (%)',P.tolL,1)+n('pTolEff','Eficiencia mínima (%)',P.tolEff,1)+n('pTolOB','Sobrerotura máxima (%)',P.tolOB,1)+n('pTolOB2','Sobrerotura crítica (%)',P.tolOB2,1)+n('pTolFC','Factor de carga ± (%)',P.tolFC,1)+n('pMetaConf','Meta de conformidad semanal (%)',P.metaConf,1)+'</div>'+
    '<div class="ph" style="margin-top:18px"><h3>Estándar de sostenimiento</h3><small>lo que manda la mina para cada clase de roca</small></div><div class="stack" style="gap:8px">'+ROCA.map(function(r){return '<label class="f">Clase '+r[0]+' · '+r[1]+'<input id="pStd'+r[0]+'" value="'+esc(P.std[r[0]])+'"'+(dis?' disabled':'')+'></label>'}).join('')+'</div>'+
    (dis?'':'<div class="row" style="margin-top:16px"><button class="btn" type="submit">Guardar ajustes</button></div>');
@@ -2145,7 +2167,7 @@ document.addEventListener('click',function(e){
   case 'vtab':ui.vTab=b.dataset.t;if(ui.view!=='voladura')location.hash='#voladura';else renderVol(true);return;
   case 'goQA':ui.vTab='qa';ui.qaId=null;if(ui.view==='voladura'){e.preventDefault();renderVol(true)}return;
   case 'roca':ui.disRoca=b.dataset.r;renderDis(true);return;
-  case 'saveDis':var fr=disFrente();if(!fr)return;var eg=engine(fr,ui.disRoca,Object.assign({},pro(),{barra:+ui.disBarra}));patch('frentes',fr.id,{roca:eg.cls,diseno:designSnap(eg)});toast('Diseño guardado para '+fr.nombre+': '+eg.N+' taladros');return;
+  case 'saveDis':var fr=disFrente();if(!fr)return;if(fr.diseno&&fr.diseno.src==='pro'&&!confirm('Este frente usa el diseño de Voladura Pro como referencia del QAQC. ¿Reemplazarlo por este diseño rápido?'))return;var eg=engine(fr,ui.disRoca,Object.assign({},pro(),{barra:+ui.disBarra}));patch('frentes',fr.id,{roca:eg.cls,diseno:designSnap(eg)});toast('Diseño guardado para '+fr.nombre+': '+eg.N+' taladros'+(eg.limita?'. Ojo: el arranque no rompe toda la barra':''));return;
   case 'qaPick':var dd=D.disparos[id];if(!dd)return;ui.qaId=id;ia=null;var q0=dd.qa||{};qaDraft={tal:q0.tal!=null?q0.tal:dd.tal,Lm:q0.Lm!=null?q0.Lm:dd.perf,fall:q0.fall!=null?q0.fall:0,anchoR:q0.anchoR||'',altoR:q0.altoR||'',par:q0.par||'',frag:q0.frag||'',obs:q0.obs||''};ui.vTab='qa';if(ui.view!=='voladura')location.hash='#voladura';else{renderVol(true);$('#qaForm').scrollIntoView({block:'start',behavior:'smooth'})}return;
   case 'qaClose':ui.qaId=null;qaDraft=null;ia=null;renderVol(true);return;
   case 'qaChip':qaRead();qaDraft[b.dataset.k]=qaDraft[b.dataset.k]===b.dataset.v?'':b.dataset.v;b.parentNode.querySelectorAll('button').forEach(function(x){var on=x.dataset.v===qaDraft[b.dataset.k];x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});qaResRender();return;
@@ -2234,9 +2256,8 @@ document.addEventListener('submit',function(e){
   if(f.id==='qaF'){qaRead();var dq=D.disparos[ui.qaId];if(!dq)return;var fr0=D.frentes[dq.frente],q=Object.assign({},qaDraft,{tal:num(qaDraft.tal),Lm:num(qaDraft.Lm),fall:num(qaDraft.fall),anchoR:num(qaDraft.anchoR)||null,altoR:num(qaDraft.altoR)||null,dis:(dq.qa&&dq.qa.dis)||(fr0&&fr0.diseno)||null,por:me||null,tsq:Date.now()});
     if(ia&&ia.res)q.ia={resumen:String(ia.res.resumen||'').slice(0,400),clase:/^(I|II|III|IV|V)$/.test(ia.res.clase_roca_estimada)?ia.res.clase_roca_estimada:'',hallazgos:L6(ia.res.hallazgos),acciones:L6(ia.res.acciones)};else if(dq.qa&&dq.qa.ia)q.ia=dq.qa.ia;
     var r=qaEval(dq,q);q.score=Math.round(r.score);q.ok=r.conforme;patch('disparos',dq.id,{qa:q});
-    toast('Evaluación guardada: '+(r.conforme?'conforme':'no conforme')+' ('+f0(r.score)+' %)');ui.qaId=null;qaDraft=null;ia=null;renderVol(true);return}
-  if(f.id==='proForm'){var std={};ROCA.forEach(function(r){std[r[0]]=$('#pStd'+r[0]).value.trim()||PRO_DEF.std[r[0]]});
-    putPro({barra:+$('#pBarra').value,broca:num($('#pBroca').value)||38,rim:num($('#pRim').value)||64,nAliv:Math.max(1,Math.round(num($('#pNal').value))||1),qlin:num($('#pQlin').value)||0.6,cart:num($('#pCart').value)||0.08,tolN:num($('#pTolN').value)||5,tolL:num($('#pTolL').value)||95,tolEff:num($('#pTolEff').value)||90,tolOB:num($('#pTolOB').value)||10,tolOB2:num($('#pTolOB2').value)||15,tolFC:num($('#pTolFC').value)||15,metaConf:Math.min(100,Math.max(1,num($('#pMetaConf').value)||85)),std:std});ui.disBarra=null;toast('Ajustes guardados');return}
+    toast('Evaluación guardada: '+(r.conforme?(r.warns.length?'conforme con '+r.warns.length+' observaci'+(r.warns.length>1?'ones':'ón'):'conforme'):'no conforme · '+r.fails.length+' fuera de criterio'));ui.qaId=null;qaDraft=null;ia=null;renderVol(true);return}
+  if(f.id==='proForm'){putPro(ajLeer());ui.disBarra=null;toast('Ajustes guardados');return}
   if(f.id==='eqForm'){var en=$('#eN').value.trim();if(!en){$('#eN').focus();return}
     var eq=ui.editEq==='new'?{id:uid(),estado:'op'}:Object.assign({},D.equipos[ui.editEq]);eq.nombre=en;eq.tipo=$('#eT').value;eq.frente=$('#eF').value||null;
     put('equipos',eq);ui.editEq=null;ui.confirm=null;eqForm();toast('Equipo guardado');return}
@@ -2252,6 +2273,7 @@ document.addEventListener('input',function(e){var id=e.target.id;
   if(id==='mCiclo'){var vc=e.target.value;cfgLater(id,function(){var l=vc.split('\n').map(function(x){return x.trim().slice(0,40)}).filter(Boolean).slice(0,20);putCfg({ciclo:l.length?l:CICLO_DEF})},800);return}
   if(id==='mNombre'||id==='mInicio'||id==='mDens'){var v=e.target.value;cfgLater(id,function(){var ch={};if(id==='mNombre')ch.nombre=v.trim()||'Mi mina';if(id==='mInicio')ch.inicio=Math.max(0,Math.min(23,Math.round(num(v))));if(id==='mDens')ch.dens=num(v)||2.7;putCfg(ch)},600)}
 });
+document.addEventListener('change',function(e){var pf=e.target.closest&&e.target.closest('#proForm');if(pf&&!e.target.disabled){if(locked()){lockToast();return}var eqc=e.target.id==='pEq';putPro(ajLeer());ui.disBarra=null;if(eqc)renderAj(true);else{var nt=pf.querySelector('.note');if(nt)nt.innerHTML=ajRangos(pro())+'Carga lineal: kg de explosivo por metro de taladro cargado. Dinamita en taladros de 38 mm: 0,5 a 0,8 kg/m. Los cambios se guardan solos.'}toast('Ajuste guardado');return}});
 document.addEventListener('change',function(e){var id=e.target.id;
   if(id==='fFrente'){ui.fFrente=e.target.value;renderPlan()}else if(id==='fTipo'){ui.fTipo=e.target.value;renderPlan()}else if(id==='fResp'){ui.fResp=e.target.value;renderPlan()}
   else if(id==='tFecha'){if(e.target.value){ui.tF=e.target.value;ui.confirm=null;$('#ctrlForm').innerHTML='';schedule()}}
