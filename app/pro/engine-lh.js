@@ -14,7 +14,8 @@ function defaultsLH(){return {tipo:'larga',nombre:'',labor:'',frente:'',responsa
   exp:{id:'anfo',acopl:1},
   disparo:{anillos:3,msAnillo:130,msTal:15,serie:'ELEC',slot:3,conCuna:false},
   vibr:{dist:60,lim:100,K:1140,beta:1.6},
-  costos:{perf:9,det:12,booster:2.5,linea:30,manoHH:9.5,manoMin:8,dilucion:12}
+  costos:{perf:9,det:12,booster:2.5,linea:30,manoHH:9.5,manoMin:8,dilucion:12},
+  frag:{p80:null,over:80}
 }}
 
 /* ---------- zona de diseño (sección transversal al rumbo) ----------
@@ -139,7 +140,20 @@ function disenarLH(d){d=JSON.parse(JSON.stringify(d));var b=d.bloque,v=d.veta,p=
     esp:{factor:esp,vacio:vacio,necesita:necesita,ok:vacio>=necesita}};
   R.pfObj=(0.25+0.9/Math.max(0.8,v.w))*kr;
   if(!d._sub)R.energia=energiaAnillo(R);
-  costosLH(R);alertasLH(R);if(!d._sub)variables(R);return R}
+  R.frag=fragLH(R);costosLH(R);alertasLH(R);if(!d._sub)variables(R);return R}
+/* fragmentación del anillo: Kuz-Ram (Cunningham 1987) con el factor de carga y la carga por taladro del anillo.
+   W = error de perforación (m), relación largo cargado / largo perforado. Si hay P80 medido (fotos de la pila: WipFrag, Split, PortaMetrics),
+   el factor de roca A se ajusta a esa medición y el resto de diseños de este tajo se predice con la A calibrada. */
+function fragLH(R){var d=R.d,p=d.perf,v=d.veta,ex=R.prod,F=d.frag||{},E0=root.SVE||(typeof require!=='undefined'?require('./engine.js'):null);
+  var A0=E0&&E0.factorA?E0.factorA({rmr:v.rmr,ucs:v.ucs,estructura:F.estructura||'moderada'}):8,an=R.A,vol=R.Z.area*p.B,carg=an.holes.filter(function(h){return h.kg>0});
+  var K=vol?an.kg/vol:0,Q=carg.length?an.kg/carg.length:0,rws=ex.rws||100,Lr=an.metros?Math.min(1,an.cargado/an.metros):1,W=R.errP||0;
+  var n=Math.max(0.6,Math.min(2.2,(2.2-14*p.B/p.d)*Math.sqrt((1+p.E/p.B)/2)*(1-W/p.B)*Lr)),k80=Math.pow(Math.log(5)/Math.log(2),1/n);
+  var x50=function(A){return A*Math.pow(K||0.05,-0.8)*Math.pow(Q||0.1,1/6)*Math.pow(115/rws,19/30)},A=A0,cal=null;
+  /* F.A: factor de roca calibrado (se fija una vez con calibrarFrag sobre el diseño en que se midió el P80); F.p80 sin F.A: calibra sobre este diseño */
+  if(+F.A>0){A=+F.A;cal={p80:+F.p80||null,A0:A0,A:A,factor:A/A0,B:F.calB||null,E:F.calE||null}}
+  else if(+F.p80>0&&F._cal){var p0=x50(A0)*k80;A=Math.max(1,Math.min(30,A0*(+F.p80)/p0));cal={p80:+F.p80,p80Teo:p0,A0:A0,A:A,factor:A/A0,B:p.B,E:p.E}}
+  var X50=x50(A),over=+F.over>0?+F.over:80,pas=function(x){return 1-Math.exp(-0.693*Math.pow(x/X50,n))};
+  return {X50:X50,P80:X50*k80,n:n,A:A,A0:A0,K:K,Q:Q,over:over,sobre:(1-pas(over))*100,cal:cal,curva:[2,5,10,20,50,100,200].map(function(x){return [x,pas(x)*100]})}}
 /* anillos variables: interpola potencia, buzamiento, desplazamiento y ley entre estaciones a lo largo del rumbo */
 function interp(est,x,k){if(x<=est[0].x)return +est[0][k];for(var i=1;i<est.length;i++){if(x<=est[i].x){var a=est[i-1],b=est[i],t=(x-a.x)/((b.x-a.x)||1);return +a[k]+(+b[k]-+a[k])*t}}return +est[est.length-1][k]}
 function variables(R){var d=R.d,est=(d.estaciones||[]).filter(function(e){return isFinite(+e.x)&&+e.w>0&&+e.dip>0}).map(function(e){return {x:+e.x,w:+e.w,dip:+e.dip,off:+e.off||0,ley:+e.ley||d.bloque.ley}}).sort(function(a,b){return a.x-b.x});
@@ -158,6 +172,7 @@ function costosLH(R){var c=R.d.costos,ex=R.prod,nH=R.A.holes.length*R.nDisp+(R.d
     ['Perforación','Perforación larga',m,'m',c.perf],['Mano de obra','Carguío',nH*c.manoMin/60,'h-h',c.manoHH],['Dilución','Acarreo y tratamiento de estéril',R.tonEst,'t',c.dilucion]];
   var tot=0;it.forEach(function(i){i[5]=i[2]*i[4];tot+=i[5]});R.costo={items:it,total:tot,porT:R.tonDisp?tot/R.tonDisp:0,metros:m,nH:nH}}
 function alertasLH(R){var d=R.d,p=d.perf,a=[];function chk(ok,w,t,acc,k){a.push({nivel:ok?'ok':w?'aviso':'error',txt:t,acc:acc||'',k:k})}
+  if(R.frag){var fr=R.frag,c1=function(x){return (Math.round(x*10)/10+'').replace('.',',')};chk(fr.sobre<=10,fr.sobre<=20,'Fragmentación estimada (Kuz-Ram'+(fr.cal?', calibrada con P80 medido '+c1(fr.cal.p80)+' cm':'')+'): P80 '+c1(fr.P80)+' cm, sobretamaño > '+fr.over+' cm '+c1(fr.sobre)+' %.','Sube la energía del anillo (cierra burden o espaciamiento, explosivo de mayor energía) o mide el P80 con fotos de la pila para calibrar.','frag')}
   var bd=p.B/(p.d/1000);chk(bd>=20&&bd<=35,bd>=16&&bd<=40,'Burden entre anillos '+p.B.toFixed(2)+' m = '+Math.round(bd)+'× el diámetro. Ideal 20–35×.','Ajusta el burden o el diámetro.','B');
   var dB=(p.B-R.Bsug)/R.Bsug*100;chk(Math.abs(dB)<=15,Math.abs(dB)<=30,'Burden '+p.B.toFixed(2)+' m contra sugerido '+R.Bsug.toFixed(2)+' m ('+(dB>0?'+':'')+Math.round(dB)+' %).','Usa «Aplicar sugerido».','B');
   var eb=p.E/p.B;chk(eb>=1.0&&eb<=1.5,eb>=0.85&&eb<=1.8,'Espaciamiento al fondo / burden = '+eb.toFixed(2)+'. Ideal 1,0–1,5.','Ajusta el espaciamiento al fondo.','E');
@@ -187,6 +202,8 @@ function hojaSimba(R,todo){var out=[];if(R.anillos){(todo?R.anillos:R.anillos.sl
   var rk0=rangoSalida(R.A.holes);for(var an=1;an<=R.nDisp;an++)R.A.holes.forEach(function(h,i){out.push({anillo:an,id:h.id,ang:h.ang,len:h.len,taco:h.taco,carg:h.carg,kg:h.kg,barras:h.barras,conecta:h.conecta,tacoInf:h.tacoInf,boost:h.boost,ms:((an-1)*R.d.disparo.msAnillo+rk0[i]*R.d.disparo.msTal)})});return out}
 
 var E0=root.SVE||(typeof require!=='undefined'?require('./engine.js'):null);
-var API={rangoSalida:rangoSalida,energiaAnillo:energiaAnillo,defaultsLH:defaultsLH,disenarLH:disenarLH,hojaSimba:hojaSimba,mathews:mathews,anillo:anillo,zona:zona};
+/* calibra el factor de roca con el P80 medido en el disparo de este diseño y lo deja fijo en d.frag */
+function calibrarFrag(d,p80){var dd=JSON.parse(JSON.stringify(d));dd.frag=Object.assign({},dd.frag||{},{A:null,p80:+p80,_cal:true});var R=disenarLH(dd),c=R.frag.cal;d.frag=Object.assign({},d.frag||{},{p80:+p80,A:+c.A.toFixed(3),calB:dd.perf.B,calE:dd.perf.E});return c}
+var API={calibrarFrag:calibrarFrag,rangoSalida:rangoSalida,energiaAnillo:energiaAnillo,defaultsLH:defaultsLH,disenarLH:disenarLH,hojaSimba:hojaSimba,mathews:mathews,anillo:anillo,zona:zona};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else{root.SVE.LH=API}
 })(this);

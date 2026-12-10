@@ -404,7 +404,7 @@ function analizar(R){var d=R.d,v=d.vibr,ml=d.malla,g=d.geom;
   /* realce (look-out) del contorno: 0,10 m + 0,03 m por metro perforado (Holmberg); en promedio aporta la mitad del realce como espesor */
   var lo=0.10+0.03*g.L,esp=lo/2+R.dano.sobre;R.dano.realce=lo;R.dano.obPct=esp*R.perim/R.A*100;R.dano.obRealcePct=lo/2*R.perim/R.A*100;
   // Kuz-Ram
-  var A=factorA(d.roca),K=R.fc,Q=R.nCarg?R.kg/R.nCarg:0,rws=R.prod.rws;
+  var A=d.frag&&+d.frag.A>0?+d.frag.A:factorA(d.roca),K=R.fc,Q=R.nCarg?R.kg/R.nCarg:0,rws=R.prod.rws;
   var X50=A*Math.pow(K||0.1,-0.8)*Math.pow(Q||0.1,1/6)*Math.pow(115/rws,19/30);// cm
   var Bm=ml.B,dmm=ml.d,W=0.05*Bm,H=g.L,L=Math.max(0.1,g.L-ml.taco);
   var n=clamp((2.2-14*Bm/dmm)*Math.sqrt((1+ml.E/Bm)/2)*(1-W/Bm)*(L/H),0.6,2.2);
@@ -588,6 +588,6 @@ function optimizar(d0,cat){cat=cat||CATALOGO;var d=cl0(d0),cam=[],run=function(x
   var ne=function(Rx,n){return Rx.alertas.filter(function(a){return a.nivel===n}).length},e1=ne(R,'error'),e0=ne(R0,'error'),w1=ne(R,'aviso'),w0=ne(R0,'aviso');
   return {d:d,R:R,antes:R0,cambios:cam,resta:resta,notas:notas,mejora:cam.length>0&&(e1<e0||(e1===e0&&w1<w0))}}
 var API={kpiDisparo:kpiDisparo,kpiResumen:kpiResumen,KPIS:KPIS,REFS:REFS,formulasUsadas:formulasUsadas,variantesCuele:variantesCuele,revisionLit:revisionLit,cunaV:cunaV,lmaxPhi:lmaxPhi,phiNecesario:phiNecesario,CATALOGO:CATALOGO,SERIES:SERIES,CORTES:CORTES,defaults:defaults,disenar:disenar,sensibilidad:sensibilidad,comparar:comparar,planCarga:planCarga,materiales:materiales,arco:arco,perfilPts:perfilPts,numLbl:numLbl,area:area,
-  area:area,dentro:dentro,ppv:ppv,qAdm:qAdm,ajustarVibracion:ajustarVibracion,eficienciaReal:eficienciaReal,corteAvance:corteAvance,cargaLineal:cargaLineal,cartuchoKg:cartuchoKg,kRoca:kRoca,LITO:LITO,lito:lito,optimizar:optimizar,cobertura:cobertura,PASE:PASE};
+  area:area,dentro:dentro,ppv:ppv,qAdm:qAdm,ajustarVibracion:ajustarVibracion,eficienciaReal:eficienciaReal,corteAvance:corteAvance,cargaLineal:cargaLineal,cartuchoKg:cartuchoKg,kRoca:kRoca,LITO:LITO,lito:lito,factorA:factorA,optimizar:optimizar,cobertura:cobertura,PASE:PASE};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.SVE=API;
 })(this);
