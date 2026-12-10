@@ -953,8 +953,8 @@ function desdeApp(){var id=new URLSearchParams(location.search).get('frente');if
   var st=Object.keys(S.disenos).map(function(k){return S.disenos[k]}).filter(function(x){return x.frente===id&&x.kind!=='revision'&&x.design}).sort(function(a,b){return (b.estandar?1:0)-(a.estandar?1:0)||String(b.actualizado||'').localeCompare(a.actualizado||'')})[0];
   if(st){var dd=mallaPrevia(JSON.parse(JSON.stringify(st.design)));D=Object.assign(dd.tipo==='larga'?E.LH.defaultsLH():E.defaults(),dd);S.id=st.id;S.dirty=false;S.tab='diseno';renderSteps();toast('Diseño '+(st.estandar?'estándar':'más reciente')+' de '+f.nombre);return}
   if(D.frente===id&&!LHm())return;
-  D=E.defaults();D.frente=id;D.nombre=f.nombre||'';if(+f.ancho)D.geom.W=+f.ancho;if(+f.alto)D.geom.H=+f.alto;geoAplicar(f);
-  var c=S.cfgPro;if(c){if(+c.broca)D.malla.d=+c.broca;if(+c.rim)D.corte.dAliv=+c.rim;if(+c.nAliv)D.corte.nAliv=+c.nAliv;if(+c.barra)D.geom.L=Math.round((+c.barra*0.3048-0.12)*100)/100;
+  D=E.defaults();D.frente=id;D.nombre=f.nombre||'';if(+f.ancho)D.geom.W=+f.ancho;if(+f.alto)D.geom.H=+f.alto;var RP={I:[90,180,'masiva'],II:[70,120,'masiva'],III:[50,80,'moderada'],IV:[30,40,'fracturada'],V:[15,15,'fracturada']}[f.roca];if(RP){D.roca.rmr=RP[0];D.roca.ucs=RP[1];D.roca.estructura=RP[2]}geoAplicar(f);
+  var c=S.cfgPro;if(c){if(+c.broca)D.malla.d=+c.broca;if(+c.rim)D.corte.dAliv=+c.rim;if(+c.nAliv)D.corte.nAliv=+c.nAliv;if(+c.barra)D.geom.L=Math.round((+c.barra*0.3048-0.12)*100)/100;if(c.exp)D.exp.id=c.exp;
     D.doc.equipo=c.eq==='jumbo'?'Jumbo electrohidráulico':'Perforadora manual (jackleg)'}
   S.id=null;S.tab='diseno';renderSteps();changed(true);toast('Nuevo diseño para '+f.nombre+' con la sección del frente'+(c?' y el equipo de Ajustes':''))}
 async function cargar(){var m=S.mina.id;
