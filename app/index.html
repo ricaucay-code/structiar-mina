@@ -1791,13 +1791,17 @@ function iaRender(){var o=$('#iaOut');if(!o)return;
   if(!ia){o.innerHTML='';return}
   if(ia.busy){o.innerHTML='<p class="note" style="margin:8px 0 0">Analizando las fotos… puede tardar hasta un minuto.</p>';return}
   if(ia.err){o.innerHTML='<p class="note" style="margin:8px 0 0;color:var(--bad)">'+esc(ia.err)+'</p>';return}
-  var r=ia.res||{};
-  o.innerHTML='<div style="margin-top:10px;font-size:13.5px"><p style="margin:0">'+esc(r.resumen||'')+'</p>'+
-   '<p class="note" style="margin:6px 0 0">Calidad de fotos: '+esc(r.calidad_fotos||'—')+' · Roca estimada: clase '+esc(r.clase_roca_estimada||'—')+' · Fragmentación: '+esc(r.fragmentacion||'—')+' · Paralelismo: '+esc(r.paralelismo||'—')+(r.sobrerotura?' · Sobrerotura: '+esc(r.sobrerotura):'')+(r.tiros_fallados_visibles?' · Tiros fallados visibles: '+esc(r.tiros_fallados_visibles):'')+'</p>'+
+  var r=ia.res||{},rg=Array.isArray(r.riesgos_seguridad)?r.riesgos_seguridad:[],dis=!r.tipo_foto||r.tipo_foto==='Frente o pila después del disparo';
+  o.innerHTML='<div style="margin-top:10px;font-size:13.5px">'+(r.tipo_foto?'<span class="pill'+(dis?'':' warn')+'">'+esc(r.tipo_foto)+'</span>':'')+
+   (rg.length?'<div class="nc" style="margin-top:8px"><div><b>Riesgos de seguridad</b><ul style="margin:4px 0 0">'+rg.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul></div></div>':'')+
+   '<p style="margin:8px 0 0">'+esc(r.resumen||'')+'</p>'+
+   (!dis?'<p class="note" style="margin:6px 0 0">Las fotos no muestran el resultado de un disparo, así que no se evaluó la voladura.</p>':'')+
+   '<p class="note" style="margin:6px 0 0">Calidad de fotos: '+esc(r.calidad_fotos||'—')+' · Roca estimada: clase '+esc(r.clase_roca_estimada||'—')+' · Fragmentación: '+esc(r.fragmentacion||'—')+' · Paralelismo: '+esc(r.paralelismo||'—')+(r.sobrerotura?' · Sobrerotura: '+esc(r.sobrerotura):'')+(r.tiros_fallados_visibles?' · Tiros fallados visibles: '+esc(r.tiros_fallados_visibles):'')+(r.medias_canas&&r.medias_canas!=='No aplica'?' · Medias cañas: '+esc(r.medias_canas):'')+'</p>'+
+   (r.escala_referencia?'<p class="note" style="margin:4px 0 0">Escala usada: '+esc(r.escala_referencia)+'</p>':'')+
    (r.discontinuidades?'<p class="note" style="margin:4px 0 0">Macizo: '+esc(r.discontinuidades)+'</p>':'')+
    (Array.isArray(r.hallazgos)&&r.hallazgos.length?'<b style="display:block;margin-top:6px">Por qué</b><ul>'+r.hallazgos.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul>':'')+
    (Array.isArray(r.acciones)&&r.acciones.length?'<b style="display:block;margin-top:6px">Acciones sugeridas</b><ul>'+r.acciones.map(function(h){return '<li>'+esc(h)+'</li>'}).join('')+'</ul>':'')+
-   '<button class="btn ghost sm" type="button" data-act="iaApply" style="margin-top:8px">Usar fragmentación y paralelismo sugeridos</button>'+iaMemBtns('foto')+
+   (dis?'<button class="btn ghost sm" type="button" data-act="iaApply" style="margin-top:8px">Usar fragmentación y paralelismo sugeridos</button>':'')+iaMemBtns('foto')+
    '<p class="note" style="margin:6px 0 0">La IA orienta; la medición en campo manda.'+(ia.cupo?' Consultas de IA este mes: '+esc(ia.usados)+' de '+esc(ia.cupo)+'.':'')+'</p></div>';
 }
 /* memoria de la mina: el equipo confirma o corrige lo que dijo la IA y eso se usa en las siguientes consultas */
