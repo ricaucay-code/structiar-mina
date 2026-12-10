@@ -90,6 +90,22 @@ function espectro(sig,comp){var ks=Object.keys(sig.comps),k=comp&&sig.comps[comp
 /* escala la señal medida a otra carga y distancia con la ley PPV = K (D/√Q)^-β */
 function escala(o){var ds0=(+o.D0||1)/Math.sqrt(+o.Q0||1),ds=(+o.D||1)/Math.sqrt(+o.Q||1);return Math.pow(ds/ds0,-(+o.beta||1.6))}
 
-var API={sintetica:sintetica,parseCSV:parseCSV,preparar:preparar,pico:pico,superponer:superponer,picoRapido:picoRapido,barrido:barrido,espectro:espectro,escala:escala,largo:largo};
+/* onda elemental aplicada a la secuencia de un diseño: cada barreno aporta la señal normalizada escalada a la PPV que da
+   la ley del sitio para su carga a la distancia D (K·(D/√Q)^−β); se suman con los tiempos reales de sus detonadores.
+   Monte Carlo con la dispersión de los retardos (σ = disp % del tiempo nominal). Devuelve PPV nominal, P50, P95 y la traza. */
+function disenoOnda(sig,holes,o){o=o||{};var K=+o.K||1140,beta=+o.beta||1.6,D=Math.max(1,+o.D||30),disp=Math.max(0,+o.disp||0),runs=disp>0?clamp(Math.round(+o.runs||30),5,200):1;
+  var cg=(holes||[]).filter(function(h){return h.kg>0&&h.ms!=null});if(!cg.length)return null;
+  var u=picoRapido(sig,'pvs')||1,esc=cg.map(function(h){return K*Math.pow(D/Math.sqrt(h.kg),-beta)/u}),nx=largo(sig),dt=sig.dt,ks=Object.keys(sig.comps),xs=ks.map(function(k){return sig.comps[k]});
+  var tMax=cg.reduce(function(m,h){return Math.max(m,h.ms)},0)*(1+4*disp/100)+5,L=nx+Math.ceil(tMax/1000/dt)+2,buf=xs.map(function(){return new Float64Array(L)}),g=gaussF(rngF(o.seed||5));
+  function sumar(ts){var t0=Infinity,i,j,h;for(h=0;h<ts.length;h++)if(ts[h]<t0)t0=ts[h];for(j=0;j<buf.length;j++)buf[j].fill(0);var Lu=0;
+    for(h=0;h<ts.length;h++){var sh=Math.max(0,Math.round((ts[h]-t0)/1000/dt));if(sh+nx>L)sh=L-nx;if(sh+nx>Lu)Lu=sh+nx;for(j=0;j<xs.length;j++){var x=xs[j],y=buf[j],e=esc[h];for(i=0;i<nx;i++)y[sh+i]+=e*x[i]}}
+    var best=0,ib=0;for(i=0;i<Lu;i++){var q=0;for(j=0;j<buf.length;j++)q+=buf[j][i]*buf[j][i];if(q>best){best=q;ib=i}}return {pico:Math.sqrt(best),i:ib,L:Lu,t0:t0}}
+  var tn=cg.map(function(h){return h.ms}),nom=sumar(tn);
+  /* traza nominal (vector suma) diezmada a ~600 puntos para el gráfico */
+  var nb=600,st=Math.max(1,Math.ceil(nom.L/nb)),traza=[];for(var b=0;b*st<nom.L;b++){var mx=0;for(var i=b*st;i<Math.min(nom.L,(b+1)*st);i++){var q=0;for(var j=0;j<buf.length;j++)q+=buf[j][i]*buf[j][i];if(q>mx)mx=q}traza.push([(b*st*dt*1000)+nom.t0,Math.sqrt(mx)])}
+  var arr=[];if(runs>1)for(var r=0;r<runs;r++){var ts=tn.map(function(t){return t+g()*t*disp/100});arr.push(sumar(ts).pico)}
+  arr.sort(function(a,b){return a-b});var unico=cg.reduce(function(m,h,k){return Math.max(m,esc[k]*u)},0);
+  return {nom:nom.pico,tPico:nom.t0+nom.i*dt*1000,p50:arr.length?arr[Math.floor(arr.length*0.5)]:nom.pico,p95:arr.length?arr[Math.min(arr.length-1,Math.floor(arr.length*0.95))]:nom.pico,unBarreno:unico,traza:traza,runs:runs,n:cg.length}}
+var API={disenoOnda:disenoOnda,sintetica:sintetica,parseCSV:parseCSV,preparar:preparar,pico:pico,superponer:superponer,picoRapido:picoRapido,barrido:barrido,espectro:espectro,escala:escala,largo:largo};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else{root.SVE=root.SVE||{};root.SVE.ONDA=API}
 })(this);

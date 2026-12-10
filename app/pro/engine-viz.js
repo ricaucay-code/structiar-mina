@@ -19,8 +19,10 @@ function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
 function lerp(a,b,t){return a+(b-a)*t}
 function ramp(stops,t){t=clamp(t,0,1);var n=stops.length-1,i=Math.min(n-1,Math.floor(t*n)),f=t*n-i,a=stops[i],b=stops[i+1];return 'rgb('+Math.round(lerp(a[0],b[0],f))+','+Math.round(lerp(a[1],b[1],f))+','+Math.round(lerp(a[2],b[2],f))+')'}
 var R_CARGA=[[28,16,52],[96,30,110],[176,52,100],[232,104,56],[252,186,60],[252,240,160]],R_FRAG=[[44,123,182],[120,190,200],[250,230,140],[245,150,70],[200,40,40]];
-function dentro(g,x,y){var r=g.W/2;if(y<0||Math.abs(x)>r)return false;if(g.forma==='rect')return y<=g.H;var h=g.H-r;if(y<=h)return true;return Math.hypot(x,y-h)<=r}
-function perfil(g,n){var r=g.W/2,h=g.H-r,P=[[-r,0],[r,0]];if(g.forma==='rect'){P.push([r,g.H],[-r,g.H]);return P}P.push([r,h]);for(var i=1;i<n;i++){var a=PI*i/n;P.push([r*Math.cos(a),h+r*Math.sin(a)])}P.push([-r,h]);return P}
+/* bóveda de cuerda W y flecha f (por defecto W/2, semicírculo), igual que el motor */
+function arco(g){var r=g.W/2,f=+g.flecha>0?Math.min(Math.max(+g.flecha,0.1),r):r,hw=Math.max(0,g.H-f),R=(r*r+f*f)/(2*f);return {r:r,hw:hw,R:R,yc:hw+f-R,a0:Math.asin(Math.min(1,r/R))}}
+function dentro(g,x,y){var r=g.W/2;if(y<0||Math.abs(x)>r)return false;if(g.forma==='rect')return y<=g.H;var a=arco(g);if(y<=a.hw)return true;return Math.hypot(x,y-a.yc)<=a.R}
+function perfil(g,n){var r=g.W/2,P=[[-r,0],[r,0]];if(g.forma==='rect'){P.push([r,g.H],[-r,g.H]);return P}var a=arco(g);P.push([r,a.hw]);for(var i=1;i<n;i++){var b=a.a0-2*a.a0*i/n;P.push([a.R*Math.sin(b),a.yc+a.R*Math.cos(b)])}P.push([-r,a.hw]);return P}
 function rnd(seed){var s=seed>>>0||1;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 /* ---------- malla de cálculo (se guarda por diseño) ---------- */
 var cache={key:null,G:null};
@@ -81,7 +83,7 @@ function frente(cv,R,o){o=o||{};var g=R.d.geom,ctx=cv.getContext('2d'),W=cv.widt
   ctx.save();ctx.translate(X(-g.W/2)-Math.max(12,s*0.22),Y(g.H/2));ctx.rotate(-PI/2);ctx.fillText(g.H.toFixed(2).replace('.',',')+' m',0,0);ctx.restore();
   /* rótulo del instante */
   if(t!=null){var fs=R.holes.filter(function(h,i){return h.kg>0&&fired(i)}),kg=fs.reduce(function(a,h){return a+h.kg},0),last=fs.sort(function(a,b){return b.ms-a.ms})[0],
-      tot=R.holes.filter(function(h){return h.kg>0}).length,txt='t '+Math.round(t)+' ms'+(last?' · P'+last.p+' '+last.g.toLowerCase():'')+' · '+fs.length+'/'+tot+' barrenos · '+kg.toFixed(1).replace('.',',')+' kg';
+      tot=R.holes.filter(function(h){return h.kg>0}).length,txt='t '+Math.round(t)+' ms'+(last?' · #'+last.p+' '+last.g.toLowerCase():'')+' · '+fs.length+'/'+tot+' barrenos · '+kg.toFixed(1).replace('.',',')+' kg';
     ctx.font='600 '+Math.max(11,Math.round(W/48))+'px "IBM Plex Mono",monospace';var tw=ctx.measureText(txt).width+22;ctx.fillStyle='rgba(10,14,18,.85)';ctx.strokeStyle='#E8A23A';ctx.lineWidth=1.5;
     var bx=W/2-tw/2,by=8,bh=Math.max(22,W/34);ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,by,tw,bh,bh/2);else ctx.rect(bx,by,tw,bh);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(txt,W/2,by+bh*0.68)}
   ctx.restore();return G}

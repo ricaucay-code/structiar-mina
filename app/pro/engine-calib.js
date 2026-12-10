@@ -67,7 +67,7 @@ function calibrar(disparos,kpi,objetivo){var filas=[];(disparos||[]).forEach(fun
     predecir:function(f){var r=usados.map(function(F,j){var v=f[F[0]];return v!=null&&isFinite(v)?v:med[j]});var v=modelo.pred(r);return {v:v,lo:v-1.96*rmse,hi:v+1.96*rmse}}}}
 
 /* ---------- 3) perfil medido ---------- */
-function perfilDiseno(g){var W=g.W,H=g.H,pts=[];if(g.forma==='rect')return [[-W/2,0],[-W/2,H],[W/2,H],[W/2,0]];var r=W/2,h=Math.max(0,H-r);pts.push([-r,0],[-r,h]);for(var a=180;a>=0;a-=5)pts.push([r*Math.cos(a*PI/180),h+r*Math.sin(a*PI/180)]);pts.push([r,0]);return pts}
+function perfilDiseno(g){var W=g.W,H=g.H,pts=[];if(g.forma==='rect')return [[-W/2,0],[-W/2,H],[W/2,H],[W/2,0]];var r=W/2,f=+g.flecha>0?Math.min(Math.max(+g.flecha,0.1),r):r,h=Math.max(0,H-f),R=(r*r+f*f)/(2*f),yc=h+f-R,a0=Math.asin(Math.min(1,r/R));pts.push([-r,0],[-r,h]);for(var i=1;i<36;i++){var b=-a0+2*a0*i/36;pts.push([R*Math.sin(b),yc+R*Math.cos(b)])}pts.push([r,h],[r,0]);return pts}
 function areaPoly(p){var s=0;for(var i=0;i<p.length;i++){var a=p[i],b=p[(i+1)%p.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2}
 function dentroPoly(p,x,y){var c=false;for(var i=0,j=p.length-1;i<p.length;j=i++){var xi=p[i][0],yi=p[i][1],xj=p[j][0],yj=p[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/((yj-yi)||1e-12)+xi))c=!c}return c}
 function ejeMedicion(g){return g.forma==='rect'?[0,g.H/2]:[0,Math.max(0.3,g.H-g.W/2)]}

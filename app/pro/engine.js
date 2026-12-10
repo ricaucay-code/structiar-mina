@@ -18,9 +18,9 @@ var CATALOGO=[
  {id:'contorno',nombre:'Explosivo de contorno (baja densidad)',rho:0.85,vod:3000,rws:70,agua:'Buena',pres:'cartucho',cart:[0.875,16],precio:2.8}
 ];
 var SERIES={
- MS:{nombre:'Retardo MS (milisegundos)',t:[0,25,50,75,100,125,150,175,200,250,300,350,400,450,500]},
- LP:{nombre:'Retardo LP (periodo largo)',t:[0,500,800,1100,1400,1700,2000,2300,2700,3100,3500,3900,4400,4900,5400,6000]},
- ELEC:{nombre:'Electrónico (programable)',paso:25}
+ MS:{nombre:'Retardo MS (milisegundos)',pre:'MS',t:[0,25,50,75,100,125,150,175,200,250,300,350,400,450,500,600,700,800,900,1000,1100,1200,1300,1400,1500]},
+ LP:{nombre:'Retardo LP (periodo largo)',pre:'LP',t:[0,500,800,1100,1400,1700,2000,2300,2700,3100,3500,3900,4400,4900,5400,6000,6600,7200,7800,8400,9000,9600,10200,10800,11400,12000]},
+ ELEC:{nombre:'Electrónico (programable)',pre:'E',paso:25}
 };
 var CORTES={
  quemado2:'Quemado por secciones (Holmberg, corte paralelo)',
@@ -31,26 +31,33 @@ var CORTES={
 };
 function defaults(){return {
  nombre:'',labor:'',frente:'',responsable:'',
- geom:{forma:'herradura',W:3.0,H:3.0,L:2.4,eff:90,rumbo:0},
- malla:{auto:true,d:38,B:0.8,E:0.9,taco:0.5,acopl:0.9,contornoPct:50,zapTaco:0.3,sbAbajo:1.25,evCont:0.8},
+ geom:{forma:'herradura',W:3.0,H:3.0,L:2.4,eff:90,rumbo:0,flecha:null,grad:0,effBase:'supuesta'},
+ malla:{auto:true,d:38,B:0.8,E:0.9,taco:0.5,acopl:0.9,contornoPct:50,zapTaco:0.3,sbAbajo:1.25,evCont:0.8,contMod:'recorte',contTipo:'recorte',tuboZap:'no'},
  corte:{tipo:'quemado2',nAliv:2,dAliv:64,dx:0,y:null},
  sequia:'no',
  roca:{rmr:55,ucs:100,estructura:'moderada',dens:2.7,agua:'seco',c:null,cModo:'auto',q:null,st:null,ei:null,vp:null},
  estructuras:[],
- exp:{id:'emul-cart',fondo:null},
- tiempos:{serie:'MS',disp:3},
+ exp:{id:'emul-cart',fondo:null,rho:null,cont:'contorno',zap:'auto',ceboG:null},
+ tiempos:{serie:'MS',disp:3,reserva:5},
  vibr:{dist:30,lim:100,K:1140,beta:1.6},
  costos:{perf:2.2,rima:6,det:3.2,detElec:22,booster:0,linea:15,manoMin:5,manoHH:9.5,mecha:0},
  sismos:[],
- ref:{n:null,kg:null,av:null,espC:null,rws:null}
+ ref:{n:null,kg:null,av:null,espC:null,rws:null},
+ doc:{estado:'borrador',elab:'',rev:'',aprob:'',equipo:''}
 }}
 
 /* ---------- geometría ---------- */
-function area(g){if(g.forma==='rect')return g.W*g.H;var r=g.W/2,h=Math.max(0,g.H-r);return g.W*h+PI*r*r/2}
-function perimetro(g){if(g.forma==='rect')return g.W+2*g.H;var r=g.W/2,h=Math.max(0,g.H-r);return 2*h+PI*r}
+/* bóveda: arco circular de cuerda W y flecha f (f = W/2 es el semicírculo de siempre; f menor = bóveda rebajada).
+   R = (W²/4 + f²)/(2f); el hastial llega hasta H − f y el centro del arco queda en y = H − R. */
+function arco(g){var r=g.W/2,f=+g.flecha>0?clamp(+g.flecha,0.1,r):r,hw=Math.max(0,g.H-f),R=(r*r+f*f)/(2*f);return {r:r,f:f,hw:hw,R:R,yc:hw+f-R,a0:Math.asin(clamp(r/R,0,1))}}
+function area(g){if(g.forma==='rect')return g.W*g.H;var a=arco(g);return g.W*a.hw+a.R*a.R*a.a0-a.r*(a.R-a.f)}
+function perimetro(g){if(g.forma==='rect')return g.W+2*g.H;var a=arco(g);return 2*a.hw+2*a.R*a.a0}
+/* puntos del perfil de diseño (piso, hastiales y bóveda), sentido antihorario desde el piso izquierdo */
+function perfilPts(g,n){n=n||36;var r=g.W/2;if(g.forma==='rect')return [[-r,0],[-r,g.H],[r,g.H],[r,0]];var a=arco(g),P=[[-r,0],[-r,a.hw]];
+  for(var i=1;i<n;i++){var b=-a.a0+2*a.a0*i/n;P.push([a.R*Math.sin(b),a.yc+a.R*Math.cos(b)])}P.push([r,a.hw],[r,0]);return P}
 /* punto dentro del perfil (origen: centro del piso) */
 function dentro(g,x,y,m){m=m||0;var r=g.W/2;if(y<m||Math.abs(x)>r-m)return false;
-  if(g.forma==='rect')return y<=g.H-m;var h=g.H-r;if(y<=h)return true;return Math.hypot(x,y-h)<=r-m}
+  if(g.forma==='rect')return y<=g.H-m;var a=arco(g);if(y<=a.hw)return true;return Math.hypot(x,y-a.yc)<=a.R-m}
 /* reparto uniforme para campo: n tramos iguales sobre una línea de largo len, sin pasar del espaciamiento de diseño sObj.
    El espaciamiento se redondea a múltiplo de 5 cm cuando el sobrante cabe en la tolerancia de los extremos (tol, total);
    si no, a centímetro entero. off = sobrante repartido a cada lado, para que la línea quede centrada.
@@ -63,10 +70,10 @@ function contorno(g,esp,m){var r=g.W/2,pts=[];
   if(g.forma==='rect'){var hw=g.H-m;
     var Rh=repartir(hw-0.3,esp,null,true);for(var i=1;i<=Rh.n;i++){var y=0.3+Rh.s*i;if(i===Rh.n)y=hw;pts.push({x:-(r-m),y:y,z:'tabla'});pts.push({x:r-m,y:y,z:'tabla'})}
     var Rc=repartir(g.W-2*m,esp,null,true);for(var j=1;j<Rc.n;j++)pts.push({x:-(r-m)+Rc.off+Rc.s*j,y:hw,z:'corona'});return pts}
-  var h=g.H-r,rr=r-m;
+  var A0=arco(g),h=A0.hw,rr=r-m,Rr=A0.R-m,al=Math.asin(clamp(rr/Rr,0,1));
   var Rw=repartir(h-0.3,esp,null,true);for(var k=1;k<=Rw.n;k++){var yy=0.3+Rw.s*k;if(yy<h-0.05){pts.push({x:-rr,y:yy,z:'tabla'});pts.push({x:rr,y:yy,z:'tabla'})}}
-  var arc=PI*rr,Ra=repartir(arc,esp,null,true),na=Math.max(2,Ra.n),sa=Ra.n>=2?Ra.s:arc/na,o0=(arc-sa*na)/2;
-  for(var a=0;a<=na;a++){var th=(o0+sa*a)/rr;var x=rr*Math.cos(th),y=h+rr*Math.sin(th);var z=(th<PI*0.22||th>PI*0.78)?'hombro':'corona';pts.push({x:x,y:y,z:z})}
+  var arc=2*al*Rr,Ra=repartir(arc,esp,null,true),na=Math.max(2,Ra.n),sa=Ra.n>=2?Ra.s:arc/na,o0=(arc-sa*na)/2;
+  for(var a=0;a<=na;a++){var b=al-(o0+sa*a)/Rr;var x=Rr*Math.sin(b),y=A0.yc+Rr*Math.cos(b);var z=Math.abs(b)>0.56*al?'hombro':'corona';pts.push({x:x,y:y,z:z})}
   return pts}
 
 /* ---------- roca ---------- */
@@ -82,6 +89,8 @@ function factorA(roca){var rmr=+roca.rmr||50,ucs=+roca.ucs||80;return clamp(0.06
 /* ---------- explosivo ---------- */
 function prod(id,cat){cat=cat||CATALOGO;for(var i=0;i<cat.length;i++)if(cat[i].id===id)return cat[i];return cat[0]}
 function cargaLineal(d,acopl,rho){var dm=d/1000*acopl;return PI/4*dm*dm*rho*1000}
+/* busca un producto por id en el catálogo de la mina y, si no está, en el genérico (nunca cae en otro producto) */
+function prodX(id,cat){var f=function(c){return (c||[]).filter(function(p){return p.id===id})[0]};return f(cat)||f(CATALOGO)||null}
 function cartuchoKg(p){if(!p.cart)return 0;var dm=p.cart[0]*0.0254,lm=p.cart[1]*0.0254;return PI/4*dm*dm*lm*p.rho*1000}
 
 /* ---------- corte ---------- */
@@ -196,7 +205,8 @@ function formulasUsadas(R,d){var g=d.geom,dmm=+d.malla.d,phi=R.phiEq,out=[];func
 
 /* ---------- diseño completo ---------- */
 function num(v,def,a,b){v=+v;return clamp(isFinite(v)&&v!==0?v:def,a,b)}
-function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,ro=d.roca,ex=prod(d.exp.id,cat);
+function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var df0=defaults();['malla','geom','exp','tiempos'].forEach(function(k){d[k]=d[k]||{};Object.keys(df0[k]).forEach(function(j){if(d[k][j]===undefined)d[k][j]=df0[k][j]})});d.doc=d.doc||df0.doc;
+  var g=d.geom,ml=d.malla,ro=d.roca,ex=prod(d.exp.id,cat);if(+d.exp.rho>0&&Math.abs(+d.exp.rho-ex.rho)>1e-6)ex=Object.assign({},ex,{rho:clamp(+d.exp.rho,0.5,1.6),rhoCat:ex.rho});
   g.W=num(g.W,3,1,20);g.H=num(g.H,3,1,20);g.L=num(g.L,2.4,0.3,8);g.eff=num(g.eff,90,10,100);ml.d=num(ml.d,38,20,200);ml.B=num(ml.B,0.8,0.2,5);ml.E=num(ml.E,0.9,0.2,6);ml.acopl=num(ml.acopl,0.9,0.3,1);
   var A=area(g),av=g.L*g.eff/100,vol=A*av,ton=vol*ro.dens,kr=kRoca(ro),dm=ml.d/1000;
   /* tope físico: un cartucho atacado se expande ~12 % en diámetro; no puede llenar un barreno mucho mayor.
@@ -217,7 +227,7 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
   if(d.corte.tipo==='cuna'&&d.corte.y==null){var Vq=cunaV(d);cy=Math.min(Math.max(cy,0.15+0.5*ml.B+0.05+Vq.dy*(Vq.filas-1)/2),Math.max(cy,g.H-0.8))}
   var C=generarCorte(d,cx,cy,{q:q,s:s,c:c}),holes=C.holes.slice();
   // contorno y zapateras
-  var espC=Math.max(0.25,Math.floor(15*dm*20+1e-6)/20);var margen=0.15,evC=Math.min(1.0,Math.max(0.6,+ml.evCont||0.8)),Bc=Math.min(ml.B,espC/evC);
+  var preC=ml.contTipo==='precorte',espC=Math.max(0.25,Math.floor((preC?10:15)*dm*20+1e-6)/20);var margen=0.15,evC=Math.min(1.0,Math.max(0.6,+ml.evCont||0.8)),Bc=Math.min(ml.B,espC/evC);
   contorno(g,espC,margen).forEach(function(p){holes.push({x:p.x,y:p.y,t:'contorno',g:p.z==='tabla'?'Tablas':p.z==='hombro'?'Hombros':'Corona'})});
   var Ef=ml.auto?ml.E:Math.max(0.2,r5(ml.E)),Bf=ml.auto?ml.B:Math.max(0.2,r5(ml.B)),Rz=repartir(g.W-2*margen,Ef);if(Rz.n<1)Rz={n:1,s:g.W-2*margen,off:0};
   for(var i=0;i<=Rz.n;i++)holes.push({x:-(g.W/2-margen)+Rz.off+Rz.s*i,y:0.15,t:'zapatera',g:'Zapateras'});
@@ -256,7 +266,7 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
      equidistantes a E en todo el ancho útil (a un burden de contorno de los hastiales y la corona). B y E van en múltiplos de 5 cm;
      si el ancho no se reparte parejo, el espaciamiento de esa fila queda en centímetro entero. Se omiten los puntos de la zona del
      cuele y los que caen sobre otro barreno. Las filas son las líneas de ayuda para marcar el frente. */
-  function anchoFila(y){var r=g.W/2,rr=r-mInt;if(y<mInt)return 0;if(g.forma==='rect')return y<=g.H-mInt?rr:0;var h=g.H-r;if(y<=h)return rr;var dy=y-h;return dy<rr?Math.sqrt(rr*rr-dy*dy):0}
+  function anchoFila(y){var r=g.W/2,rr=r-mInt;if(y<mInt)return 0;if(g.forma==='rect')return y<=g.H-mInt?rr:0;var A1=arco(g);if(y<=A1.hw)return rr;var dy=y-A1.yc,R2=A1.R-mInt;return dy<R2?Math.min(rr,Math.sqrt(R2*R2-dy*dy)):0}
   if(ml.reparto==='libre'){
   var tCob=(+d.malla.kCob||0.72)*Math.sqrt(ml.B*ml.E),paso=0.05,cand=[],md=[];
     var nArea=0,nCnt=0;for(var cyy=0.15+ml.B*0.55;cyy<g.H;cyy+=paso)for(var cxx=-g.W/2;cxx<=g.W/2;cxx+=paso){if(!dentro(g,cxx,cyy,mInt))continue;if(!enNucleo(cxx,cyy))nArea++;if(!enCuele(cxx,cyy,0.25))nCnt++;if(enCuele(cxx,cyy))continue;cand.push([cxx,cyy])}
@@ -301,28 +311,68 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var g=d.geom,ml=d.malla,
   holes.forEach(function(h){if(h.g==='Hombros'||h.g==='Corona')h.p=per});per++;
   holes.forEach(function(h){if(h.t==='zapatera')h.p=per});per++;
   holes.forEach(function(h){if(h.t==='sequia')h.p=per});
-  // tiempos
-  var serie=SERIES[d.tiempos.serie]||SERIES.MS,maxP=0;
-  holes.forEach(function(h,i){h.id=(h.t==='alivio'?'V':h.t==='arranque'?'A':h.t==='destrozo'?'D':h.t==='contorno'?'C':h.t==='zapatera'?'Z':'S')+(i+1);
-    if(h.t==='alivio')return;maxP=Math.max(maxP,h.p);h.ms=serie.t?(serie.t[Math.min(h.p,serie.t.length-1)]):h.p*serie.paso});
-  // cargas
-  var col=Math.max(0,g.L-ml.taco);
-  holes.forEach(function(h){if(h.t==='alivio'){h.kg=0;return}var len=h.t==='zapatera'?Math.max(0,g.L-ml.zapTaco):col;
-    h.col=len;h.kg=q*len*(h.t==='contorno'?ml.contornoPct/100:1)});
+  holes.forEach(function(h,i){h.id=(h.t==='alivio'?'V':h.t==='arranque'?'A':h.t==='destrozo'?'D':h.t==='contorno'?'C':h.t==='zapatera'?'Z':'S')+(i+1)});
+  /* ---- cargas por grupo ----
+     producción: explosivo de columna. Contorno: recorte con cartuchos desacoplados y espaciados a q ≈ 1,15·90·d² (Holmberg),
+     o a porcentaje de la columna / columna completa si así se elige. Zapateras: con explosivo resistente al agua si el de columna no lo es. */
+  var col=Math.max(0,g.L-ml.taco),catL=cat||CATALOGO,pZ=ex,zAuto=false;
+  if(d.exp.zap==='auto'){if(ex.agua==='Nula'||ex.agua==='Baja'){pZ=prodX('emul-cart',catL);zAuto=true}}else if(d.exp.zap&&d.exp.zap!=='igual')pZ=prodX(d.exp.zap,catL)||ex;
+  if(+d.exp.rho>0&&pZ.id===ex.id)pZ=ex;
+  var acZ=pZ===ex?ml.acopl:(pZ.cart?Math.min(1,pZ.cart[0]*25.4/ml.d*1.12):1),qZ=pZ===ex?q:cargaLineal(ml.d,acZ,pZ.rho);
+  var qMin=90*dm*dm,cM=ml.contMod||'recorte',pC=null,qCont,cC=null;
+  if(cM==='recorte'){pC=prodX(d.exp.cont||'contorno',catL);if(!pC||!pC.cart)pC=prodX('contorno',catL);var kc=cartuchoKg(pC),lc=pC.cart?pC.cart[1]*0.0254:0.4,qT=qMin*1.15,paso=Math.max(lc,kc/qT),nC=Math.max(1,Math.round(col/paso));
+    cC={prod:pC,kgCart:kc,lc:lc,paso:col/nC,n:nC,esp:Math.max(0,nC-1),desac:pC.cart?pC.cart[0]*25.4/ml.d:null,continuo:paso<=lc*1.02};qCont=nC*kc/Math.max(0.1,col)}
+  else qCont=q*(cM==='completa'?1:ml.contornoPct/100);
+  holes.forEach(function(h){if(h.t==='alivio'){h.kg=0;return}
+    if(h.t==='zapatera'){h.col=Math.max(0,g.L-ml.zapTaco);h.kg=qZ*h.col;h.prod=pZ.id;if(pZ.cart){h.cart=Math.max(1,Math.round(h.kg/cartuchoKg(pZ)))}return}
+    h.col=col;if(h.t==='contorno'){h.prod=cC?pC.id:ex.id;if(cC){h.kg=cC.n*cC.kgCart;h.cart=cC.n;h.paso=cC.paso}else h.kg=qCont*col;return}
+    h.kg=q*col;h.prod=ex.id;if(ex.cart)h.cart=Math.max(1,Math.round(h.kg/cartuchoKg(ex)))});
+  /* cebo: con explosivo a granel cada barreno lleva un cebo (booster del peso indicado o un cartucho de emulsión); con cartuchos ceba el primero */
+  var ceboKg=(+d.exp.ceboG>0)?(+d.exp.ceboG)/1000:0,ceboTipo=+d.exp.ceboG>0?'booster':'cartucho';
+  holes.forEach(function(h){if(h.t==='alivio')return;var pp=h.prod===ex.id?ex:(prodX(h.prod,catL)||ex);h.cebo=0;if(pp.pres==='granel'){h.cebo=ceboKg>0?ceboKg:cartuchoKg(prodX('emul-cart',catL));h.kg+=h.cebo}});
+  /* ---- retardos reales ----
+     Cada etapa (sección del cuele, capa de destroza, hastiales, bóveda, zapateras) se reparte en números de la serie:
+     sección 1 del cuele un barreno por número; luego pares simétricos; nunca más kg por número que la carga admisible por la
+     vibración. El contorno sale simultáneo (recorte) salvo que su carga pase el límite. El precorte sale antes que el cuele. */
+  var v0=d.vibr||{},qLim=(v0.K>0&&v0.beta>0&&v0.dist>0&&v0.lim>0)?qAdm(v0.K,v0.beta,v0.dist,v0.lim):1e9,serie=SERIES[d.tiempos.serie]||SERIES.MS,elec=!serie.t;
+  var etapas={};holes.forEach(function(h){if(h.t==='alivio')return;h.etapa=h.p;var k=(preC&&h.t==='contorno')?-1:h.p;(etapas[k]=etapas[k]||[]).push(h)});
+  function par(h){return holes.filter(function(o){return o!==h&&o.etapa===h.etapa&&o.t===h.t&&Math.abs(o.y-h.y)<0.03&&Math.abs((o.x-cx)+(h.x-cx))<0.03})[0]}
+  var nro=0,numeros=[];
+  Object.keys(etapas).map(Number).sort(function(a,b){return a-b}).forEach(function(k){var L0=etapas[k],t0=L0[0].t,maxN,ord;
+    if(t0==='arranque'){ord=L0.slice().sort(function(a,b){return Math.atan2(a.y-cy,a.x-cx)-Math.atan2(b.y-cy,b.x-cx)});maxN=(L0[0].sec===1||elec)?1:2;
+      if(maxN===2){var o2=[];ord.forEach(function(h,i){if(o2.indexOf(h)<0){o2.push(h);var m=ord[(i+2)%ord.length];if(ord.length===4&&o2.indexOf(m)<0)o2.push(m)}});ord=o2}}
+    else if(t0==='contorno'){ord=L0.slice().sort(function(a,b){return a.y-b.y||a.x-b.x});maxN=999}
+    else if(t0==='zapatera'){ord=L0.slice().sort(function(a,b){return Math.abs(a.x-cx)-Math.abs(b.x-cx)||a.x-b.x});maxN=elec?1:2}
+    else{ord=L0.slice().sort(function(a,b){return (a.r||0)-(b.r||0)||a.x-b.x});maxN=elec?1:4}
+    /* agrupa respetando pares simétricos */
+    var grupos=[],cur=[],kgC=0,usados=[];
+    function cerrar(){if(cur.length){grupos.push(cur);cur=[];kgC=0}}
+    if(t0==='zapatera'&&!elec){var cen=ord.filter(function(h){return Math.abs(h.x-cx)<=0.35*g.W});var res0=ord.filter(function(h){return cen.indexOf(h)<0});
+      cen.forEach(function(h){if(cur.length&&(kgC+h.kg>qLim||cur.length>=5))cerrar();cur.push(h);kgC+=h.kg});cerrar();ord=res0}
+    ord.forEach(function(h){if(usados.indexOf(h)>=0)return;var p2=(t0==='arranque'||elec)?null:par(h),bl=p2&&usados.indexOf(p2)<0&&ord.indexOf(p2)>=0?[h,p2]:[h],kb=bl.reduce(function(s2,o){return s2+o.kg},0);
+      if(cur.length&&(cur.length+bl.length>maxN||kgC+kb>qLim))cerrar();bl.forEach(function(o){usados.push(o);cur.push(o)});kgC+=kb});cerrar();
+    if(preC&&k===-1&&grupos.length)grupos.forEach(function(gq){gq.pre=true});
+    grupos.forEach(function(gq,ig){nro++;
+      /* tras el precorte el cuele espera ≥ 100 ms: se saltan números de la serie si hace falta */
+      if(!elec&&k!==-1&&numeros.length&&numeros[numeros.length-1].pre){var tp=serie.t[numeros[numeros.length-1].num]||0;while(nro<serie.t.length-1&&serie.t[nro]-tp<100)nro++}
+      var ms=elec?nro*serie.paso:serie.t[Math.min(nro,serie.t.length-1)];gq.forEach(function(h){h.p=nro;h.nro=nro;h.ms=ms});numeros.push({num:nro,ms:ms,n:gq.length,kg:gq.reduce(function(s2,o){return s2+o.kg},0),pre:!!gq.pre,etapa:k})})});
+  var serieCorta=!elec&&nro>serie.t.length-1;
   var cargados=holes.filter(function(h){return h.t!=='alivio'}),kg=cargados.reduce(function(s,h){return s+h.kg},0);
   var nAl=holes.length-cargados.length;
-  // kg por periodo
+  // kg por número de retardo
   var porP={};cargados.forEach(function(h){porP[h.p]=porP[h.p]||{p:h.p,ms:h.ms,n:0,kg:0,grupos:{}};porP[h.p].n++;porP[h.p].kg+=h.kg;porP[h.p].grupos[h.g]=1});
-  var periodos=Object.keys(porP).map(function(k){var o=porP[k];o.grupo=Object.keys(o.grupos).join(' + ');delete o.grupos;return o}).sort(function(a,b){return a.p-b.p});
+  var periodos=Object.keys(porP).map(function(k){var o=porP[k];o.grupo=Object.keys(o.grupos).join(' + ');delete o.grupos;o.lbl=numLbl(serie,o.p);return o}).sort(function(a,b){return a.p-b.p});
   var res={zonasH:zonasH,cR:CR,c:c,cbar:cbar,cUser:cU!=null,Bmax:Bmax,errP:errP,f:f,d:d,prod:ex,A:A,perim:perimetro(g),av:av,vol:vol,ton:ton,kr:kr,q:q,Bsug:Bsug,corte:C,phiEq:corteAvance(d.corte.dAliv,d.corte.nAliv).phiEq,
     Lmax:corteAvance(d.corte.dAliv,d.corte.nAliv).Lmax,holes:holes,nCarg:cargados.length,nAl:nAl,kg:kg,fc:vol?kg/vol:0,pf:ton?kg/ton:0,
-    perfM:holes.length*g.L,periodos:periodos,cy:cy,cx:cx,nDup:nDup,guias:guias,
+    perfM:holes.length*g.L,periodos:periodos,cy:cy,cx:cx,nDup:nDup,guias:guias,serie:serie,serieCorta:serieCorta,qLim:qLim,numeros:numeros,
+    qCont:qCont,qMin:qMin,contMod:cM,contTipo:preC?'precorte':'recorte',cartCont:cC,prodZap:pZ,qZap:qZ,zapAuto:zAuto,ceboKg:ceboKg,ceboTipo:ceboTipo,arco:g.forma==='rect'?null:arco(g),
     tolerancia:{emb:0.05,desvM:0.03,fondo:errP,txt:'Emboquille ±5 cm de la marca; desviación ≤ 3 cm por metro ('+Math.round(errP*100)+' cm al fondo de '+g.L.toFixed(1).replace('.',',')+' m).'}};
   if(C.cuna)res.Lmax=C.cuna.Lmax;
   res.fcObjANFO=(14/A+0.8)*kr*kr/0.84;res.fcObj=res.fcObjANFO/((ex.rws||100)/100);res.energia=kg*3.7*ex.rws/100;
-  analizar(res);costos(res);return res}
+  res.cat=cat||CATALOGO;analizar(res);costos(res);return res}
 
 /* ---------- análisis ---------- */
+function numLbl(serie,n){return (serie&&serie.pre?serie.pre:'N')+'#'+n}
 function ppv(K,beta,D,Q){return Q>0?K*Math.pow(D/Math.sqrt(Q),-beta):0}
 function qAdm(K,beta,D,lim){return Math.pow(D/Math.pow(lim/K,-1/beta),2)}
 function kgRetardo(holes,ventana,disp,corridas,seed){var cg=holes.filter(function(h){return h.t!=='alivio'});
@@ -341,7 +391,7 @@ function analizar(R){var d=R.d,v=d.vibr,ml=d.malla,g=d.geom;
   R.distMin=Math.sqrt(kr.nom)*Math.pow(v.lim/v.K,-1/v.beta);
   // daño Holmberg–Persson en contorno: radio donde PPV = umbral de rotura
   var GEO=GEOf(),PC=GEO?GEO.ppvCritica(d.roca):null;R.ppvc=PC;
-  var um=PC?PC.ppvc:umbralDano(d.roca.rmr),rot=PC?3*PC.ppvc:um*3,Khp=700,al=0.7,qc=R.q*ml.contornoPct/100,Hc=Math.max(0.3,g.L-ml.taco);
+  var um=PC?PC.ppvc:umbralDano(d.roca.rmr),rot=PC?3*PC.ppvc:um*3,Khp=700,al=0.7,qc=R.qCont,Hc=Math.max(0.3,g.L-ml.taco);
   function hp(r){return Khp*Math.pow(qc/r*2*Math.atan(Hc/(2*r)),al)}
   var lo=0.01,hi=3;for(var i=0;i<50;i++){var mid=(lo+hi)/2;if(hp(mid)>rot)lo=mid;else hi=mid}
   var rRot=lo,margen=0.15,l2=0.01,h2=6;for(var j=0;j<50;j++){var m2=(l2+h2)/2;if(hp(m2)>um)l2=m2;else h2=m2}
@@ -359,7 +409,7 @@ function analizar(R){var d=R.d,v=d.vibr,ml=d.malla,g=d.geom;
   function pas(x){return 1-Math.exp(-0.693*Math.pow(x/X50,n))}
   R.frag={X50:X50,n:n,A:A,P80:X50*Math.pow(Math.log(5)/Math.log(2),1/n),bolones:(1-pas(50))*100,curva:[1,2,5,10,20,50,100].map(function(x){return [x,pas(x)*100]})};
   // cara libre: cada barreno debe tener uno de periodo anterior (o alivio) a ≤ 1.6 B
-  var sinCara=0;R.holes.forEach(function(h){if(h.t==='alivio')return;if(h.t==='arranque'&&(h.sec===1||d.corte.tipo==='cuna')){h.libre=true;return}var lim=Math.max(2.0*ml.B,2.0*ml.E);var ok=R.holes.some(function(o){return o!==h&&(o.t==='alivio'||(o.p!=null&&o.p<h.p))&&Math.hypot(o.x-h.x,o.y-h.y)<=lim});h.libre=ok;if(!ok)sinCara++});R.sinCara=sinCara;
+  var sinCara=0;R.holes.forEach(function(h){if(h.t==='alivio')return;if((h.t==='arranque'&&(h.sec===1||d.corte.tipo==='cuna'))||(h.t==='contorno'&&R.contTipo==='precorte')){h.libre=true;return}var lim=Math.max(2.0*ml.B,2.0*ml.E);var ok=R.holes.some(function(o){return o!==h&&(o.t==='alivio'||(o.p!=null&&o.p<h.p))&&Math.hypot(o.x-h.x,o.y-h.y)<=lim});h.libre=ok;if(!ok)sinCara++});R.sinCara=sinCara;
   // rezaga
   R.rezaga={suelto:R.vol*1.6,ton:R.ton,cuch:Math.ceil(R.ton/6)};
   // energía por zona
@@ -368,7 +418,7 @@ function analizar(R){var d=R.d,v=d.vibr,ml=d.malla,g=d.geom;
   // contorno: relación E/V medida en el diseño y carga lineal contra el mínimo de recorte 90·d²
   var cont=R.holes.filter(function(h){return h.t==='contorno'&&h.g!=='Zapateras'}),inter=R.holes.filter(function(h){return h.t==='destrozo'||h.t==='arranque'});
   var Vs=cont.map(function(h){return inter.reduce(function(m,o){return Math.min(m,Math.hypot(o.x-h.x,o.y-h.y))},99)}).filter(function(v){return v<9}),Vm=Vs.length?Vs.reduce(function(a,b){return a+b},0)/Vs.length:null;
-  var espC2=15*ml.d/1000,qC=R.q*ml.contornoPct/100,qMin=90*Math.pow(ml.d/1000,2);
+  var espC2=(R.contTipo==='precorte'?10:15)*ml.d/1000,qC=R.qCont,qMin=90*Math.pow(ml.d/1000,2);
   R.contorno={E:espC2,V:Vm,EV:Vm?espC2/Vm:null,q:qC,qMin:qMin,ratio:qC/qMin,pctSug:Math.max(5,Math.round(qMin*1.3/R.q*100))};
   // carga específica del cuele: secciones 1 y 2 sobre el volumen de su cuadrante
   var cuS=R.corte&&R.corte.secs&&R.corte.secs.length&&!R.corte.cuna?R.corte.secs[Math.min(1,R.corte.secs.length-1)]:null,kgCu=R.holes.filter(function(h){return h.t==='arranque'&&cuS&&h.sec<=cuS.n}).reduce(function(a,h){return a+h.kg},0);
@@ -383,7 +433,10 @@ function analizar(R){var d=R.d,v=d.vibr,ml=d.malla,g=d.geom;
   var eb=ml.E/ml.B;chk(eb>=1.0&&eb<=1.5,eb>=0.85&&eb<=1.7,'Relación espaciamiento/burden '+r2(eb)+'. Ideal 1.0–1.5.','Acerca espaciamiento y burden.','E');
   var tc=ml.taco/(ml.d/1000);chk(tc>=10&&tc<=22,tc>=7&&tc<=28,'Taco/diámetro '+Math.round(tc)+'×. Ideal 10–22× (evita soplado y bancos).','Ajusta el taco.','taco');
   var dB=(ml.B-R.Bsug)/R.Bsug*100;chk(Math.abs(dB)<=15,Math.abs(dB)<=30,'Burden '+r2(ml.B)+' m contra sugerido '+r2(R.Bsug)+' m ('+(dB>0?'+':'')+Math.round(dB)+' %).','Usa «Aplicar sugerido».','B');
-  var fcLo=R.fcObj*0.7,fcHi=R.fcObj*1.3;chk(R.fc>=fcLo&&R.fc<=fcHi,R.fc>=fcLo*0.85&&R.fc<=fcHi*1.15,'Factor de carga '+r2(R.fc)+' kg/m³. Objetivo para esta roca '+r2(fcLo)+'–'+r2(fcHi)+' kg/m³.','Revisa malla, carga de contorno o explosivo.','fc');
+  /* la banda objetivo se calibró con el contorno al 50 % de la columna de producción: con recorte se compara la carga
+     equivalente (contorno al 50 %) y se informa aparte la real, que es menor */
+  var kgEq=R.cartCont?R.holes.reduce(function(s2,h){return s2+(h.t==='contorno'?0.5*R.q*(h.col||0)+(h.cebo||0):h.kg)},0):R.kg,fcEq=R.vol?kgEq/R.vol:0;R.fcEq=fcEq;
+  var fcLo=R.fcObj*0.7,fcHi=R.fcObj*1.3;chk(fcEq>=fcLo&&fcEq<=fcHi,fcEq>=fcLo*0.85&&fcEq<=fcHi*1.15,(R.cartCont?'Factor de carga equivalente '+r2(fcEq)+' kg/m³ (real con recorte '+r2(R.fc)+' kg/m³)':'Factor de carga '+r2(R.fc)+' kg/m³')+'. Objetivo para esta roca '+r2(fcLo)+'–'+r2(fcHi)+' kg/m³.','Revisa malla, carga de contorno o explosivo.','fc');
   chk(g.eff>=88,g.eff>=80,'Eficiencia de avance esperada '+g.eff+' %. Objetivo ≥ 88 %.','Mejora paralelismo y el corte.','eff');
   chk(R.Lmax>=g.L,R.Lmax>=g.L*0.9,'Avance máximo que permite el corte: '+r2(R.Lmax)+' m ('+(R.corte.cuna?'boca de la cuña en '+r2(g.W)+' m de ancho':'alivio equivalente '+Math.round(R.phiEq*1000)+' mm')+') contra '+r2(g.L)+' m perforados.',R.corte.cuna?'Acorta la perforación o usa un quemado con alivios.':'Agrega o agranda los alivios, o acorta la perforación.','corte');
   chk(sinCara===0,sinCara<=2,sinCara?sinCara+' barrenos sin cara libre cercana.':'Todos los barrenos salen hacia una cara libre.','Revisa la secuencia o la malla.','sec');
@@ -392,15 +445,48 @@ function analizar(R){var d=R.d,v=d.vibr,ml=d.malla,g=d.geom;
   R.estr.forEach(function(e){chk(e.clase!=='desfavorable',e.clase==='regular',e.nombre+' ('+e.dip+'°/'+String(Math.round(e.dd)).padStart(3,'0')+'°): '+(e.clase==='favorable'?'orientación favorable al eje de la labor.':'forma '+Math.round(e.angEje)+'° con el eje → riesgo de sobreexcavación en '+e.zona+'.'),e.clase==='favorable'?'':'Reduce la carga de contorno en '+e.zona+' y acorta el disparo si hay cuñas.','estr')});
   chk(kr.fuera<=2,kr.fuera<=8,'Salidas fuera de secuencia por dispersión de detonadores: '+r2(kr.fuera)+' % de corridas.','Separa más los tiempos entre periodos.','sec');
   chk(R.frag.bolones<=5,R.frag.bolones<=12,'Fragmentación estimada: P80 '+r2(R.frag.P80)+' cm, bolones > 50 cm '+r2(R.frag.bolones)+' %.','Sube energía en el destrozo.','frag');
+  /* ---- validaciones del estándar (errores típicos de las hojas de campo) ---- */
+  var cgV=R.holes.filter(function(h){return h.t!=='alivio'}),sumN=R.periodos.reduce(function(s2,p){return s2+p.n},0),sumKg=cgV.reduce(function(s2,h){return s2+h.kg},0),maxK=R.periodos.reduce(function(m,p){return Math.max(m,p.kg)},0);
+  chk(sumN===cgV.length&&Math.abs(sumKg-R.kg)<0.01,false,'Cuadre del disparo: '+cgV.length+' barrenos cargados = '+cgV.length+' detonadores = '+sumN+' en la tabla de números; explosivo total '+r2(R.kg)+' kg = suma por barreno.','Error interno de cuadre: avisa a soporte.','cuadre');
+  var malL=cgV.filter(function(h){return (h.col||0)+(h.t==='zapatera'?ml.zapTaco:ml.taco)>g.L+0.01});chk(!malL.length,false,malL.length?malL.length+' barrenos con columna + taco mayor que la perforación ('+r2(g.L)+' m).':'Columna + taco = '+r2(g.L)+' m en todos los barrenos (cotas de carguío coherentes).','Revisa el taco o la profundidad.','cuadre');
+  if(R.serieCorta)chk(false,false,'La serie '+R.serie.nombre+' llega hasta el número '+(R.serie.t.length-1)+' y el diseño necesita '+R.periodos[R.periodos.length-1].p+': los últimos barrenos saldrían juntos.','Usa la serie LP, electrónicos o menos barrenos por disparo.','sec');
+  else chk(maxK<=R.qLim+1e-6,true,'Máximo '+r2(maxK)+' kg por número de retardo; admisible por vibración '+r2(R.qLim)+' kg ('+R.periodos.length+' números de '+(R.serie.pre||'')+').','Aumenta los números o baja la carga por barreno.','vib');
+  var pz=R.prodZap;if(pz)chk(!(pz.agua==='Nula'||pz.agua==='Baja'),false,'Zapateras con '+pz.nombre+(pz.agua==='Nula'||pz.agua==='Baja'?': no resiste el agua que se junta en el piso.':' (resiste agua)'+(R.zapAuto?'; se cambió automáticamente porque el explosivo de columna no resiste agua.':'.')),'Usa emulsión encartuchada en zapateras.','zap');
+  if(R.cartCont){var dc=R.cartCont.desac;chk(dc==null||dc<=0.8,dc!=null&&dc<0.95,'Contorno con '+R.cartCont.prod.nombre+': '+R.cartCont.n+' cartuchos por barreno'+(R.cartCont.continuo?' en columna continua':' espaciados cada '+r2(R.cartCont.paso)+' m')+', '+r2(R.qCont)+' kg/m; desacoplamiento '+(dc?r2(dc):'-')+' (Ø cartucho / Ø barreno).',dc>0.8?'El cartucho casi llena el barreno: usa uno más delgado para desacoplar.':'','cont')}
+  else chk(R.contMod!=='completa',true,'Contorno cargado '+(R.contMod==='completa'?'con columna completa':'al '+ml.contornoPct+' % de la columna')+' ('+r2(R.qCont)+' kg/m): no es voladura controlada.','Elige «Recorte con cartuchos desacoplados» en la carga de contorno.','cont');
+  chk(true,true,'Contorno: '+(R.contTipo==='precorte'?'precorte (sale antes que el cuele, espaciamiento 10·Ø)':'recorte (sale al final, después de su fila de ayudas)')+'.','','cont');
+  chk(true,true,'Barrenos paralelos a la gradiente de la labor ('+(+g.grad||0)+' %); arranque y ayudas paralelos entre sí (corte paralelo). Contorno y zapateras con realce de '+r2(R.dano.realce)+' m al fondo.','','grad');
+  chk(true,true,'Eficiencia de avance '+g.eff+' % '+(g.effBase==='medida'?'medida en disparos reales.':'supuesta: el volumen y los factores de carga dependen de ella. Mídela en la pestaña Real.'),'','eff');
+  var dc0=d.doc||{};if(dc0.estado==='aprobado')chk(!!(dc0.elab&&dc0.rev&&dc0.aprob),false,dc0.elab&&dc0.rev&&dc0.aprob?'Documento aprobado por '+dc0.aprob+'.':'Marcado como aprobado sin los tres responsables (elaboró, revisó, aprobó).','Completa los nombres en Documento o vuelve a borrador.','doc');
+  al2.forEach(function(a){a.txt=String(a.txt).replace(/(\d)\.(\d)/g,'$1,$2');a.acc=String(a.acc||'').replace(/(\d)\.(\d)/g,'$1,$2')});
   R.alertas=al2;R.nAvisos=al2.filter(function(a){return a.nivel!=='ok'}).length;
   R.estado=al2.some(function(a){return a.nivel==='error'})?'revisar':R.nAvisos?'ajuste menor':'conforme'}
 
 /* ---------- costos ---------- */
-function costos(R){var c=R.d.costos,ex=R.prod,nC=R.nCarg,nA=R.nAl,L=R.d.geom.L;
-  var it=[['Explosivos','Explosivo '+ex.nombre,R.kg,'kg',ex.precio],['Iniciación','Detonadores no eléctricos',nC,'pza',c.det],
-    ['Iniciación','Boosters / cebos',nC,'pza',c.booster],['Iniciación','Línea de inicio',1,'disparo',c.linea],
+/* lista de materiales del disparo: explosivos por producto, cebadores y accesorios (como la hoja estándar de campo) */
+function materiales(R,cat){var d=R.d,ml=d.malla,catL=cat||CATALOGO,ex=R.prod,porP={},cg=R.holes.filter(function(h){return h.t!=='alivio'});
+  cg.forEach(function(h){var p=h.prod===ex.id?ex:(R.prodZap&&h.prod===R.prodZap.id?R.prodZap:(R.cartCont&&h.prod===R.cartCont.prod.id?R.cartCont.prod:(prodX(h.prod,catL)||ex)));
+    var o=porP[p.id]=porP[p.id]||{prod:p,kg:0,m:0,cart:0,n:0,usos:{}};o.kg+=h.kg-(h.cebo||0);o.m+=h.col||0;o.cart+=h.cart||0;o.n++;o.usos[h.t==='contorno'?'contorno':h.t==='zapatera'?'zapateras':'producción']=1});
+  var exps=Object.keys(porP).map(function(k){var o=porP[k];o.qlin=o.m?o.kg/o.m:0;o.uso=Object.keys(o.usos).join(', ');delete o.usos;if(!o.prod.cart)o.cart=0;return o}).sort(function(a,b){return b.kg-a.kg});
+  var nCeb=cg.filter(function(h){return h.cebo>0}).length,kgCeb=cg.reduce(function(s2,h){return s2+(h.cebo||0)},0);
+  var elec=!R.serie.t,res=Math.ceil(cg.length*(+d.tiempos.reserva>=0?+d.tiempos.reserva:5)/100),mang=MANGUERAS.filter(function(m){return m>=d.geom.L+1})[0]||15;
+  var linea=Math.ceil((2*R.perim+10)/5)*5,esp=cg.reduce(function(s2,h){return s2+(h.t==='contorno'&&h.cart>1&&R.cartCont&&!R.cartCont.continuo?h.cart-1:0)},0),nZ=cg.filter(function(h){return h.t==='zapatera'}).length;
+  var acc=[[elec?'Detonadores electrónicos':'Detonadores no eléctricos ('+(R.serie.pre||'')+', manguera '+String(mang).replace('.',',')+' m)',cg.length,'u'],
+    ['Reserva de detonadores ('+(+d.tiempos.reserva>=0?+d.tiempos.reserva:5)+' %)',res,'u'],
+    [elec?'Equipo de programación y disparo':'Detonador de inicio (fulminante o eléctrico)',1,'u'],
+    [elec?'Cable de conexión':'Línea troncal (cordón detonante o tubo de choque)',linea,'m']];
+  if(esp)acc.push(['Espaciadores de contorno (caña o madera)',esp,'u']);
+  if(ml.tuboZap==='si')acc.push(['Tubos de arrastre (zapateras)',nZ,'u']);
+  if(ml.taco>0)acc.push(['Taco de arcilla',cg.length,'barrenos × '+String(Math.round(ml.taco*100)/100).replace('.',',')+' m']);
+  return {exps:exps,cebos:{n:nCeb,kg:kgCeb,tipo:R.ceboTipo,g:R.ceboKg*1000||cartuchoKg(prodX('emul-cart',catL))*1000},acc:acc,det:cg.length,reserva:res,linea:linea,elec:elec,mang:mang,
+    kgTotal:R.kg}}
+function costos(R){var c=R.d.costos,ex=R.prod,nC=R.nCarg,nA=R.nAl,L=R.d.geom.L,MT=materiales(R,R.cat);R.mat=MT;
+  var it=MT.exps.map(function(o){return ['Explosivos','Explosivo '+o.prod.nombre,o.kg,'kg',o.prod.precio]});
+  if(MT.cebos.n)it.push(['Explosivos',MT.cebos.tipo==='booster'?'Cebos (booster)':'Cartuchos cebo',MT.cebos.n,'pza',MT.cebos.tipo==='booster'?c.booster:MT.cebos.g/1000*prodX('emul-cart',R.cat).precio]);
+  it=it.concat([['Iniciación',MT.elec?'Detonadores electrónicos':'Detonadores no eléctricos (con reserva)',nC+MT.reserva,'pza',MT.elec?c.detElec:c.det],
+    ['Iniciación','Línea de inicio',1,'disparo',c.linea],
     ['Perforación','Perforación de producción',(R.holes.length-nA)*L,'m',c.perf],['Perforación','Rimado de alivios',nA*L,'m',c.rima],
-    ['Mano de obra','Carguío y amarre',nC*c.manoMin/60,'h-h',c.manoHH]];
+    ['Mano de obra','Carguío y amarre',nC*c.manoMin/60,'h-h',c.manoHH]]);
   var tot=0;it.forEach(function(i){i[5]=i[2]*i[4];tot+=i[5]});
   R.costo={items:it,total:tot,porT:R.ton?tot/R.ton:0,porM:R.av?tot/R.av:0,porM3:R.vol?tot/R.vol:0,porKg:R.kg?tot/R.kg:0}}
 function sensibilidad(d,cat){var out=[],b0=disenar(d,cat).d.malla;for(var f=0.7;f<=1.301;f+=0.1){var dd=JSON.parse(JSON.stringify(d));var eb=b0.E/b0.B;dd.malla.auto=false;dd.malla.B=b0.B*f;dd.malla.E=dd.malla.B*eb;
@@ -411,11 +497,12 @@ function comparar(d,cat){cat=cat||CATALOGO;return cat.map(function(p){var dd=JSO
 /* ---------- plan de carga y vale ---------- */
 var MANGUERAS=[2.4,3.0,3.6,4.2,4.8,6.0,7.2,9.0,12,15];
 function planCarga(R){var ex=R.prod,ck=cartuchoKg(ex),gr={};
-  R.holes.forEach(function(h){var k=h.t==='alivio'?'Alivio (vacío)':h.g;gr[k]=gr[k]||{g:k,n:0,kg:0,col:h.col||0,kgB:h.kg||0,per:{}};gr[k].n++;gr[k].kg+=h.kg||0;if(h.p)gr[k].per['P'+h.p]=1});
-  var filas=Object.keys(gr).map(function(k){var o=gr[k];o.per=Object.keys(o.per).join(', ');o.cart=ck&&o.kgB?Math.max(1,Math.round(o.kgB/ck)):0;return o});
+  R.holes.forEach(function(h){var k=h.t==='alivio'?'Alivio (vacío)':h.g;gr[k]=gr[k]||{g:k,t:h.t,n:0,kg:0,col:h.col||0,kgB:h.kg||0,cartB:h.cart||0,prodId:h.prod||'',paso:h.paso||0,cebo:h.cebo||0,per:{},nums:[]};gr[k].n++;gr[k].kg+=h.kg||0;if(h.p&&gr[k].nums.indexOf(h.p)<0)gr[k].nums.push(h.p)});
+  var filas=Object.keys(gr).map(function(k){var o=gr[k];o.nums.sort(function(a,b){return a-b});o.per=o.nums.map(function(n){return numLbl(R.serie,n)}).join(', ');var pp=o.prodId?prodX(o.prodId,R.cat):null;o.prodNom=pp?pp.nombre:'';
+    o.cart=o.cartB||(ck&&o.kgB&&o.prodId===ex.id?Math.max(1,Math.round(o.kgB/ck)):0);o.taco=o.t==='zapatera'?R.d.malla.zapTaco:R.d.malla.taco;return o});
   var totCart=filas.reduce(function(s,o){return s+o.cart*o.n},0);
   var mang=MANGUERAS.filter(function(m){return m>=R.d.geom.L+1})[0]||15;
-  var dets=R.periodos.map(function(p){return {p:p.p,ms:p.ms,n:p.n,mang:mang}});
+  var dets=R.periodos.map(function(p){return {p:p.p,lbl:p.lbl,ms:p.ms,n:p.n,kg:p.kg,mang:mang}});
   return {filas:filas,cartKg:ck,totCart:totCart,kgCart:totCart*ck,mang:mang,dets:dets,cajas:ex.pres==='cartucho'?Math.ceil(totCart*ck/25):Math.ceil(R.kg/25)}}
 
 /* ---------- calibración con datos reales ---------- */
@@ -427,7 +514,7 @@ function ajustarVibracion(lect){var pts=(lect||[]).filter(function(s){return s.p
 function eficienciaReal(disparos){var v=(disparos||[]).filter(function(x){return +x.perf>0&&+x.avance>0}).map(function(x){return x.avance/x.perf*100});
   if(!v.length)return null;var m=v.reduce(function(a,b){return a+b})/v.length;return {media:m,n:v.length}}
 
-var API={kpiDisparo:kpiDisparo,kpiResumen:kpiResumen,KPIS:KPIS,REFS:REFS,formulasUsadas:formulasUsadas,variantesCuele:variantesCuele,revisionLit:revisionLit,cunaV:cunaV,lmaxPhi:lmaxPhi,phiNecesario:phiNecesario,CATALOGO:CATALOGO,SERIES:SERIES,CORTES:CORTES,defaults:defaults,disenar:disenar,sensibilidad:sensibilidad,comparar:comparar,planCarga:planCarga,
+var API={kpiDisparo:kpiDisparo,kpiResumen:kpiResumen,KPIS:KPIS,REFS:REFS,formulasUsadas:formulasUsadas,variantesCuele:variantesCuele,revisionLit:revisionLit,cunaV:cunaV,lmaxPhi:lmaxPhi,phiNecesario:phiNecesario,CATALOGO:CATALOGO,SERIES:SERIES,CORTES:CORTES,defaults:defaults,disenar:disenar,sensibilidad:sensibilidad,comparar:comparar,planCarga:planCarga,materiales:materiales,arco:arco,perfilPts:perfilPts,numLbl:numLbl,area:area,
   area:area,dentro:dentro,ppv:ppv,qAdm:qAdm,ajustarVibracion:ajustarVibracion,eficienciaReal:eficienciaReal,corteAvance:corteAvance,cargaLineal:cargaLineal,cartuchoKg:cartuchoKg,kRoca:kRoca};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.SVE=API;
 })(this);

@@ -91,7 +91,7 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 <header><div class="hrow">
   <a class="brand" href="../" title="Volver a Structiar Mina"><img src="../icons/icon-192.png" alt=""><span><b>STRUCT<i>IAR</i></b><small>Voladura Pro · diseño y QA/QC</small></span></a>
   <span class="save" id="saveSt"></span>
-  <div class="hact"><button class="btn g sm" data-a="nuevo">Nuevo</button><button class="btn g sm" data-a="duplicar">Duplicar</button><button class="btn w" data-a="guardar" id="bGuardar">Guardar</button><button class="btn g sm" data-a="pdf">Reporte PDF</button><button class="btn g sm" data-a="csv">Excel</button><button class="btn g sm" data-a="dxf">DXF</button></div>
+  <div class="hact"><button class="btn g sm" data-a="nuevo">Nuevo</button><button class="btn g sm" data-a="duplicar">Duplicar</button><button class="btn w" data-a="guardar" id="bGuardar">Guardar</button><button class="btn sm" data-a="hoja" id="bHoja">Hoja estándar</button><button class="btn g sm" data-a="pdf">Reporte PDF</button><button class="btn g sm" data-a="csv">Excel</button><button class="btn g sm" data-a="dxf">DXF</button></div>
 </div></header>
 <div id="gate" class="gate" hidden></div>
 <div class="wrap" id="app" hidden>
@@ -126,12 +126,12 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 </div></div>
 <script src="../vendor/supabase-2.118.0.js"></script>
 <script src="config.js?v=20261118c"></script>
-<script src="engine.js?v=20261209a"></script>
+<script src="engine.js?v=20261210s"></script>
 <script src="engine-geo.js?v=20261207b"></script>
 <script src="engine-lh.js?v=20261207b"></script>
-<script src="engine-onda.js?v=20261118c"></script>
-<script src="engine-calib.js?v=20261119a"></script>
-<script src="engine-opt.js?v=20261207a"></script><script src="engine-ciclo.js?v=20261122a"></script><script src="engine-viz.js?v=20261210a"></script>
+<script src="engine-onda.js?v=20261210s"></script>
+<script src="engine-calib.js?v=20261210s"></script>
+<script src="engine-opt.js?v=20261210s"></script><script src="engine-ciclo.js?v=20261122a"></script><script src="engine-viz.js?v=20261210s"></script>
 <script>
 (function(){'use strict';
 var E=window.SVE,C=window.STRUCTIAR_CFG||{},sb=null;try{sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true}})}catch(e){}
@@ -173,9 +173,10 @@ function calc(){var c=sanear(D);R=LHm()?E.LH.disenarLH(c):E.disenar(c,S.cat)}
 var STEPS=[
  {n:'1',t:'Labor y arranque',sum:function(){return f1(D.geom.W)+'×'+f1(D.geom.H)+' m · '+f2(D.geom.L)+' m · Ø'+D.malla.d+' mm · '+(E.CORTES[D.corte.tipo]||'').split(' (')[0].toLowerCase()},k:['B','E','taco','corte','eff'],f:[
   ['sub','Geometría'],['sel','geom.forma','Forma de la sección',[['herradura','Herradura (bóveda)'],['rect','Rectangular']]],
-  ['num','geom.W','Ancho','m',0.1,1.2,12],['num','geom.H','Alto','m',0.1,1.2,12],['num','geom.L','Profundidad de perforación','m',0.1,0.6,6,'Largo del barreno: barra de 4, 6, 8, 12 o 14 pies.'],
-  ['num','geom.eff','Eficiencia de avance esperada','%',1,50,100,'Usa la eficiencia real medida en la pestaña Real.'],
-  ['sub','Malla'],['num','malla.d','Diámetro de barreno','mm',1,25,64],['sel','malla.auto','Burden y espaciamiento',[['true','Automáticos según la roca (Langefors–Holmberg)'],['false','Los escribo yo (mi estándar)']]],['num','malla.B','Burden','m',0.05,0.3,2,null,'bsug'],['num','malla.E','Espaciamiento','m',0.05,0.3,2.4],['num','malla.taco','Taco','m',0.05,0.1,1.5],['num','malla.zapTaco','Taco en zapateras','m',0.05,0,1],
+  ['num','geom.W','Ancho','m',0.1,1.2,12],['num','geom.H','Alto','m',0.1,1.2,12],['num','geom.flecha','Flecha de la bóveda','m',0.05,0.1,6,'Vacío = semicírculo (ancho/2). Menor = bóveda rebajada; el área sale de la sección dibujada.'],
+  ['num','geom.grad','Gradiente de la labor','%',0.5,-20,20,'+ sube, − baja. Los barrenos van paralelos a la gradiente.'],['num','geom.L','Profundidad de perforación','m',0.1,0.6,6,'Largo del barreno: barra de 4, 6, 8, 12 o 14 pies.'],
+  ['num','geom.eff','Eficiencia de avance esperada','%',1,50,100,'Usa la eficiencia real medida en la pestaña Real.'],['sel','geom.effBase','Origen de la eficiencia',[['supuesta','Supuesta (sin medición)'],['medida','Medida en disparos reales']]],
+  ['sub','Malla'],['num','malla.d','Diámetro de barreno','mm',1,25,64],['sel','malla.auto','Burden y espaciamiento',[['true','Automáticos según la roca (Langefors–Holmberg)'],['false','Los escribo yo (mi estándar)']]],['num','malla.B','Burden','m',0.05,0.3,2,null,'bsug'],['num','malla.E','Espaciamiento','m',0.05,0.3,2.4],['num','malla.taco','Taco','m',0.05,0.1,1.5],['num','malla.zapTaco','Taco en zapateras','m',0.05,0,1],['sel','malla.tuboZap','Tubos de arrastre en zapateras',[['no','No'],['si','Sí']]],
   ['sub','Arranque (corte)'],['sel','corte.tipo','Tipo de corte',Object.keys(E.CORTES).map(function(k){return [k,E.CORTES[k]]})],
   ['num','corte.nAliv','Barrenos de alivio (vacíos)','u',1,0,6,'Cara libre del corte. En quemados son obligatorios.'],['num','corte.dAliv','Diámetro de alivio (rimado)','mm',1,38,152],
   ['num','corte.dx','Desplazamiento lateral del corte','m',0.05,-3,3,'Desde el eje (− izquierda, + derecha). También puedes arrastrarlo en el esquema.'],
@@ -193,15 +194,22 @@ var STEPS=[
   ['num','roca.st','Resistencia a tracción σt','MPa',0.1,0.5,40,'Vacío = RCS/10.'],['num','roca.ei','Módulo de Young de la roca intacta','GPa',0.5,2,120,'Vacío = 0,4·RCS.'],
   ['num','roca.vp','Velocidad de onda P medida','m/s',10,500,7000,'Vacío = Barton: 3500 + 1000·log Q.'],
   ['sub','Estructuras'],['num','geom.rumbo','Rumbo de la labor (azimut del eje)','°',1,0,359],['fam']]},
- {n:'3',t:'Explosivo y carga',sum:function(){var p=R&&R.prod;return (p?p.nombre:'')+' · contorno '+D.malla.contornoPct+' %'},k:['fc'],f:[
-  ['exp'],['num','malla.acopl','Acoplamiento (Ø carga / Ø barreno)','',0.05,0.5,1,'Cartucho sin atacar ≈ 0,8–0,85; atacado o granel ≈ 0,95–1.'],['num','malla.contornoPct','Carga de contorno','%',5,10,100,'Porcentaje de la columna normal en tablas y corona. Recorte: carga mínima 90·d² kg/m.'],['num','malla.evCont','Relación E/V del contorno','',0.01,0.6,1,'0,8 Holmberg · 0,67 USBR. Define el burden de la fila vecina.'],['sel','malla.sbAbajo','S/B de la destroza hacia abajo',[['1.25','1,25 (López Jimeno)'],['1.75','1,75 (informe INL/CSM)']]]]},
- {n:'4',t:'Tiempos y secuencia',sum:function(){return (E.SERIES[D.tiempos.serie]||{}).nombre||''},k:['sec'],f:[
-  ['sel','tiempos.serie','Serie de retardos',Object.keys(E.SERIES).map(function(k){return [k,E.SERIES[k].nombre]})],['num','tiempos.disp','Dispersión de los detonadores','± %',0.5,0,10,'Pirotécnicos ≈ 3 %; electrónicos ≈ 0,1 %.']]},
+ {n:'3',t:'Explosivo y carga',sum:function(){var p=R&&R.prod;return (p?p.nombre:'')+' · contorno '+(R&&R.cartCont?(R.contTipo==='precorte'?'precorte':'recorte')+' '+f2(R.qCont)+' kg/m':(D.malla.contMod==='completa'?'columna completa':D.malla.contornoPct+' %'))},k:['fc','cont','zap','cuadre'],f:[
+  ['exp'],['num','exp.rho','Densidad del explosivo cargado','g/cm³',0.01,0.5,1.6,'Vacío = la del catálogo. ANFO con cargador neumático ≈ 0,90–0,95; vertido ≈ 0,80–0,85.'],
+  ['sel','exp.zap','Explosivo en zapateras',[['auto','Automático: emulsión si el de columna no resiste agua'],['igual','El mismo de la columna']].concat(E.CATALOGO.filter(function(p){return p.agua!=='Nula'}).map(function(p){return [p.id,p.nombre]}))],
+  ['sel','malla.contMod','Carga de contorno',[['recorte','Recorte: cartuchos desacoplados (≈ 90·d² kg/m)'],['pct','Porcentaje de la columna'],['completa','Columna completa (sin voladura controlada)']]],
+  ['sel','malla.contTipo','Técnica de contorno',[['recorte','Recorte (sale al final)'],['precorte','Precorte (sale antes del cuele, 10·Ø)']]],
+  ['sel','exp.cont','Cartucho de contorno',E.CATALOGO.filter(function(p){return p.cart}).map(function(p){return [p.id,p.nombre+' '+p.cart[0]+'"×'+p.cart[1]+'"']})],
+  ['num','exp.ceboG','Peso del cebo (booster)','g',5,0,1000,'Vacío = un cartucho de emulsión como cebo en explosivos a granel.'],['num','malla.acopl','Acoplamiento (Ø carga / Ø barreno)','',0.05,0.5,1,'Cartucho sin atacar ≈ 0,8–0,85; atacado o granel ≈ 0,95–1.'],['num','malla.contornoPct','Porcentaje de contorno','%',5,10,100,'Solo si la carga de contorno es «Porcentaje de la columna».'],['num','malla.evCont','Relación E/V del contorno','',0.01,0.6,1,'0,8 Holmberg · 0,67 USBR. Define el burden de la fila vecina.'],['sel','malla.sbAbajo','S/B de la destroza hacia abajo',[['1.25','1,25 (López Jimeno)'],['1.75','1,75 (informe INL/CSM)']]]]},
+ {n:'4',t:'Tiempos y secuencia',sum:function(){return ((E.SERIES[D.tiempos.serie]||{}).nombre||'')+(R&&R.periodos?' · '+R.periodos.length+' números':'')},k:['sec','vib'],f:[
+  ['sel','tiempos.serie','Serie de retardos',Object.keys(E.SERIES).map(function(k){return [k,E.SERIES[k].nombre]})],['num','tiempos.disp','Dispersión de los detonadores','± %',0.5,0,10,'Pirotécnicos ≈ 3 %; electrónicos ≈ 0,1 %.'],['num','tiempos.reserva','Reserva de detonadores','%',1,0,30]]},
  {n:'5',t:'Vibración',sum:function(){return f0(D.vibr.lim)+' mm/s a '+f0(D.vibr.dist)+' m · K '+f0(D.vibr.K)+' β '+f2(D.vibr.beta)},k:['vib'],f:[
   ['num','vibr.dist','Distancia a la estructura a proteger','m',1,5,1000],['num','vibr.lim','Límite de PPV','mm/s',1,2,500],['num','vibr.K','Constante K del sitio','',10,50,5000,'Genérica hasta calibrar con sismógrafo (pestaña Real).'],['num','vibr.beta','Exponente β','',0.05,0.8,2.5]]},
  {n:'6',t:'Precios',sum:function(){return 'USD '+f2(D.costos.perf)+'/m perf · det '+f2(D.costos.det)},k:[],f:[
   ['num','costos.perf','Perforación','USD/m',0.1,0,50],['num','costos.rima','Rimado de alivios','USD/m',0.1,0,80],['num','costos.det','Detonador no eléctrico','USD/u',0.1,0,40],['num','costos.detElec','Detonador electrónico','USD/u',0.5,0,120,'Para comparar esquemas de iniciación.'],['num','costos.booster','Booster / cebo','USD/u',0.1,0,40],
-  ['num','costos.linea','Línea de inicio','USD/disparo',1,0,200],['num','costos.manoMin','Carguío y amarre','min/barreno',0.5,0,30],['num','costos.manoHH','Costo de mano de obra','USD/h-h',0.5,0,80]]}];
+  ['num','costos.linea','Línea de inicio','USD/disparo',1,0,200],['num','costos.manoMin','Carguío y amarre','min/barreno',0.5,0,30],['num','costos.manoHH','Costo de mano de obra','USD/h-h',0.5,0,80]]},
+ {n:'7',t:'Documento',sum:function(){var o=D.doc||{};return ({borrador:'Borrador',revision:'En revisión',aprobado:'Aprobado'}[o.estado]||'Borrador')+(o.aprob?' · '+o.aprob:'')},k:['doc'],f:[
+  ['sel','doc.estado','Estado del estándar',[['borrador','Borrador'],['revision','En revisión'],['aprobado','Aprobado']]],['txt','doc.elab','Elaboró'],['txt','doc.rev','Revisó'],['txt','doc.aprob','Aprobó'],['txt','doc.equipo','Equipo de perforación','Ej.: jumbo de 1 brazo, barra de 14 pies']]}];
 var STEPS_LH=[
  {n:'1',t:'Tajo y niveles',sum:function(){return f1(D.bloque.H)+' m entre niveles · tajo '+f0(D.bloque.largo)+' m · '+((D.estaciones||[]).length>=2?D.estaciones.length+' estaciones de veta':'veta constante')},k:['esp','var'],f:[
   ['sub','Bloque'],['num','bloque.H','Altura entre niveles (piso a piso)','m',0.5,6,60],['num','bloque.largo','Largo del tajo (a lo largo del rumbo)','m',1,5,200],['num','bloque.ley','Ley de la veta','g/t',0.1,0,100],['num','bloque.densMin','Densidad del mineral','t/m³',0.05,1.8,5],['num','bloque.densEst','Densidad del estéril','t/m³',0.05,1.8,5],
@@ -238,16 +246,17 @@ function estEditor(){var F=D.estaciones||[];return '<div style="display:grid;gap
   '<div><button type="button" class="btn g sm" data-a="addEst">+ Agregar estación</button></div></div>'}
 function stepState(st){if(!R)return 'ok';var a=R.alertas.filter(function(x){return st.k.indexOf(x.k)>=0});return a.some(function(x){return x.nivel==='error'})?'error':a.some(function(x){return x.nivel==='aviso'})?'aviso':'ok'}
 var openSteps={'1':true};
-function renderSteps(){document.querySelectorAll('#tipoSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.tipo===(LHm()?'larga':'dev'))});var h=curSteps().map(function(st){return '<details class="step" data-s="'+st.n+'"'+(openSteps[st.n]?' open':'')+'><summary><span class="num">'+st.n+'</span><span><b>'+esc(st.t.toUpperCase())+'</b><small data-sum="'+st.n+'"></small></span><span class="dot '+stepState(st)+'" data-dot="'+st.n+'"></span></summary><div class="fields">'+
+function renderSteps(){var bh=document.getElementById('bHoja');if(bh)bh.hidden=LHm();document.querySelectorAll('#tipoSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.tipo===(LHm()?'larga':'dev'))});var h=curSteps().map(function(st){return '<details class="step" data-s="'+st.n+'"'+(openSteps[st.n]?' open':'')+'><summary><span class="num">'+st.n+'</span><span><b>'+esc(st.t.toUpperCase())+'</b><small data-sum="'+st.n+'"></small></span><span class="dot '+stepState(st)+'" data-dot="'+st.n+'"></span></summary><div class="fields">'+
   st.f.map(function(f){if(f[0]==='sub')return '<div class="sub">'+esc(f[1])+'</div>';
     if(f[0]==='sel')return '<div class="fl"><span>'+esc(f[2])+'</span><select data-p="'+f[1]+'">'+f[3].map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>'}).join('')+'</select></div>';
     if(f[0]==='fam')return famEditor();
+    if(f[0]==='txt')return '<div class="fl" style="grid-template-columns:1fr"><span>'+esc(f[2])+'</span><input type="text" maxlength="80" data-p="'+f[1]+'" placeholder="'+esc(f[3]||'Nombre')+'"></div>';
     if(f[0]==='est')return estEditor();
     if(f[0]==='exp'&&LHm())return '<div class="fl" style="grid-template-columns:1fr"><span>Explosivo de columna</span><select data-p="exp.id">'+E.CATALOGO.filter(function(p){return p.pres==='granel'}).map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.nombre)+' · ρ '+f2(p.rho)+'</option>'}).join('')+'</select></div>';
     if(f[0]==='exp')return '<div class="fl" style="grid-template-columns:1fr"><span>Explosivo de columna</span><select data-p="exp.id">'+S.cat.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.nombre)+' · ρ '+f2(p.rho)+' · RWS '+p.rws+'</option>'}).join('')+'</select></div>';
     return '<div class="fl"><span>'+esc(f[2])+(f[7]?'<em>'+esc(f[7])+'</em>':'')+'</span><span class="u"><input type="number" data-p="'+f[1]+'" step="'+f[4]+'" min="'+f[5]+'" max="'+f[6]+'"><i>'+esc(f[3])+'</i></span>'+(f[8]==='bsug'?'<div class="sug" id="bsug"></div>':'')+'</div>'}).join('')+'</div></details>'}).join('');
   $('#steps').innerHTML=h;fillInputs()}
-function fillInputs(){document.querySelectorAll('[data-p]').forEach(function(el){if(document.activeElement===el)return;var v=get(D,el.dataset.p);
+function fillInputs(){var DF=LHm()?null:E.defaults();document.querySelectorAll('[data-p]').forEach(function(el){if(document.activeElement===el)return;var v=get(D,el.dataset.p);if(v==null&&DF&&el.tagName==='SELECT')v=get(DF,el.dataset.p);
     if(R&&R.d&&/^(malla|perf)\.(B|E)$/.test(el.dataset.p)&&get(R.d,el.dataset.p.split('.')[0]+'.auto')===true)v=get(R.d,el.dataset.p);if(el.dataset.p==='corte.y'&&v==null&&R&&R.cy!=null)v=Math.round(R.cy*100)/100;el.value=v==null?'':String(v)});
   $('#mNombre').value=D.nombre||'';$('#mResp').value=D.responsable||'';
   var fr=Object.keys(S.frentes).map(function(k){return S.frentes[k]}).filter(function(f){return esTajo(f)===LHm()||D.frente===f.id}).sort(function(a,b){return String(a.nombre).localeCompare(b.nombre)});
@@ -302,7 +311,7 @@ function scheme(t){var g=R.d.geom,pad=0.6,Wv=g.W+2*pad,Hv=g.H+2*pad,k=100,sx=fun
       gs+='<line x1="'+sx(-hw)+'" x2="'+sx(hw)+'" y1="'+sy(f.y)+'" y2="'+sy(f.y)+'"/>';gt+='<text x="'+xr+'" y="'+(sy(f.y)-2)+'">'+f.t+' '+f2(f.y)+'</text>'+(f.s?'<text x="'+xr+'" y="'+(sy(f.y)+0.11*k)+'">@'+f2(f.s)+'</text>':'')});
     gt+='<text x="'+sx(0)+'" y="'+(sy(g.H)-0.14*k)+'" text-anchor="middle">contorno @'+f2(G.cont.s)+' m</text>';s+=gs+'</g>'+gt+'</g>'}
   R.holes.forEach(function(h,i){var fill=COL[h.t],r=rad,op=1,lbl='';
-    if(S.modo==='periodo'&&h.t!=='alivio'){fill=PCOL[(h.p-1)%PCOL.length];lbl='P'+h.p}
+    if(S.modo==='periodo'&&h.t!=='alivio'){fill=PCOL[(h.p-1)%PCOL.length];lbl=String(h.p)}
     if(S.modo==='carga'&&h.t!=='alivio'){op=0.35+0.65*(h.kg/maxKg);r=rad*(0.7+0.6*h.kg/maxKg);lbl=f1(h.kg)}
     if(h.g==='Ayudas')fill=S.modo==='tipo'?'var(--c-ayu)':fill;
     var lit=t!=null&&h.ms!=null&&h.ms<=t,fired=lit&&t-h.ms<120;
@@ -337,7 +346,7 @@ function glifo(t,col){var s='<svg width="14" height="14" viewBox="0 0 14 14" ari
 function legend(){if((S.modo==='carga'||S.modo==='frag')&&window.SVE&&SVE.VIZ&&!LHm()){var G=SVE.VIZ.malla(R),cg=S.modo==='carga';
     return '<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-weight:600">'+(cg?'Carga local (kg/m³)':'Tamaño medio X50 por zona (cm, Kuz-Ram)')+'</b><span>'+(cg?'0':f1(G.xmin))+'</span><i style="display:inline-block;width:160px;height:10px;border-radius:5px;background:linear-gradient(90deg,'+(cg?'#1c1034,#601e6e,#b03464,#e86838,#fcba3c,#fcf0a0':'#2c7bb6,#78bec8,#fae68c,#f59646,#c82828')+')"></i><span>'+(cg?f1(G.dmax):f1(G.xmax))+'</span>'+
       (cg?'<span class="mute">promedio en la sección '+f2(G.prom)+' kg/m³ = factor de carga</span>':'<span class="mute">rojo = zonas gruesas, posibles bolones · azul = fino</span>')+'</span>'}
-  if(S.modo==='periodo')return R.periodos.map(function(p){return '<span><i style="background:'+PCOL[(p.p-1)%PCOL.length]+'"></i>P'+p.p+' · '+f0(p.ms)+' ms</span>'}).join('');
+  if(S.modo==='periodo')return R.periodos.map(function(p){return '<span><i style="background:'+PCOL[(p.p-1)%PCOL.length]+'"></i>'+esc(p.lbl||('#'+p.p))+' · '+f0(p.ms)+' ms</span>'}).join('');
   var c={},L=[];R.holes.forEach(function(h){var k=h.t==='alivio'?'Alivio':h.g;c[k]=(c[k]||0)+1});
   var nc=(c.Tablas||0)+(c.Hombros||0)+(c.Corona||0);if(nc){c.Contorno=nc;c.__con=['Tablas','Hombros','Corona'].filter(function(k){return c[k]}).map(function(k){return k.toLowerCase()+' '+c[k]}).join(', ')}
   [['Arranque','var(--c-arr)','arranque'],['Ayudas','var(--c-ayu)','ayudas'],['Destrozo','var(--c-des)','destrozo'],['Contorno','var(--c-con)','contorno'],['Zapateras','var(--c-zap)','zapatera'],['Sequía','var(--c-seq)','arranque'],['Alivio','','alivio']].forEach(function(x){if(c[x[0]])L.push('<span>'+glifo(x[2],x[1])+(x[0]==='Ayudas'?'Ayudas del corte':x[0])+' ('+c[x[0]]+(x[0]==='Contorno'&&c.__con?': '+c.__con:'')+')</span>')});
@@ -460,7 +469,7 @@ function vDiseno(){var g=R.d.geom,est=R.estado==='conforme'?'ok':R.estado==='rev
   h+='<div class="panel"><div class="ph"><h3>Alertas QA/QC</h3><small class="mute">Cada alerta indica qué ajustar</small></div><div class="alerts">'+R.alertas.slice().sort(function(a,b){var o={error:0,aviso:1,ok:2};return o[a.nivel]-o[b.nivel]}).map(function(a){return '<div class="al"><span class="pill '+a.nivel+'">'+(a.nivel==='ok'?'OK':a.nivel==='aviso'?'AVISO':'REVISAR')+'</span><span>'+esc(a.txt)+'</span>'+(a.nivel!=='ok'&&a.acc?'<small>→ '+esc(a.acc)+'</small>':'')+'</div>'}).join('')+'</div></div>';
   h+=estrPanel();
   h+='<div class="panel"><div class="ph"><h3>Secuencia de salida</h3><small class="mute">'+f1(R.kgRet.nom)+' kg por retardo (ventana 8 ms) · P95 '+f1(R.kgRet.p95)+' kg con dispersión</small></div><div class="tbl"><table><thead><tr><th>Periodo</th><th>Grupo</th><th class="n">Barrenos</th><th class="n">Salida</th><th class="n">kg</th></tr></thead><tbody>'+
-   R.periodos.map(function(p){return '<tr><td><span class="pill" style="background:'+PCOL[(p.p-1)%PCOL.length]+';color:#111">P'+p.p+'</span></td><td>'+esc(p.grupo)+'</td><td class="n">'+p.n+'</td><td class="n">'+f0(p.ms)+' ms</td><td class="n">'+f1(p.kg)+'</td></tr>'}).join('')+
+   R.periodos.map(function(p){return '<tr><td><span class="pill" style="background:'+PCOL[(p.p-1)%PCOL.length]+';color:#111">'+esc(p.lbl||('#'+p.p))+'</span></td><td>'+esc(p.grupo)+'</td><td class="n">'+p.n+'</td><td class="n">'+f0(p.ms)+' ms</td><td class="n">'+f1(p.kg)+'</td></tr>'}).join('')+
    '<tr class="sum"><td>Total</td><td></td><td class="n">'+R.nCarg+'</td><td class="n">'+f0(R.periodos.length?R.periodos[R.periodos.length-1].ms:0)+' ms</td><td class="n">'+f1(R.kg)+'</td></tr></tbody></table></div><p class="note">Orden: corte → ayudas y destrozo desde el corte hacia afuera → tablas → hombros y corona → zapateras al final para levantar la pila.</p></div>';
   // análisis
   var dists=[5,10,20,50,100,200,500],v=D.vibr;
@@ -489,7 +498,7 @@ function vDiseno(){var g=R.d.geom,est=R.estado==='conforme'?'ok':R.estado==='rev
    '<div>Supuestos que debes calibrar: constantes de vibración, umbral de daño, factor de roca de Kuz-Ram y precios. Todo lo demás sale de tu captura.</div></div></div>';
   $('#t-diseno').innerHTML=h;bindScheme();panelRecUpd();vizDraw(S.sim?S.sim.t:null)}
 function holeInfo(){if(S.sel==null||!R.holes[S.sel])return 'Toca un barreno para ver sus datos.';var h=R.holes[S.sel];
-  return esc(h.id+' · '+h.g+(h.p?' · P'+h.p+' ('+f0(h.ms)+' ms)':'')+' · x '+f2(h.x)+' y '+f2(h.y)+' m'+(h.kg?' · '+f2(h.kg)+' kg · columna '+f2(h.col)+' m':' · vacío')+(h.libre===false?' · SIN CARA LIBRE':''))}
+  return esc(h.id+' · '+h.g+(h.p?' · '+E.numLbl(R.serie,h.p)+' ('+f0(h.ms)+' ms)':'')+' · x '+f2(h.x)+' y '+f2(h.y)+' m'+(h.kg?' · '+f2(h.kg)+' kg · columna '+f2(h.col)+' m':' · vacío')+(h.libre===false?' · SIN CARA LIBRE':''))}
 function bindScheme(){var svg=$('#svgS');if(!svg)return;var drag=false;
   function toM(ev){var pt=svg.createSVGPoint();var e=ev.touches?ev.touches[0]:ev;pt.x=e.clientX;pt.y=e.clientY;var p=pt.matrixTransform(svg.getScreenCTM().inverse());var g=R.d.geom,pad=0.6;return {x:p.x/100-g.W/2-pad,y:g.H+pad-p.y/100}}
   svg.addEventListener('pointerdown',function(ev){if(ev.target.id==='cutH'){drag=true;svg.setPointerCapture(ev.pointerId);ev.preventDefault();return}var g=ev.target.closest('[data-h]');if(g){S.sel=+g.dataset.h;$('#hinfo').textContent=holeInfo();redrawScheme()}});
@@ -521,7 +530,7 @@ function vCarga(){var c=R.costo,P=E.planCarga(R);
   h+='<div class="panel" id="vale"><div class="ph"><h3>Vale de salida del polvorín</h3><span class="mute" style="font-size:12.5px">'+esc(D.nombre||'Diseño sin nombre')+' · '+new Date().toLocaleDateString('es-EC')+'</span></div><div class="tbl"><table><thead><tr><th>Material</th><th>Descripción</th><th class="n">Cantidad</th><th>Presentación</th></tr></thead><tbody>'+
    '<tr><td>Explosivo</td><td>'+esc(R.prod.nombre)+'</td><td class="n">'+f1(P.cartKg?P.kgCart:R.kg)+' kg</td><td>'+(P.totCart?P.totCart+' cartuchos · ':'')+P.cajas+' caja(s) de 25 kg</td></tr>'+
    (D.costos.booster?'<tr><td>Iniciación</td><td>Booster / cebo</td><td class="n">'+R.nCarg+' u</td><td></td></tr>':'')+
-   P.dets.map(function(x){return '<tr><td>Iniciación</td><td>Detonador N° '+x.p+' · '+f0(x.ms)+' ms</td><td class="n">'+x.n+' u</td><td>manguera '+f1(x.mang)+' m</td></tr>'}).join('')+
+   P.dets.map(function(x){return '<tr><td>Iniciación</td><td>Detonador '+esc(x.lbl||('N° '+x.p))+' · '+f0(x.ms)+' ms</td><td class="n">'+x.n+' u</td><td>manguera '+f1(x.mang)+' m</td></tr>'}).join('')+
    '<tr><td>Iniciación</td><td>Línea de inicio (mecha de seguridad, fulminante, cordón o conectores)</td><td class="n">1 juego</td><td></td></tr></tbody></table></div><p class="note">'+R.nCarg+' detonadores para '+R.nCarg+' barrenos cargados. Manguera = barreno + 1 m, al largo comercial. Agrega la reserva que exija el procedimiento del polvorín.</p></div>';
   h+=panelCiclo();$('#t-carga').innerHTML=h;cicCalc()}
 
@@ -903,7 +912,7 @@ document.addEventListener('click',function(e){var tp=e.target.closest('[data-tip
   else if(act==='reset'){if(!confirm('¿Volver a los valores iniciales?'))return;var keep={nombre:D.nombre,frente:D.frente,responsable:D.responsable};D=Object.assign(LHm()?E.LH.defaultsLH():E.defaults(),keep);renderSteps();changed(true)}
   else if(act==='nuevo'){if(S.dirty&&!confirm('Hay cambios sin guardar. ¿Empezar un diseño nuevo?'))return;D=LHm()?E.LH.defaultsLH():E.defaults();S.id=null;S.dirty=false;S.tab='diseno';renderAll()}
   else if(act==='duplicar'){S.id=null;D.nombre=(D.nombre||'Diseño')+' (copia)';S.dirty=true;renderAll();toast('Copia lista: pulsa Guardar para conservarla')}
-  else if(act==='guardar'){guardar()}else if(act==='pdf'){pdf()}else if(act==='csv'){csv()}
+  else if(act==='guardar'){guardar()}else if(act==='pdf'){pdf()}else if(act==='hoja'){pdfEstandar()}else if(act==='csv'){csv()}
   else if(act==='imprimir'){window.print()}
   else if(act==='abrir'){var x=S.disenos[id];if(!x)return;if(S.dirty&&!confirm('Hay cambios sin guardar. ¿Abrir otro diseño?'))return;var dd=mallaPrevia(JSON.parse(JSON.stringify(x.design||{})));D=Object.assign(dd.tipo==='larga'?E.LH.defaultsLH():E.defaults(),dd);S.id=id;S.dirty=false;S.tab='diseno';stopSim();S.sim=null;renderSteps();renderAll();window.scrollTo(0,0)}
   else if(act==='plantilla'){var p=PLANT[+a.dataset.i];if(S.dirty&&!confirm('Hay cambios sin guardar. ¿Usar la plantilla?'))return;var nd=p.lh?E.LH.defaultsLH():E.defaults();Object.keys(p.d).forEach(function(k){nd[k]=Object.assign({},nd[k],p.d[k])});nd.nombre=p.n;D=nd;S.id=null;S.dirty=true;S.tab='diseno';stopSim();S.sim=null;renderSteps();renderAll();window.scrollTo(0,0)}
@@ -967,11 +976,11 @@ function dxf(){var o=['0','SECTION','2','ENTITIES'];function capa(l){return Stri
   function line(l,x1,y1,x2,y2){o.push('0','LINE','8',capa(l),'10',x1.toFixed(4),'20',y1.toFixed(4),'30','0','11',x2.toFixed(4),'21',y2.toFixed(4),'31','0')}
   function circ(l,x,y,r){o.push('0','CIRCLE','8',capa(l),'10',x.toFixed(4),'20',y.toFixed(4),'30','0','40',r.toFixed(4))}
   function text(l,x,y,h,t){o.push('0','TEXT','8',capa(l),'10',x.toFixed(4),'20',y.toFixed(4),'30','0','40',h.toFixed(3),'1',String(t).replace(/[^\x20-\x7E]/g,''))}
-  function perfil(g,ox,oy,l){var W=g.W,H=g.H,pts=[];if(g.forma==='rect')pts=[[-W/2,0],[-W/2,H],[W/2,H],[W/2,0]];else{var r=W/2,h=Math.max(0,H-r);pts.push([-r,0],[-r,h]);for(var a=180;a>=0;a-=6)pts.push([r*Math.cos(a*Math.PI/180),h+r*Math.sin(a*Math.PI/180)]);pts.push([r,0])}
+  function perfil(g,ox,oy,l){var pts=E.perfilPts(g,40);
     pts.push(pts[0]);for(var i=1;i<pts.length;i++)line(l,ox+pts[i-1][0],oy+pts[i-1][1],ox+pts[i][0],oy+pts[i][1])}
   if(LHm()){var b=D.bloque;R.A.holes.forEach(function(h){line('Taladros',h.x0,h.y0,h.x1,h.y1);circ('Collares',h.x0,h.y0,D.perf.d/2000);text('Etiquetas',h.x1+0.05,h.y1+0.05,0.15,h.id+' '+h.len.toFixed(1)+'m')});
     if(R.Z&&R.Z.hw){var y0=R.Z.y0||0,y1=y0+(R.Z.banco||b.H);line('Veta',R.Z.fw(y0),y0,R.Z.fw(y1),y1);line('Veta',R.Z.hw(y0),y0,R.Z.hw(y1),y1)}}
-  else{perfil(D.geom,0,0,'Perfil');R.holes.forEach(function(h){var r=(h.t==='alivio'?D.corte.dAliv:D.malla.d)/2000;circ(h.g,h.x,h.y,Math.max(r,0.01));text('Etiquetas',h.x+0.05,h.y+0.05,0.06,h.id+(h.p?' P'+h.p:''))})}
+  else{perfil(D.geom,0,0,'Perfil');R.holes.forEach(function(h){var r=(h.t==='alivio'?D.corte.dAliv:D.malla.d)/2000;circ(h.g,h.x,h.y,Math.max(r,0.01));text('Etiquetas',h.x+0.05,h.y+0.05,0.06,h.id+(h.p?' '+E.numLbl(R.serie,h.p):''))})}
   text('Titulo',0,-0.4,0.12,'Structiar Voladura Pro - '+(D.nombre||'diseno'));o.push('0','ENDSEC','0','EOF');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.join('\r\n')],{type:'application/dxf'}));a.download=(LHm()?'Anillo-':'Frente-')+(D.nombre||'diseno').replace(/[^\w\-]+/g,'-').slice(0,40)+'.dxf';document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500);toast('Plano DXF descargado')}
 function dlText(name,txt){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
@@ -991,6 +1000,154 @@ async function pdfLH(){toast('Preparando el reporte…');var J;try{J=await loadJ
   h2('Costos');R.costo.items.forEach(function(i){row([i[1],f1(i[2])+' '+i[3],f2(i[4]),f2(i[5])+' USD'],[80,35,25,40])});row(['Total del disparo','','',f2(R.costo.total)+' USD'],[80,35,25,40],true);
   y+=4;y=pdfFirmas(doc,y,M,W,need);pdfPie(doc,M,W,'Estimaciones con métodos públicos (Langefors, Mathews, Clark y Pakalnis, distancia escalada). Calibrar con datos de la mina. Structiar Voladura Pro.',MT.cod);
   doc.save('Tajo-'+T(D.nombre||'diseno').replace(/[^\w\-]+/g,'-').slice(0,40)+'.pdf');toast('Reporte descargado')}
+/* Hoja estándar de perforación y voladura (A3 apaisado, 3 hojas): 1) plano acotado, perfil, arranque, carguío por grupo,
+   tablas de perforación, barrenos, explosivos y accesorios, indicadores y cajetín; 2) secuencia de iniciación con el número
+   de cada barreno y la tabla de detonadores; 3) análisis: onda elemental sobre la secuencia real, vibración, daño y QA/QC. */
+async function pdfEstandar(){if(LHm())return pdfLH();toast('Preparando la hoja estándar…');var J;try{J=await loadJsPDF()}catch(e){toast('No se pudo cargar el generador de PDF');return}
+  var doc=new J({unit:'mm',format:'a3',orientation:'landscape'}),PW=420,PH=297,M=10,d=R.d,g=d.geom,ml=d.malla,MT=pdfMeta(),MAT=R.mat||E.materiales(R,S.cat),P=E.planCarga(R),dc=d.doc||{},serie=R.serie||{};
+  var INK=[15,30,43],MUTE=[100,112,124],LINE=[150,160,170],ACC=[14,140,134];
+  var COL={arranque:[224,123,34],destrozo:[22,160,154],contorno:[47,111,214],zapatera:[138,79,209],sequia:[120,120,120]};
+  var aprobado=dc.estado==='aprobado'&&dc.elab&&dc.rev&&dc.aprob,estTxt=aprobado?'APROBADO':dc.estado==='revision'?'EN REVISIÓN':'BORRADOR'+(dc.estado==='aprobado'?' (faltan firmas)':'');
+  function c(a){doc.setTextColor(a[0],a[1],a[2])}
+  function tx(s,x,y,o){o=o||{};doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(o.s||7.5);c(o.c||INK);doc.text(T(s),x,y,{align:o.a||'left',angle:o.ang||0})}
+  function caja(x,y,w,h,t){doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.25);doc.rect(x,y,w,h);if(t){doc.setFillColor(236,242,244);doc.rect(x,y,w,5.2,'F');doc.rect(x,y,w,5.2);tx(t,x+2,y+3.7,{b:true,s:7.8})}}
+  /* tabla: ws en mm; filas con [texto...]; la primera fila como encabezado si hd */
+  function tabla(x,y,ws,filas,hd,rh){rh=rh||4.4;filas.forEach(function(f,i){var xx=x,b=(hd&&i===0)||f.b;if(b&&hd&&i===0){doc.setFillColor(246,248,249);doc.rect(x,y,ws.reduce(function(a,v){return a+v},0),rh,'F')}
+      (f.cells||f).forEach(function(v,j){var al=j>0&&/^[-−]?[\d.,]+( |$)|^[\d.,]+$/.test(String(v))?'right':'left';var s=T(v);var mw=ws[j]-1.6;doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(7.2);while(s.length>2&&doc.getTextWidth(s)>mw)s=s.slice(0,-1);
+        tx(s,al==='right'?xx+ws[j]-0.8:xx+0.8,y+rh-1.2,{b:b,s:7.2,a:al});xx+=ws[j]});
+      doc.setDrawColor(215,221,226);doc.setLineWidth(0.15);doc.line(x,y+rh,x+ws.reduce(function(a,v){return a+v},0),y+rh);y+=rh});return y}
+  function cota(x1,y1,x2,y2,t,off,vert){doc.setDrawColor(90,100,110);doc.setLineWidth(0.18);doc.line(x1,y1,x2,y2);[[x1,y1],[x2,y2]].forEach(function(p){if(vert)doc.line(p[0]-1,p[1],p[0]+1,p[1]);else doc.line(p[0],p[1]-1,p[0],p[1]+1)});
+    if(vert)tx(t,x1+(off||-1.2),(y1+y2)/2,{s:6.8,a:'center',ang:90,c:[60,70,80]});else tx(t,(x1+x2)/2,y1+(off||-1.2),{s:6.8,a:'center',c:[60,70,80]})}
+  function holeCol(h){return h.t==='alivio'?null:(COL[h.t]||[90,90,90])}
+  function m2(v){return f2(v)}
+  /* plano frontal a escala normalizada; devuelve transformaciones */
+  function plano(bx,by,bw,bh,o){o=o||{};var dens=[10,15,20,25,30,40,50,60,75,100,125,150,200,250],den=dens.filter(function(n){return g.W*1000/n<=bw-44&&g.H*1000/n<=bh-(o.lbl?22:34)})[0]||300,k=1000/den;
+    var ox=bx+bw/2-(o.dx||0),oy=by+bh-(o.lbl?12:24),X=function(x){return ox+x*k},Y=function(y){return oy-y*k},pts=E.perfilPts(g,72);
+    doc.setFillColor(250,246,238);doc.setDrawColor(70,60,50);doc.setLineWidth(0.5);doc.lines(pts.slice(1).map(function(p,i){return [(p[0]-pts[i][0])*k,-(p[1]-pts[i][1])*k]}).concat([[(pts[0][0]-pts[pts.length-1][0])*k,-(pts[0][1]-pts[pts.length-1][1])*k]]),X(pts[0][0]),Y(pts[0][1]),[1,1],'FD',true);
+    doc.setLineWidth(0.15);doc.setDrawColor(200,90,200);doc.setLineDashPattern([2,1.2],0);doc.line(X(0),Y(0)+3,X(0),Y(g.H)-3);doc.setDrawColor(200,170,90);doc.line(X(-g.W/2)-2,Y(R.cy),X(g.W/2)+2,Y(R.cy));doc.setLineDashPattern([],0);
+    tx('Eje',X(0)+1,Y(g.H)-1.5,{s:6.5,c:[170,70,170]});
+    R.holes.forEach(function(h){var cc=holeCol(h);if(!cc){doc.setDrawColor(40,40,40);doc.setLineWidth(0.3);doc.circle(X(h.x),Y(h.y),Math.max(1.0,d.corte.dAliv/2000*k),'S');return}
+      doc.setFillColor(cc[0],cc[1],cc[2]);doc.setDrawColor(30,30,30);doc.setLineWidth(0.12);doc.circle(X(h.x),Y(h.y),o.r||1.05,'FD');if(o.lbl){var l=o.lbl(h);if(l)tx(l,X(h.x)+(h.x>=R.cx?1.6:-1.6),Y(h.y)-1.4,{s:o.ls||6.6,b:true,a:h.x>=R.cx?'left':'right',c:[20,20,20]})}});
+    return {k:k,den:den,X:X,Y:Y,ox:ox,oy:oy}}
+  function cajetin(nHoja,titulo,escala){var y=PH-M-24,x=M,w=PW-2*M;doc.setDrawColor(INK[0],INK[1],INK[2]);doc.setLineWidth(0.4);doc.rect(x,y,w,24);
+    doc.setFillColor(14,34,51);doc.rect(x,y,62,24,'F');tx('STRUCTIAR',x+4,y+9,{b:true,s:12,c:[255,255,255]});tx('Voladura Pro',x+4,y+14.5,{s:8.5,c:[53,198,190]});tx((S.mina&&S.mina.nombre)||'',x+4,y+20,{s:7,c:[200,215,222]});
+    tx('ESTÁNDAR DE PERFORACIÓN Y VOLADURA EN DESARROLLO',x+66,y+5.5,{b:true,s:9});tx(titulo,x+66,y+10.5,{s:8});
+    var cols=[['Elaboró',dc.elab],['Revisó',dc.rev],['Aprobó',dc.aprob]],cw=36;cols.forEach(function(cl,i){var cx0=x+66+i*cw;doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.2);doc.rect(cx0,y+13,cw,11);tx(cl[0]+':',cx0+1.5,y+16.2,{s:6.5,c:MUTE});tx(cl[1]||'',cx0+1.5,y+20,{s:7.5,b:true});tx('Firma:',cx0+1.5,y+23,{s:5.8,c:MUTE})});
+    var gx=x+66+3*cw+4,cel=[['Estado',estTxt],['Código',MT.cod],['Revisión',MT.rev?String(MT.rev):'sin guardar'],['Fecha',MT.fecha],['Escala',escala||'-'],['Hoja',nHoja+' de 3']],cw2=(x+w-gx)/3;
+    cel.forEach(function(cl,i){var cx0=gx+(i%3)*cw2,cy0=y+(i<3?0:12);doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.rect(cx0,cy0,cw2,12);tx(cl[0],cx0+1.5,cy0+3.6,{s:6.3,c:MUTE});tx(cl[1],cx0+1.5,cy0+9,{s:8.5,b:true,c:i===0&&!aprobado?[180,90,20]:INK})});
+    if(!aprobado){doc.saveGraphicsState&&doc.saveGraphicsState();try{doc.setGState(new doc.GState({opacity:0.07}))}catch(e){}tx('BORRADOR',PW/2,PH/2+20,{b:true,s:110,a:'center',ang:18,c:[120,120,120]});try{doc.setGState(new doc.GState({opacity:1}))}catch(e){}doc.restoreGraphicsState&&doc.restoreGraphicsState()}}
+  function cab(t){tx(t,M,M+5,{b:true,s:15});tx(T(D.nombre||'Diseño de voladura')+' · Sección '+m2(g.W)+' × '+m2(g.H)+' m · Roca RMR '+d.roca.rmr+' · '+(MT.fr?'Frente '+MT.fr:'Sin frente asignado'),M,M+10.5,{s:8.5,c:MUTE});
+    doc.setDrawColor(ACC[0],ACC[1],ACC[2]);doc.setLineWidth(0.6);doc.line(M,M+12.5,PW-M,M+12.5)}
+  var grupoN={Arranque:0,Ayudas:0,Destrozo:0,Contorno:0,Zapateras:0,Sequía:0};R.holes.forEach(function(h){if(h.t==='alivio')return;var k=h.t==='contorno'?'Contorno':h.g==='Ayudas'?'Ayudas':h.g==='Arranque'?'Arranque':h.t==='zapatera'?'Zapateras':h.t==='sequia'?'Sequía':'Destrozo';grupoN[k]++});
+  var cont=R.contTipo==='precorte'?'Precorte':'Recorte';
+
+  /* ================= HOJA 1 ================= */
+  cab('Diseño de perforación y carga');
+  var top=M+15,bxW=196,bxH=166;caja(M,top,bxW,bxH,'Vista frontal (desde el frente)');
+  var F=plano(M,top+5,bxW,bxH-5,{});
+  /* cotas generales */
+  var A0=R.arco||{hw:g.H},xl=F.X(-g.W/2),xr=F.X(g.W/2),yf=F.Y(0);
+  cota(xl,yf+9,xr,yf+9,m2(g.W)+' m',-1.2);
+  cota(xl-9,yf,xl-9,F.Y(g.H),m2(g.H)+' m',-1.4,true);
+  if(g.forma!=='rect')cota(xr+5,yf,xr+5,F.Y(A0.hw),'hastial '+m2(A0.hw),3.2,true);
+  cota(xl-4,yf,xl-4,F.Y(R.cy),'cuele '+m2(R.cy),-1.4,true);
+  /* espaciamiento de zapateras */
+  var zs=R.holes.filter(function(h){return h.t==='zapatera'}).sort(function(a,b){return a.x-b.x});for(var i=1;i<zs.length;i++)tx(m2(zs[i].x-zs[i-1].x),(F.X(zs[i].x)+F.X(zs[i-1].x))/2,yf+4.6,{s:6.3,a:'center',c:[60,70,80]});
+  /* filas de destroza */
+  ((R.guias&&R.guias.filas)||[]).forEach(function(fl){tx('F'+fl.k+' '+m2(fl.y)+(fl.s?' @'+m2(fl.s):''),xr+(g.forma==='rect'?3:12),F.Y(fl.y)+1,{s:6.2,c:[150,110,30]})});
+  var cs=R.holes.filter(function(h){return h.t==='contorno'});tx(cont+' @ '+m2(R.guias&&R.guias.cont?R.guias.cont.s:0)+' m · '+cs.length+' barrenos',F.X(0),F.Y(g.H)-4,{s:6.8,a:'center',b:true,c:[47,111,214]});
+  /* leyenda */
+  var ly=top+bxH-4.5,lx=M+3;[['Arranque',COL.arranque],['Destrozo / ayudas',COL.destrozo],[cont,COL.contorno],['Zapateras',COL.zapatera],['Alivio (vacío)',null]].forEach(function(l){if(l[1]){doc.setFillColor(l[1][0],l[1][1],l[1][2]);doc.circle(lx+1.2,ly-0.9,1.1,'F')}else{doc.setDrawColor(40);doc.circle(lx+1.2,ly-0.9,1.1,'S')}tx(l[0],lx+3.4,ly,{s:6.6});lx+=doc.getTextWidth(T(l[0]))+9});
+  tx('Escala 1:'+F.den+' (A3 al 100 %) · cotas en metros',M+bxW-3,ly,{s:6.6,a:'right',c:MUTE});
+
+  /* perfil lateral */
+  var px=M+bxW+4,pw=106,ph=80;caja(px,top,pw,ph,'Perfil · gradiente '+(+g.grad||0)+' %');
+  var kL=Math.min((pw-26)/(g.L+0.6),(ph-22)/(g.H+0.6)),x0=px+12,y0=top+ph-9,PX=function(v){return x0+v*kL},PY=function(v){return y0-v*kL},rl=R.dano&&R.dano.realce||0.1;
+  doc.setDrawColor(70,60,50);doc.setLineWidth(0.4);doc.line(PX(0),PY(-0.1),PX(0),PY(g.H+0.1));tx('Frente',PX(0)-1,PY(g.H+0.25),{s:6,a:'center',c:MUTE});
+  doc.setLineWidth(0.25);doc.setDrawColor(120,110,100);doc.line(PX(-0.4),PY(0),PX(g.L+0.4),PY(0));doc.line(PX(-0.4),PY(g.H),PX(g.L+0.4),PY(g.H));
+  var filasY=[0.15].concat(((R.guias&&R.guias.filas)||[]).map(function(f){return f.y})).concat([g.H-0.15]);
+  filasY.forEach(function(yv,i){var top0=i===filasY.length-1,bot=i===0,cc=top0?COL.contorno:bot?COL.zapatera:COL.destrozo,dy=top0?rl:bot?-rl:0;doc.setDrawColor(cc[0],cc[1],cc[2]);doc.setLineWidth(0.55);doc.line(PX(0),PY(yv),PX(g.L),PY(yv+dy))});
+  doc.setDrawColor(COL.arranque[0],COL.arranque[1],COL.arranque[2]);doc.line(PX(0),PY(R.cy+0.12),PX(g.L),PY(R.cy+0.12));if(R.nAl){doc.setDrawColor(40,160,60);doc.setLineWidth(1.0);doc.line(PX(0),PY(R.cy),PX(g.L),PY(R.cy))}
+  cota(PX(0),y0+5,PX(g.L),y0+5,'L = '+m2(g.L)+' m',-1.2);tx('realce '+m2(rl)+' m',PX(g.L)+1.5,PY(g.H+rl)+1,{s:6,c:[47,111,214]});tx('realce '+m2(rl)+' m',PX(g.L)+1.5,PY(0.15-rl)+1,{s:6,c:[138,79,209]});
+  tx('Barrenos paralelos a la gradiente; alivios y arranque paralelos (verde: alivio).',px+2,top+ph-1.8,{s:5.8,c:MUTE});
+
+  /* detalle del arranque */
+  var ay=top+ph+3,ah=bxH-ph-3;caja(px,ay,pw,ah,'Detalle del arranque');
+  var cut=R.holes.filter(function(h){return h.t==='arranque'||h.t==='alivio'}),rmx=cut.reduce(function(m,h){return Math.max(m,Math.hypot(h.x-R.cx,h.y-R.cy))},0.3)+0.15,kc=Math.min((pw-14)/(2*rmx),(ah-16)/(2*rmx)),denC=[5,10,15,20,25,30,40,50].filter(function(n){return 1000/n<=kc})[0]||60;kc=1000/denC;
+  var acx=px+pw/2,acy=ay+5+(ah-5)/2,CX=function(x){return acx+(x-R.cx)*kc},CY=function(y){return acy-(y-R.cy)*kc};
+  ((R.corte&&R.corte.secs)||[]).forEach(function(sc){if(R.corte.cuna)return;var hs=R.holes.filter(function(h){return h.t==='arranque'&&h.sec===sc.n});if(hs.length<3)return;hs=hs.slice().sort(function(a,b){return Math.atan2(a.y-R.cy,a.x-R.cx)-Math.atan2(b.y-R.cy,b.x-R.cx)});
+    doc.setDrawColor(200,90,40);doc.setLineWidth(0.2);doc.setLineDashPattern([1.5,1],0);hs.forEach(function(h,i){var n=hs[(i+1)%hs.length];doc.line(CX(h.x),CY(h.y),CX(n.x),CY(n.y))});doc.setLineDashPattern([],0);
+    var h0=hs[0];tx('S'+sc.n+' · '+m2(sc.dist),CX(h0.x)+1.6,CY(h0.y)-1.4,{s:6,c:[150,70,20]})});
+  cut.forEach(function(h){if(h.t==='alivio'){doc.setDrawColor(30,120,40);doc.setFillColor(150,215,150);doc.setLineWidth(0.25);doc.circle(CX(h.x),CY(h.y),d.corte.dAliv/2000*kc,'FD')}else{doc.setFillColor(COL.arranque[0],COL.arranque[1],COL.arranque[2]);doc.circle(CX(h.x),CY(h.y),Math.max(0.8,ml.d/2000*kc),'F')}});
+  tx((R.corte&&R.corte.cuna?'Cuña en V, sin alivios':R.nAl+' alivios Ø'+d.corte.dAliv+' mm (Ø equivalente '+f0(R.phiEq*1000)+' mm)')+' · avance máx. '+m2(R.Lmax)+' m · escala 1:'+denC,px+2,ay+ah-1.8,{s:5.8,c:MUTE});
+
+  /* carguío por grupo */
+  var gy=top+bxH+3,gh=PH-M-24-3-gy,gw=bxW+4+pw;caja(M,gy,gw,gh,'Carguío por grupo (cotas en m; columna + taco = longitud del barreno)');
+  var grupos={};P.filas.forEach(function(f){if(f.g==='Alivio (vacío)')return;var k=f.t==='contorno'?'Contorno':f.g;if(!grupos[k]){grupos[k]=Object.assign({},f,{g:k,n:0,kg:0,sub:[]})}grupos[k].n+=f.n;grupos[k].kg+=f.kg;if(f.t==='contorno')grupos[k].sub.push(f.g.toLowerCase()+' '+f.n)});
+  var GL=Object.keys(grupos).map(function(k){return grupos[k]}),cw=(gw-6)/2,rh=Math.min(19,(gh-7)/Math.ceil(GL.length/2));
+  GL.forEach(function(f,i){var cx0=M+3+(i%2)*cw,cy0=gy+7+Math.floor(i/2)*rh,bl=cw*0.5,bx0=cx0+2,by0=cy0+6,kk=bl/g.L,tac=f.taco||0,colL=f.col||0,pp=f.prodId?(f.prodId===R.prod.id?R.prod:(S.cat||[]).concat(E.CATALOGO).filter(function(p){return p.id===f.prodId})[0]):null;
+    tx(f.g+(f.sub.length?' ('+f.sub.join(', ')+')':'')+' · '+f.n+' barrenos',cx0,cy0+2.2,{b:true,s:7});
+    doc.setDrawColor(60,60,60);doc.setLineWidth(0.25);doc.rect(bx0,by0,bl,3.6);
+    doc.setFillColor(150,110,70);doc.rect(bx0,by0,tac*kk,3.6,'F');
+    var pc=pp&&pp.pres==='granel'?[222,170,214]:f.t==='contorno'?[120,200,220]:[90,200,210];
+    if(f.t==='contorno'&&f.cartB>1&&R.cartCont&&!R.cartCont.continuo){var lcm=R.cartCont.lc*kk;for(var j=0;j<f.cartB;j++){var xx=bx0+bl-(j+1)*(f.paso||colL/f.cartB)*kk;doc.setFillColor(pc[0],pc[1],pc[2]);doc.rect(Math.max(bx0+tac*kk,xx),by0+0.7,Math.min(lcm,bl),2.2,'F')}}
+    else{doc.setFillColor(pc[0],pc[1],pc[2]);doc.rect(bx0+tac*kk,by0,colL*kk,3.6,'F')}
+    doc.setFillColor(240,200,40);doc.rect(bx0+bl-2.2,by0+0.8,1.8,2,'F');doc.setDrawColor(20,20,20);doc.line(bx0-3,by0+1.8,bx0+bl-1.3,by0+1.8);
+    cota(bx0,by0-1.2,bx0+bl,by0-1.2,m2(g.L),-0.6);tx('taco '+m2(tac),bx0,by0+6.6,{s:6,c:[120,80,40]});tx('columna '+m2(colL),Math.max(bx0+tac*kk+2,bx0+15),by0+6.6,{s:6,c:[60,70,80]});
+    var info=(pp?pp.nombre:'')+' · '+m2(f.kgB)+' kg/barreno'+(f.cartB?' · '+f.cartB+' cart.'+(f.t==='contorno'&&R.cartCont&&!R.cartCont.continuo?' c/'+m2(f.paso)+' m':''):' · '+m2(colL?(f.kgB-(f.cebo||0))/colL:0)+' kg/m')+(f.cebo?' + cebo':'');
+    doc.splitTextToSize(T(info),cw-bl-8).slice(0,3).forEach(function(l,k2){tx(l,bx0+bl+3,by0+1+k2*3,{s:6.3})})});
+
+  /* columna derecha: tablas */
+  var tx0=px+pw+4,tw=PW-M-tx0,ty=top;
+  caja(tx0,ty,tw,33,'Perforación');tabla(tx0+1,ty+6,[tw*0.44,tw*0.54],[['Longitud de perforación',m2(g.L)+' m'],['Diámetro de producción',ml.d+' mm'],['Equipo',dc.equipo||'-'],['Gradiente de la labor',(+g.grad||0)+' %'],['Sección / flecha de bóveda',m2(g.W)+' × '+m2(g.H)+(g.forma==='rect'?' rect.':' / '+m2(R.arco?R.arco.f:g.W/2))+' m'],['Realce contorno y zapateras',m2(rl)+' m']],false,4.3);ty+=35;
+  var bfil=[['Grupo','N.','Ø mm']];bfil.push(['Alivio (vacíos, rimados)',R.nAl,d.corte.dAliv]);['Arranque','Ayudas','Destrozo','Contorno','Zapateras','Sequía'].forEach(function(k){if(grupoN[k])bfil.push([k==='Contorno'?cont+' (contorno)':k,grupoN[k],ml.d])});bfil.push({cells:['Total perforados',R.holes.length,''],b:true});bfil.push({cells:['Cargados',R.nCarg,''],b:true});
+  var hB=6+bfil.length*4.3+1;caja(tx0,ty,tw,hB,'Detalle de barrenos');tabla(tx0+1,ty+6,[tw*0.62,tw*0.16,tw*0.2],bfil,true,4.3);ty+=hB+2;
+  var efil=[['Producto','kg/m','m','cart.','kg']];MAT.exps.forEach(function(o){efil.push([o.prod.nombre+' ('+o.uso+')',f2(o.qlin),f1(o.m),o.cart||'-',f1(o.kg)])});
+  if(MAT.cebos.n)efil.push([(MAT.cebos.tipo==='booster'?'Cebo booster ':'Cartucho cebo ')+f0(MAT.cebos.g)+' g','','',MAT.cebos.n,f1(MAT.cebos.kg)]);efil.push({cells:['Total de explosivos','','','',f1(R.kg)],b:true});
+  var hE=6+efil.length*4.3+1;caja(tx0,ty,tw,hE,'Explosivos y cebadores');tabla(tx0+1,ty+6,[tw*0.47,tw*0.12,tw*0.12,tw*0.12,tw*0.15],efil,true,4.3);ty+=hE+2;
+  var afil=[['Accesorio','Cantidad']].concat(MAT.acc.map(function(a){return [a[0],(typeof a[1]==='number'?f0(a[1]):a[1])+' '+a[2]]}));var hA=6+afil.length*4.3+1;caja(tx0,ty,tw,hA,'Accesorios');tabla(tx0+1,ty+6,[tw*0.66,tw*0.32],afil,true,4.3);ty+=hA+2;
+  var maxK=R.periodos.reduce(function(m,p){return Math.max(m,p.kg)},0);
+  var ifil=[['Área de la sección',f2(R.A)+' m²'],['Avance efectivo (L × eficiencia)',f2(R.av)+' m'],['Eficiencia de avance',g.eff+' % ('+(g.effBase==='medida'?'medida':'supuesta')+')'],['Volumen (área × avance)',f2(R.vol)+' m³'],['Densidad de la roca',f2(d.roca.dens)+' t/m³'],['Barrenos cargados',R.nCarg+' u'],['Explosivo total',f1(R.kg)+' kg'],
+    ['Factor de carga',f2(R.fc)+' kg/m³'],['Explosivo por metro de avance',f2(R.av?R.kg/R.av:0)+' kg/m'],['Factor de potencia',f2(R.pf)+' kg/t'],['Perforación específica',f2(R.vol?R.perfM/R.vol:0)+' m/m³'],['Máx. kg por número de retardo',f1(maxK)+' kg'],['PPV a '+f0(d.vibr.dist)+' m (ley del sitio)',f0(R.ppv)+' mm/s']];
+  var hI=Math.max(6+ifil.length*4.3+1,PH-M-24-3-ty);caja(tx0,ty,tw,hI,'Indicadores');tabla(tx0+1,ty+6,[tw*0.62,tw*0.36],ifil,false,4.3);
+  cajetin(1,'Hoja 1 · Diseño de perforación y carga','1:'+F.den);
+
+  /* ================= HOJA 2: secuencia ================= */
+  doc.addPage('a3','landscape');cab('Secuencia de iniciación');
+  var sW=290,sH=PH-M-24-3-top;caja(M,top,sW,sH,'Número de detonador en cada barreno ('+(serie.nombre||'')+')');
+  var nums=R.periodos.map(function(p){return p.p}),pal=function(n){var t=nums.indexOf(n)/Math.max(1,nums.length-1);return [Math.round(30+200*t),Math.round(110+60*Math.sin(t*3.1)),Math.round(200-170*t)]};
+  var F2=plano(M,top+5,sW,sH-5,{r:1.5,ls:8,lbl:function(h){return h.p?String(h.p):''}});
+  R.holes.forEach(function(h){if(!h.p)return;var cc=pal(h.p);doc.setFillColor(cc[0],cc[1],cc[2]);doc.circle(F2.X(h.x),F2.Y(h.y),1.5,'F')});
+  tx('Los números son los de la serie '+(serie.pre||'')+'; los barrenos del mismo número salen juntos. Alivios sin carga (círculos vacíos).',M+3,top+sH-3,{s:6.8,c:MUTE});
+  var sx=M+sW+4,sw=PW-M-sx;var dfil=[['Detonador','Salida ms','Cant.','kg','Grupo']];R.periodos.forEach(function(p){dfil.push([p.lbl,f0(p.ms),p.n,f1(p.kg),p.grupo])});dfil.push({cells:['Total','',R.periodos.reduce(function(a,p){return a+p.n},0),f1(R.kg),''],b:true});
+  var hD=Math.min(6+dfil.length*4.2+1,sH-60);caja(sx,top,sw,hD,'Tabla de detonadores');tabla(sx+1,top+6,[sw*0.2,sw*0.17,sw*0.11,sw*0.14,sw*0.36],dfil,true,4.2);
+  var ry=top+hD+3;caja(sx,ry,sw,52,'Control de la secuencia');tabla(sx+1,ry+6,[sw*0.6,sw*0.38],[['Números de retardo usados',R.periodos.length+(serie.t?' de '+(serie.t.length-1):' (programables)')],['Detonadores (con reserva)',MAT.det+' + '+MAT.reserva],['Máx. kg por número',f1(maxK)+' kg'],['Admisible por vibración',f1(R.qLim)+' kg'],['kg en 8 ms (nominal / P95)',f1(R.kgRet.nom)+' / '+f1(R.kgRet.p95)+' kg'],['Dispersión de detonadores','± '+f1(d.tiempos.disp)+' %'],['Salidas fuera de orden (Monte Carlo)',f1(R.kgRet.fuera)+' %'],['Contorno',cont+(R.contTipo==='precorte'?': sale primero':': sale al final')],['Barrenos sin cara libre',R.sinCara+'']],false,4.3);
+  cajetin(2,'Hoja 2 · Secuencia de iniciación','1:'+F2.den);
+
+  /* ================= HOJA 3: análisis ================= */
+  doc.addPage('a3','landscape');cab('Análisis de vibración, daño y control de calidad');
+  var W1=E.ONDA,sig=null,fuente='';try{if(OD.fuente==='csv'&&OS.raw){sig=W1.preparar(OS.raw,{ini:OD.ini,fin:OD.fin});fuente='señal medida «'+OS.nombre+'»'}else{sig=W1.preparar(W1.sintetica(OD.sint),{});fuente='señal sintética de '+f0(OD.sint.f)+' Hz (carga una señal medida en la pestaña Onda elemental)'}}catch(e){sig=null}
+  var on=sig?W1.disenoOnda(sig,R.holes,{K:d.vibr.K,beta:d.vibr.beta,D:d.vibr.dist,disp:d.tiempos.disp,runs:40}):null;
+  var aw=250,ah2=112;caja(M,top,aw,ah2,'Onda elemental sobre la secuencia del diseño (vector suma a '+f0(d.vibr.dist)+' m)');
+  if(on&&on.traza.length){var gx0=M+16,gy0=top+ah2-14,gw2=aw-24,gh2=ah2-26,tm0=on.traza[0][0],tm1=on.traza[on.traza.length-1][0],vm0=Math.max(on.nom,d.vibr.lim)*1.08,stp=[5,10,20,25,50,100,200,250,500].filter(function(v){return vm0/v<=6})[0]||1000,vm=Math.ceil(vm0/stp)*stp,GX=function(t){return gx0+(t-tm0)/Math.max(1,tm1-tm0)*gw2},GY=function(v){return gy0-v/vm*gh2};
+    doc.setDrawColor(200);doc.setLineWidth(0.15);for(var q=0;q<=vm/stp;q++){var vv=stp*q;doc.line(gx0,GY(vv),gx0+gw2,GY(vv));tx(f0(vv),gx0-1.5,GY(vv)+1,{s:6,a:'right',c:MUTE})}
+    for(var q2=0;q2<=5;q2++){var tt=tm0+(tm1-tm0)*q2/5;tx(f0(tt)+' ms',GX(tt),gy0+4,{s:6,a:'center',c:MUTE})}
+    doc.setDrawColor(200,40,40);doc.setLineDashPattern([2,1.2],0);doc.line(gx0,GY(d.vibr.lim),gx0+gw2,GY(d.vibr.lim));doc.setLineDashPattern([],0);tx('Límite '+f0(d.vibr.lim)+' mm/s',gx0+gw2,GY(d.vibr.lim)-1,{s:6.3,a:'right',c:[200,40,40]});
+    doc.setDrawColor(14,140,134);doc.setLineWidth(0.3);for(var q3=1;q3<on.traza.length;q3++)doc.line(GX(on.traza[q3-1][0]),GY(on.traza[q3-1][1]),GX(on.traza[q3][0]),GY(on.traza[q3][1]));
+    tx('mm/s',gx0-1,top+8.5,{s:6,a:'right',c:MUTE});tx('Fuente: '+fuente,M+3,top+ah2-2,{s:6.3,c:MUTE})}
+  else tx('No se pudo calcular la onda elemental.',M+4,top+14,{s:8});
+  var vx=M+aw+4,vw=PW-M-vx;caja(vx,top,vw,ah2,'Vibración');
+  tabla(vx+1,top+6,[vw*0.64,vw*0.34],[['Ley del sitio','K '+f0(d.vibr.K)+' · beta '+f2(d.vibr.beta)],['Distancia a la estructura',f0(d.vibr.dist)+' m'],['Límite de PPV',f0(d.vibr.lim)+' mm/s'],['Carga admisible por retardo',f1(R.qLim)+' kg'],['PPV por ley (kg en 8 ms)',f0(R.ppv)+' mm/s'],['PPV por ley (P95 dispersión)',f0(R.ppv95)+' mm/s'],['Distancia mínima al límite',f0(R.distMin)+' m'],
+    ['Onda elemental · un barreno',on?f0(on.unBarreno)+' mm/s':'-'],['Onda elemental · sin dispersión',on?f0(on.nom)+' mm/s':'-'],['Onda elemental · P50',on?f0(on.p50)+' mm/s':'-'],['Onda elemental · P95',on?f0(on.p95)+' mm/s':'-'],['Estado',on?(on.p95<=d.vibr.lim?'Cumple el límite (P95)':'SUPERA el límite (P95)'):(R.ppv<=d.vibr.lim?'Cumple':'Supera')],['Corridas Monte Carlo',on?on.runs+'':'-']],false,4.4);
+  tx('Sin dispersión los barrenos del mismo número suman en fase (peor caso).',vx+2,top+ah2-2,{s:5.8,c:MUTE});
+  var dy2=top+ah2+3,dh2=PH-M-24-3-dy2,dw=126;caja(M,dy2,dw,dh2,'Daño, sobreexcavación y fragmentación');
+  tabla(M+1,dy2+6,[dw*0.62,dw*0.36],[['Carga lineal del contorno',f2(R.qCont)+' kg/m'],['Mínimo de recorte 90·d²',f2(R.qMin)+' kg/m'],['Técnica de contorno',cont],['E/V del contorno',R.contorno&&R.contorno.EV?f2(R.contorno.EV):'-'],['Radio de daño (Holmberg-Persson)',f2(R.dano.rDano)+' m'],['Sobreexcavación por daño',f2(R.dano.sobre)+' m'],['Sobreexcavación con realce',f1(R.dano.obPct)+' %'],['Fragmentación X50 / P80',f1(R.frag.X50)+' / '+f1(R.frag.P80)+' cm'],['Bolones > 50 cm',f1(R.frag.bolones)+' %'],['Avance máximo del corte',f2(R.Lmax)+' m'],['Factor de carga objetivo',f2(R.fcObj)+' kg/m³'],['Costo del disparo',f0(R.costo.total)+' USD · '+f0(R.costo.porM)+' USD/m']],false,4.4);
+  var qx=M+dw+4,qw=PW-M-qx;caja(qx,dy2,qw,dh2,'Control de calidad del estándar (QA/QC)');var qy=dy2+9;
+  R.alertas.slice().sort(function(a,b){var o={error:0,aviso:1,ok:2};return o[a.nivel]-o[b.nivel]}).forEach(function(a){if(qy>dy2+dh2-3)return;var col=a.nivel==='error'?[190,40,40]:a.nivel==='aviso'?[190,120,20]:[30,130,80],tg=a.nivel==='error'?'REVISAR':a.nivel==='aviso'?'AVISO':'OK';
+    tx(tg,qx+2,qy,{b:true,s:6.6,c:col});doc.splitTextToSize(T(a.txt+(a.nivel!=='ok'&&a.acc?' Acción: '+a.acc:'')),qw-22).slice(0,2).forEach(function(l,k){if(qy+k*3.3<=dy2+dh2-2)tx(l,qx+18,qy+k*3.3,{s:6.6})});qy+=a.txt.length+(a.acc||'').length>qw*1.9?7:3.9});
+  cajetin(3,'Hoja 3 · Análisis','-');
+  doc.setProperties({title:'Estándar de perforación y voladura '+T(D.nombre||''),creator:'Structiar Voladura Pro'});
+  doc.save('Estandar-'+T(D.nombre||'diseno').replace(/[^\w\-]+/g,'-').slice(0,40)+'.pdf');toast('Hoja estándar descargada')}
 async function pdf(){if(LHm())return pdfLH();toast('Preparando el reporte…');var J;try{J=await loadJsPDF()}catch(e){toast('No se pudo cargar el generador de PDF');return}
   if(S.tab!=='diseno'){S.tab='diseno';renderAll()}var png=await svgPng($('#svgS'),1400,true);
   var doc=new J({unit:'mm',format:'a4'}),W=210,M=14,y=0;
@@ -1006,12 +1163,12 @@ async function pdf(){if(LHm())return pdfLH();toast('Preparando el reporte…');v
     var LG=[['Arranque',[224,123,34]],['Destrozo',[22,160,154]],['Contorno',[47,111,214]],['Zapateras',[138,79,209]],['Alivio (vacío)',null]],lx=M;doc.setFontSize(7.8);doc.setFont('helvetica','normal');
     LG.forEach(function(l){if(l[1]){doc.setFillColor(l[1][0],l[1][1],l[1][2]);doc.circle(lx+1.5,y-1,1.5,'F')}else{doc.setDrawColor(40);doc.circle(lx+1.5,y-1,1.5,'S')}doc.text(T(l[0]),lx+4.5,y);lx+=doc.getTextWidth(T(l[0]))+10});y+=4.5;
     doc.setTextColor(90,107,120);doc.text(T('Vista desde el frente. Cotas de la sección en metros; cada barreno lleva su número (ver tabla de carguío por barreno).'),M,y);doc.setTextColor(15,30,43);y+=6}
-  h2('Secuencia');row(['Periodo','Grupo','Barrenos','Salida','kg'],[18,90,22,25,20],true);R.periodos.forEach(function(p){row(['P'+p.p,p.grupo,p.n,f0(p.ms)+' ms',f1(p.kg)],[18,90,22,25,20])});
+  h2('Secuencia');row(['Detonador','Grupo','Barrenos','Salida','kg'],[22,86,22,25,20],true);R.periodos.forEach(function(p){row([p.lbl,p.grupo,p.n,f0(p.ms)+' ms',f1(p.kg)],[22,86,22,25,20])});
   h2('Alertas QA/QC');R.alertas.forEach(function(a){var t=(a.nivel==='ok'?'[OK] ':a.nivel==='aviso'?'[AVISO] ':'[REVISAR] ')+a.txt;doc.splitTextToSize(T(t),W-2*M).forEach(function(l){need(5);doc.setFont('helvetica',a.nivel==='ok'?'normal':'bold');doc.setFontSize(8.8);doc.text(l,M,y);y+=4.4})});
   var P=E.planCarga(R);h2('Plan de carga');row(['Grupo','N','Columna m','Cartuchos','kg/barr.','kg total'],[50,14,24,24,24,24],true);P.filas.forEach(function(f){row([f.g,f.n,f.kgB?f2(f.col):'-',f.cart||'-',f2(f.kgB),f1(f.kg)],[50,14,24,24,24,24])});
   h2('Costos');R.costo.items.forEach(function(i){row([i[1],f1(i[2])+' '+i[3],f2(i[4]),f2(i[5])+' USD'],[80,35,25,40])});row(['Total del disparo','','',f2(R.costo.total)+' USD'],[80,35,25,40],true);
-  h2('Carguío por barreno');var wb=[16,36,20,20,16,22,24,22];row(['N.','Grupo','x m','y m','Per.','Salida ms','Columna m','kg'],wb,true);
-  R.holes.forEach(function(h){row([h.id,h.g||h.t,f2(h.x),f2(h.y),h.p?'P'+h.p:'-',h.ms==null?'-':f0(h.ms),h.t==='alivio'?'vacío':f2(h.col||0),h.t==='alivio'?'-':f2(h.kg||0)],wb)});
+  h2('Carguío por barreno');var wb=[16,36,20,20,16,22,24,22];row(['N.','Grupo','x m','y m','Detonador','Salida ms','Columna m','kg'],wb,true);
+  R.holes.forEach(function(h){row([h.id,h.g||h.t,f2(h.x),f2(h.y),h.p?E.numLbl(R.serie,h.p):'-',h.ms==null?'-':f0(h.ms),h.t==='alivio'?'vacío':f2(h.col||0),h.t==='alivio'?'-':f2(h.kg||0)],wb)});
   y+=4;y=pdfFirmas(doc,y,M,W,need);
   pdfPie(doc,M,W,'Estimaciones de ingeniería con métodos públicos (Holmberg, Langefors, Holmberg-Persson, Kuz-Ram). Calibrar con datos de la mina. Structiar Voladura Pro.',MT.cod);
   var name='Voladura-'+T(D.nombre||'diseno').replace(/[^\w\-]+/g,'-').slice(0,40)+'.pdf';doc.save(name);toast('Reporte descargado')}

@@ -24,7 +24,7 @@ function mapaPPV(R,o){o=o||{};var d=R.d,g=d.geom,E=E0(),K=+o.K||700,al=+o.alfa||
   pts.forEach(function(p){if(!p[3]&&p[2]>=fac*umb){var m=distPerfil(g,p[0],p[1],dentro);if(m>maxFuera)maxFuera=m}});
   var per=perimetro(g);return {pts:pts,dx:dx,nx:nx,ny:ny,umbral:umb,factor:fac,K:K,alfa:al,beta:be,areaDanoFuera:fuera,espesorMedio:per?fuera/per:0,profMax:maxFuera}}
 function distPerfil(g,x,y,dentro){for(var r=0.02;r<1.5;r+=0.02){for(var a=0;a<360;a+=20){var t=a*PI/180;if(dentro(g,x+r*Math.cos(t),y+r*Math.sin(t),0))return r}}return 1.5}
-function perimetro(g){if(g.forma==='rect')return g.W+2*g.H;var r=g.W/2,h=Math.max(0,g.H-r);return 2*h+PI*r}
+function perimetro(g){if(g.forma==='rect')return g.W+2*g.H;var r=g.W/2,f=+g.flecha>0?Math.min(Math.max(+g.flecha,0.1),r):r,h=Math.max(0,g.H-f),R=(r*r+f*f)/(2*f);return 2*h+2*R*Math.asin(Math.min(1,r/R))}
 
 /* ---------- 2) esquemas de iniciación ---------- */
 function rng(seed){var s=seed>>>0||1;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296}}
