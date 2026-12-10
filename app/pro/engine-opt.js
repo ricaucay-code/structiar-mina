@@ -62,6 +62,23 @@ function cambios(a,b){var o=[];if(a.malla.contornoPct!==b.malla.contornoPct)o.pu
   if(Math.abs(a.malla.B-b.malla.B)>0.001)o.push({k:'B',n:'Burden',a:a.malla.B+' m',b:b.malla.B+' m',v:b.malla.B});
   if(Math.abs(a.malla.E-b.malla.E)>0.001)o.push({k:'E',n:'Espaciamiento',a:a.malla.E+' m',b:b.malla.E+' m',v:b.malla.E});return o}
 
-var API={mapaPPV:mapaPPV,hpPunto:hpPunto,esquemas:esquemas,recomendar:recomendar};
+/* ---------- 4) modelo de la mina y optimización completa (la usan Pro y la app: un solo cálculo) ---------- */
+/* modelo que aprende de los disparos registrados con ficha: sobreexcavación y eficiencia previstas */
+function modeloMina(disparos,frente,geomDe){var C=root.SVE&&root.SVE.CAL,E=E0();if(!C||!E||!E.kpiDisparo)return null;var todos=(disparos||[]).filter(function(x){return x&&x.dis}),fr=frente?todos.filter(function(x){return x.frente===frente}):[],base=fr.length>=8?fr:todos;
+  var kp=base.map(function(x){return E.kpiDisparo(x,geomDe(x))});return {alcance:base===fr&&fr.length?'frente':'mina',n:base.length,sobre:C.calibrar(base,kp,'sobre'),eff:C.calibrar(base,kp,'eff')}}
+function predDe(M){if(!M||!M.sobre.ok&&!M.eff.ok)return null;var f=function(dd,r){var x={L:dd.geom.L,B:+dd.malla.B,E:+dd.malla.E,contRatio:r.contorno&&r.contorno.ratio,EV:r.contorno&&r.contorno.EV,rmr:+dd.roca.rmr,fc:r.fc,kgm3:r.fc,phi:r.phiEq};
+  return {sobre:M.sobre.ok?M.sobre.predecir(x):null,eff:M.eff.ok?M.eff.predecir(x):null,n:M.sobre.n||M.eff.n}};f.n=M.n;f.alcance=M.alcance;return f}
+/* reglas de ingeniería (optimizar) + afinado con el modelo de la mina si existe: menos sobreexcavación o más eficiencia prevista
+   sin sumar observaciones graves */
+function optimizarPro(d,cat,pred){var E=E0(),O=E.optimizar(d,cat);O.modelo=pred?{n:pred.n,alcance:pred.alcance}:null;if(!pred)return O;
+  var nErr=function(R){return R.alertas.filter(function(a){return a.nivel==='error'}).length},sc=function(p){return (p&&p.sobre?p.sobre.v:0)-(p&&p.eff?p.eff.v:0)};
+  var p0=pred(O.d,O.R),best=null,B0=+O.R.d.malla.B,EB=(+O.R.d.malla.E)/B0;
+  [0.85,0.9,0.95,1.05,1.1].forEach(function(f){var dd=JSON.parse(JSON.stringify(O.d));dd.malla.auto=false;dd.malla.B=Math.round(B0*f*20)/20;dd.malla.E=Math.round(dd.malla.B*EB*20)/20;var r;try{r=E.disenar(JSON.parse(JSON.stringify(dd)),cat)}catch(e){return}
+    if(nErr(r)>nErr(O.R)||r.ppv>Math.max(dd.vibr.lim,O.R.ppv)*1.001||r.Lmax<Math.min(dd.geom.L,O.R.Lmax)*0.999)return;var pp=pred(dd,r);if(sc(pp)<sc(p0)-0.5&&(!best||sc(pp)<best.s))best={d:dd,R:r,p:pp,s:sc(pp)}});
+  if(best){var t=function(p,k,u){return p&&p[k]?(Math.round(p[k].v*10)/10+'').replace('.',',')+u:'—'};
+    O.cambios.push({k:'modelo',t:'Malla afinada con tus disparos: burden '+B0+' → '+best.R.d.malla.B+' m, espaciamiento '+O.R.d.malla.E+' → '+best.R.d.malla.E+' m.',p:'Modelo de tu '+(pred.alcance==='frente'?'frente':'mina')+' ('+pred.n+' disparos con ficha): sobreexcavación prevista '+t(p0,'sobre',' %')+' → '+t(best.p,'sobre',' %')+', eficiencia '+t(p0,'eff',' %')+' → '+t(best.p,'eff',' %')+'.'});
+    O.d=best.d;O.R=best.R;O.resta=best.R.alertas.filter(function(a){return a.nivel!=='ok'});O.mejora=true}
+  return O}
+var API={mapaPPV:mapaPPV,hpPunto:hpPunto,esquemas:esquemas,recomendar:recomendar,modeloMina:modeloMina,predDe:predDe,optimizarPro:optimizarPro};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else{root.SVE=root.SVE||{};root.SVE.OPT=API}
 })(this);

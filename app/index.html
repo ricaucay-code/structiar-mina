@@ -569,7 +569,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
   <div class="brand"><img src="icons/icon-192.png" alt="" width="64" height="64" style="display:block;margin:0 auto 10px;border-radius:14px">STRUCT<b>IAR</b> MINA<small>Gestión de mina · prueba gratis de 30 días</small></div>
   <div class="card" id="authCard"></div>
 </div></div>
-<script src="pro/engine.js?v=20261210w"></script><script src="pro/engine-ciclo.js?v=20261123a"></script><script src="pro/engine-geomec.js?v=20261123a"></script><script src="pro/engine-seq.js?v=20261123a"></script><script src="vendor/supabase-2.118.0.js"></script>
+<script src="pro/engine.js?v=20261210w"></script><script src="pro/engine-calib.js?v=20261210w"></script><script src="pro/engine-opt.js?v=20261210w"></script><script src="pro/engine-ciclo.js?v=20261123a"></script><script src="pro/engine-geomec.js?v=20261123a"></script><script src="pro/engine-seq.js?v=20261123a"></script><script src="vendor/supabase-2.118.0.js"></script>
 <script>
 (function(){'use strict';
 var S=window.STRUCTIAR_CFG||{};
@@ -1652,6 +1652,7 @@ function disPro(frId){var ds=ui.disenos||{};return Object.keys(ds).map(function(
 function disSug(fr){if(/tajo|tajeo|c[aá]mara|stope|caser[oó]n/i.test(String(fr.tipo||'')+' '+String(fr.nombre||'')))return null;var ds=ui.disenos||{},S0=(+fr.ancho||2)*(+fr.alto||2.2);return Object.keys(ds).map(function(k){return ds[k]}).filter(function(x){return x.estandar&&x.kind!=='revision'&&x.design&&x.design.geom&&x.design.tipo!=='larga'}).sort(function(a,b){return Math.abs(Math.log(a.design.geom.W*a.design.geom.H/S0))-Math.abs(Math.log(b.design.geom.W*b.design.geom.H/S0))})[0]||null}
 /* calcula con el motor de Pro: si hay diseño de Pro se usa TAL CUAL; la roca y la barra solo cambian si las tocas aquí */
 var OPTC={},OPTQ={};
+function disGeomDe(x){if(+x.secW>0&&+x.secH>0)return {forma:x.forma||'herradura',W:+x.secW,H:+x.secH};var f=D.frentes[x.frente];if(f&&+f.ancho>0&&+f.alto>0)return {forma:'herradura',W:+f.ancho,H:+f.alto};return {forma:'herradura',W:3,H:3}}
 function engine(fr,roca,P,barra,lito){var E=window.SVE,bp=disPro(fr.id),sg=bp?null:disSug(fr),b0=bp||sg,d,cls=/^(I|II|III|IV|V)$/.test(roca)?roca:'III',ch=[];
   if(b0){d=JSON.parse(JSON.stringify(b0.design));if(sg){d.frente=fr.id;d.nombre=''}
     if(clsOf(d.roca.rmr)!==cls){var rp=ROCA_P[cls];d.roca.rmr=rp.rmr;d.roca.ucs=rp.ucs;d.roca.estructura=rp.estructura;d.roca.c=null;ch.push('roca clase '+cls)}
@@ -1661,8 +1662,9 @@ function engine(fr,roca,P,barra,lito){var E=window.SVE,bp=disPro(fr.id),sg=bp?nu
   /* litología: UCS, tracción, Young y densidad típicos si no hay ensayos */
   if(lito!=null){var lt=E.lito&&E.lito(lito),dif=(d.roca.lito||'')!==lito;d.roca.lito=lito||null;if(lt&&(dif||ch.length)){d.roca.ucs=lt.ucs[1];d.roca.st=lt.st;d.roca.ei=lt.ei;d.roca.dens=lt.dens;d.roca.c=null}if(dif&&bp)ch.push('roca '+(lt?lt.n.toLowerCase():'sin litología'))}
   /* el motor corrige lo que observa (malla, contorno, taco, pase, arranque, explosivo, vibración): se calcula aparte y se guarda en memoria */
-  var key=JSON.stringify(d),O=OPTC[key],R,pend=false;
-  if(O===undefined&&E.optimizar){pend=true;if(!OPTQ[key]){OPTQ[key]=1;setTimeout(function(){try{OPTC[key]=E.optimizar(JSON.parse(key),E.CATALOGO)}catch(x){OPTC[key]=null}delete OPTQ[key];if(Object.keys(OPTC).length>40)OPTC={};if(ui.vTab==='dis')renderDis(false)},40)}}
+  /* mismo cálculo que Pro: reglas de ingeniería + modelo de la mina con los disparos registrados con ficha */
+  var dsp=arr('disparos').filter(function(x){return x.dis}),fid=fr.id,key=JSON.stringify(d)+'|'+dsp.length,O=OPTC[key],R,pend=false;
+  if(O===undefined&&E.optimizar){pend=true;if(!OPTQ[key]){OPTQ[key]=1;setTimeout(function(){try{var dd=JSON.parse(key.slice(0,key.lastIndexOf('|'))),OP=E.OPT,pr=OP&&OP.predDe?OP.predDe(OP.modeloMina(dsp,fid,disGeomDe)):null;OPTC[key]=OP&&OP.optimizarPro?OP.optimizarPro(dd,E.CATALOGO,pr):E.optimizar(dd,E.CATALOGO)}catch(x){OPTC[key]=null}delete OPTQ[key];if(Object.keys(OPTC).length>40)OPTC={};if(ui.vTab==='dis')renderDis(false)},40)}}
   if(O&&O.mejora&&!ui.disOrig){d=JSON.parse(JSON.stringify(O.d));R=O.R}else R=E.disenar(d,E.CATALOGO);
   var W=d.geom.W,L=d.geom.L;
   var holes=R.holes.map(function(h){return {t:TMAP[h.t]||'prod',g:h.g||'',x:h.x+W/2,y:h.y,kg:+h.kg||0,cart:+h.cart||0,prod:h.prod||'',col:+h.col||0,nro:h.nro,ms:h.ms}}),cnt={};holes.forEach(function(h){cnt[h.t]=(cnt[h.t]||0)+1});
@@ -1761,7 +1763,7 @@ function barraPara(Q,L){var b=Q.barras.filter(function(x){return x*0.3048-0.12>=
 function optHTML(e,Q){var nd=function(t){return esc(t).replace(/(\d)\.(\d)/g,'$1,$2')};
   if(e.optPend)return '<p class="note" style="margin-top:12px">El motor está revisando el diseño…</p>';if(!e.opt)return '';var O=e.opt,cnt=function(R){var g=R.alertas.filter(function(a){return a.nivel==='error'}).length,w=R.alertas.filter(function(a){return a.nivel==='aviso'}).length;return g+(g===1?' grave':' graves')+' y '+w+(w===1?' aviso':' avisos')};
   if(ui.disOrig)return '<div class="advice warn" style="margin-top:12px"><b>Diseño original de Pro</b>Tiene '+cnt(O.antes)+'; el corregido, '+cnt(O.R)+'. <button type="button" class="btn sm" data-act="disOrig" style="margin-top:8px">Ver el corregido</button></div>';
-  return '<div class="advice ok" style="margin-top:12px"><b>Listo para campo: el motor corrigió el diseño de Pro</b>Antes: '+cnt(O.antes)+'. Ahora: '+cnt(O.R)+'. Esto es lo que se ejecuta:<ol style="margin:8px 0 0;padding-left:20px">'+O.cambios.map(function(c){return '<li style="margin:6px 0"><b>'+nd(c.t)+'</b>'+((c.k==='pase'||c.k==='corte')?' '+barraPara(Q,O.d.geom.L):'')+'<small style="display:block;margin-top:2px">'+nd(c.p)+'</small></li>'}).join('')+'</ol><button type="button" class="btn ghost sm" data-act="disOrig" style="margin-top:8px">Ver el diseño original de Pro</button></div>'}
+  return '<div class="advice ok" style="margin-top:12px"><b>Listo para campo: el motor corrigió el diseño de Pro</b>Mismo cálculo que Voladura Pro'+(O.modelo?', afinado con el modelo de tu '+(O.modelo.alcance==='frente'?'frente':'mina')+' ('+O.modelo.n+' disparos con ficha)':'')+'. Antes: '+cnt(O.antes)+'. Ahora: '+cnt(O.R)+'. Esto es lo que se ejecuta:<ol style="margin:8px 0 0;padding-left:20px">'+O.cambios.map(function(c){return '<li style="margin:6px 0"><b>'+nd(c.t)+'</b>'+((c.k==='pase'||c.k==='corte')?' '+barraPara(Q,O.d.geom.L):'')+'<small style="display:block;margin-top:2px">'+nd(c.p)+'</small></li>'}).join('')+'</ol><button type="button" class="btn ghost sm" data-act="disOrig" style="margin-top:8px">Ver el diseño original de Pro</button></div>'}
 function renderDis(full){
   var fr=disFrente(),P=pro(),Q=eqp(P);if(window.__mina&&!ui.disenos){disCargar();$('#disOut').innerHTML='<p class="note">Cargando los diseños de la mina…</p>'}
   if(!fr){$('#disIn').innerHTML='<div class="empty">Agrega un frente en <a href="#mina">Mina</a> para diseñar su malla.</div>';$('#disOut').innerHTML='';return}

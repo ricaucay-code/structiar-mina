@@ -131,8 +131,8 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 <script src="engine-geo.js?v=20261207b"></script>
 <script src="engine-lh.js?v=20261207b"></script>
 <script src="engine-onda.js?v=20261210s"></script>
-<script src="engine-calib.js?v=20261210s"></script>
-<script src="engine-opt.js?v=20261210s"></script><script src="engine-ciclo.js?v=20261122a"></script><script src="engine-viz.js?v=20261210s"></script>
+<script src="engine-calib.js?v=20261210w"></script>
+<script src="engine-opt.js?v=20261210w"></script><script src="engine-ciclo.js?v=20261122a"></script><script src="engine-viz.js?v=20261210s"></script>
 <script>
 (function(){'use strict';
 var E=window.SVE,C=window.STRUCTIAR_CFG||{},sb=null;try{sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true}})}catch(e){}
@@ -370,8 +370,7 @@ function lineChart(o){var W=520,H=220,pl=46,pr=12,pt=12,pb=34,xs=o.xs,ys=o.ys;va
 
 /* ---------- vistas ---------- */
 /* ---------- fase 2: modelo de la mina ---------- */
-function modeloMina(){var C=E.CAL;if(!C)return null;var todos=S.disparos.filter(function(x){return x.dis}),fr=D.frente?todos.filter(function(x){return x.frente===D.frente}):[],base=fr.length>=8?fr:todos;
-  var kp=base.map(function(x){return E.kpiDisparo(x,geomDe(x))});return {alcance:base===fr&&fr.length?'frente':'mina',n:base.length,sobre:C.calibrar(base,kp,'sobre'),eff:C.calibrar(base,kp,'eff')}}
+function modeloMina(){return E.OPT&&E.OPT.modeloMina?E.OPT.modeloMina(S.disparos,D.frente,geomDe):null}
 function panelModelo(){if(LHm()||!E.CAL)return '';var M=modeloMina(),actual={L:D.geom.L,B:+D.malla.B,E:+D.malla.E,contRatio:R.contorno&&R.contorno.ratio,EV:R.contorno&&R.contorno.EV,rmr:+D.roca.rmr,fc:R.fc,kgm3:R.fc,phi:R.phiEq};
   var h='<div class="panel"><div class="ph"><h3>Modelo de tu mina</h3><small class="mute">aprende de tus disparos registrados con la ficha</small></div>';
   if(!M||!M.sobre.ok&&!M.eff.ok){var n=M?M.n:0;return h+'<p class="note" style="margin-top:0">'+(M&&(M.sobre.motivo||M.eff.motivo)?esc(M.sobre.motivo||M.eff.motivo):'Hay '+n+' disparo'+(n===1?'':'s')+' con ficha. El modelo arranca con 8 y es útil desde unos 30 por labor. Registra cada disparo en la pestaña Real y cambia una variable a la vez (carga de contorno, burden) para que aprenda qué funciona en tu roca.')+'</p></div>'}
@@ -383,8 +382,7 @@ function panelModelo(){if(LHm()||!E.CAL)return '';var M=modeloMina(),actual={L:D
 /* ---------- fase 3 ---------- */
 var F3={kMapa:'',mapa:null,kRec:'',rec:null,t1:null,t2:null};
 function claveDis(){var sd=sanear(D);return JSON.stringify([sd.geom,sd.malla,sd.corte,sd.roca,sd.exp,sd.vibr,sd.costos,sd.tiempos])}
-function predMina(){var M=modeloMina();if(!M||!M.sobre.ok&&!M.eff.ok)return null;return function(dd,r){var f={L:dd.geom.L,B:+dd.malla.B,E:+dd.malla.E,contRatio:r.contorno&&r.contorno.ratio,EV:r.contorno&&r.contorno.EV,rmr:+dd.roca.rmr,fc:r.fc,kgm3:r.fc,phi:r.phiEq};
-  return {sobre:M.sobre.ok?M.sobre.predecir(f):null,eff:M.eff.ok?M.eff.predecir(f):null,n:M.sobre.n||M.eff.n}}}
+function predMina(){return E.OPT&&E.OPT.predDe?E.OPT.predDe(modeloMina()):null}
 function panelMapa(){if(LHm()||!E.OPT)return '';var k=claveDis();if(F3.kMapa!==k){clearTimeout(F3.t1);F3.t1=setTimeout(function(){try{F3.mapa=E.OPT.mapaPPV(R,{umbral:R.ppvc?R.ppvc.ppvc:R.dano.umbral});F3.kMapa=k}catch(e){return}var el=document.getElementById('pMapa');if(el)el.innerHTML=htmlMapa()},250)}
   return '<div class="panel" id="pMapa">'+(F3.kMapa===k&&F3.mapa?htmlMapa():'<div class="ph"><h3>Mapa de daño en la sección</h3></div><p class="note">Calculando…</p>')+'</div>'}
 function htmlMapa(){var M=F3.mapa,g=sanear(D).geom;if(!M)return '';var W=440,mx=0.9,sc=W/(g.W+2*mx),Hh=(g.H+mx)*sc,u=M.umbral;
@@ -878,7 +876,7 @@ document.addEventListener('change',function(e){if(e.target.id==='simV')S.simV=e.
 document.addEventListener('change',function(e){var el=e.target;if(el.id==='mFrente'){var f=S.frentes[el.value];if(f&&esTajo(f)!==LHm()){if(S.dirty&&!confirm('Este frente es '+(esTajo(f)?'un tajo: se diseña con barrenación larga':'una labor horizontal: se diseña como frente de desarrollo')+'. Hay cambios sin guardar. ¿Cambiar de tipo de diseño?')){fillInputs();return}D=esTajo(f)?E.LH.defaultsLH():E.defaults();S.id=null;renderSteps();toast(esTajo(f)?'Tajo: se abrió el diseño de barrenación larga':'Labor horizontal: se abrió el diseño de frente')}
     D.frente=el.value;if(f){if(D.geom){if(+f.ancho)D.geom.W=+f.ancho;if(+f.alto)D.geom.H=+f.alto}if(D.veta&&D.bloque){if(+f.ancho)D.veta.w=+f.ancho;if(+f.alto>=6)D.bloque.H=+f.alto}if(!D.nombre)D.nombre=f.nombre;if(geoAplicar(f))toast('Se usó la ficha geomecánica del frente: clase '+f.geo.res.clase+', RMR '+Math.round(f.geo.res.rmr))}changed(true)}});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-a="optim"]');if(!b||LHm())return;
-  var O=E.optimizar(sanear(D),S.cat);if(!O.mejora||!O.cambios.length){toast('El motor no encuentra una variante con menos observaciones');return}
+  var O=E.OPT&&E.OPT.optimizarPro?E.OPT.optimizarPro(sanear(D),S.cat,predMina()):E.optimizar(sanear(D),S.cat);if(!O.mejora||!O.cambios.length){toast('El motor no encuentra una variante con menos observaciones');return}
   D=Object.assign(D,O.d);S.optCam=O.cambios;changed(true);toast(O.cambios.length+' correcciones aplicadas: revisa y guarda')});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-geo]');if(!b)return;var f=S.frentes[D.frente];if(geoAplicar(f)){toast('Roca actualizada desde la ficha geomecánica');changed(true)}});
 document.addEventListener('change',function(e){var el=e.target;if(el.id==='pShot'){S.perf.shot=el.value;vReal();return}
