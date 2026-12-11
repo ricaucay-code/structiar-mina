@@ -128,12 +128,12 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 </div></div>
 <script src="../vendor/supabase-2.118.0.js"></script>
 <script src="config.js?v=20261118c"></script>
-<script src="engine.js?v=20261212d"></script>
-<script src="engine-geo.js?v=20261212d"></script>
-<script src="engine-lh.js?v=20261212d"></script>
-<script src="engine-onda.js?v=20261212d"></script>
-<script src="engine-calib.js?v=20261212d"></script>
-<script src="engine-opt.js?v=20261212d"></script><script src="engine-ciclo.js?v=20261212d"></script><script src="engine-viz.js?v=20261212d"></script>
+<script src="engine.js?v=20261212e"></script>
+<script src="engine-geo.js?v=20261212e"></script>
+<script src="engine-lh.js?v=20261212e"></script>
+<script src="engine-onda.js?v=20261212e"></script>
+<script src="engine-calib.js?v=20261212e"></script>
+<script src="engine-opt.js?v=20261212e"></script><script src="engine-ciclo.js?v=20261212e"></script><script src="engine-viz.js?v=20261212e"></script>
 <script>
 (function(){'use strict';
 var E=window.SVE,C=window.STRUCTIAR_CFG||{},sb=null;try{sb=supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true}})}catch(e){}
@@ -933,7 +933,7 @@ document.addEventListener('change',function(e){if(e.target.id!=='estFile'||!e.ta
 document.addEventListener('change',function(e){var el=e.target;if(el.id==='mFrente'){var f=S.frentes[el.value];if(f&&esTajo(f)!==LHm()){if(S.dirty&&!confirm('Este frente es '+(esTajo(f)?'un tajo: se diseña con barrenación larga':'una labor horizontal: se diseña como frente de desarrollo')+'. Hay cambios sin guardar. ¿Cambiar de tipo de diseño?')){fillInputs();return}D=esTajo(f)?E.LH.defaultsLH():E.defaults();S.id=null;renderSteps();toast(esTajo(f)?'Tajo: se abrió el diseño de barrenación larga':'Labor horizontal: se abrió el diseño de frente')}
     D.frente=el.value;if(f){if(D.geom){if(+f.ancho)D.geom.W=+f.ancho;if(+f.alto)D.geom.H=+f.alto}if(D.veta&&D.bloque){if(+f.ancho)D.veta.w=+f.ancho;if(+f.alto>=6)D.bloque.H=+f.alto}if(!D.nombre)D.nombre=f.nombre;if(geoAplicar(f))toast('Se usó la ficha geomecánica del frente: clase '+f.geo.res.clase+', RMR '+Math.round(f.geo.res.rmr))}changed(true)}});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-a="optim"]');if(!b||LHm())return;
-  var O=E.OPT&&E.OPT.optimizarPro?E.OPT.optimizarPro(sanear(D),S.cat,predMina()):E.optimizar(sanear(D),S.cat);if(!O.mejora||!O.cambios.length){toast('El motor no encuentra una variante con menos observaciones');return}
+  var opM={pase:S.cfgPro&&S.cfgPro.pase},O=E.OPT&&E.OPT.optimizarPro?E.OPT.optimizarPro(sanear(D),S.cat,predMina(),opM):E.optimizar(sanear(D),S.cat,opM);if(!O.mejora||!O.cambios.length){toast('El motor no encuentra una variante con menos observaciones');return}
   D=Object.assign(D,O.d);S.optCam=O.cambios;S.optNotas=(O.notas||[]).filter(function(t){return /disparo de prueba/.test(t)});changed(true);toast(O.cambios.length+' correcciones aplicadas: revisa y guarda')});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-geo]');if(!b)return;var f=S.frentes[D.frente];if(geoAplicar(f)){toast('Roca actualizada desde la ficha geomecánica');changed(true)}});
 document.addEventListener('change',function(e){var el=e.target;if(el.id==='pShot'){S.perf.shot=el.value;vReal();return}

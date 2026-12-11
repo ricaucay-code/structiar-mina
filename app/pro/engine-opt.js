@@ -75,7 +75,7 @@ function predDe(M){if(!M||!M.sobre.ok&&!M.eff.ok)return null;var lim=function(o,
 /* reglas de ingeniería (optimizar) + afinado con el modelo de la mina si existe.
    El modelo solo opina dentro de lo que la mina ya probó (más un margen): fuera de ese rango la propuesta queda como disparo de prueba.
    Un afinado se acepta si baja la sobreexcavación sin perder avance, o sube el avance sin más sobreexcavación, y no suma observaciones graves. */
-function optimizarPro(d,cat,pred){var E=E0(),O=E.optimizar(d,cat);O.modelo=pred?{n:pred.n,alcance:pred.alcance}:null;if(!pred)return O;
+function optimizarPro(d,cat,pred,op){var E=E0(),O=E.optimizar(d,cat,op);O.modelo=pred?{n:pred.n,alcance:pred.alcance}:null;if(!pred)return O;
   var nErr=function(R){return R.alertas.filter(function(a){return a.nivel==='error'}).length},num=function(v){return (Math.round(v*100)/100+'').replace('.',',')};
   var g=function(p,k){return p&&p[k]?p[k].v:null},dif=function(a,b,k){var x=g(a,k),y=g(b,k);return x!=null&&y!=null?x-y:0};
   var mejor=function(a,b){var ds=dif(a,b,'sobre'),de=dif(a,b,'eff');return (ds<-0.5&&de>-1)||(de>1&&ds<0.5)?de-ds:null};
