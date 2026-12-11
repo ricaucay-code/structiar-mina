@@ -1,4 +1,4 @@
-const C='structiar-v30-frag1211';const SHELL=['./','vendor/supabase-2.118.0.js','icons/icon-192.png','manifest.webmanifest'];
+const C='structiar-v31-fragmed1211';const SHELL=['./','vendor/supabase-2.118.0.js','icons/icon-192.png','manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 /* Al reemplazar una versión anterior, borra su caché y recarga las pestañas abiertas para que nadie siga con código viejo.
    La recarga va fuera de waitUntil: una navegación dentro de la activación esperaría a la propia activación. */

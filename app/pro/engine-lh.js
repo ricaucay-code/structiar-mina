@@ -147,13 +147,15 @@ function disenarLH(d){d=JSON.parse(JSON.stringify(d));var b=d.bloque,v=d.veta,p=
 function fragLH(R){var d=R.d,p=d.perf,v=d.veta,ex=R.prod,F=d.frag||{},E0=root.SVE||(typeof require!=='undefined'?require('./engine.js'):null);
   var A0=E0&&E0.factorA?E0.factorA({rmr:v.rmr,ucs:v.ucs,estructura:F.estructura||'moderada'}):8,an=R.A,vol=R.Z.area*p.B,carg=an.holes.filter(function(h){return h.kg>0});
   var K=vol?an.kg/vol:0,Q=carg.length?an.kg/carg.length:0,rws=ex.rws||100,Lr=an.metros?Math.min(1,an.cargado/an.metros):1,W=R.errP||0;
-  var n=Math.max(0.6,Math.min(2.2,(2.2-14*p.B/p.d)*Math.sqrt((1+p.E/p.B)/2)*(1-W/p.B)*Lr)),k80=Math.pow(Math.log(5)/Math.log(2),1/n);
+  var nF=+F.A>0&&+F.nF>0?Math.max(0.5,Math.min(2,+F.nF)):1,n0=Math.max(0.6,Math.min(2.2,(2.2-14*p.B/p.d)*Math.sqrt((1+p.E/p.B)/2)*(1-W/p.B)*Lr)),n=Math.max(0.4,Math.min(3,n0*nF)),k80=Math.pow(Math.log(5)/Math.log(2),1/n);
   var x50=function(A){return A*Math.pow(K||0.05,-0.8)*Math.pow(Q||0.1,1/6)*Math.pow(115/rws,19/30)},A=A0,cal=null;
   /* F.A: factor de roca calibrado (se fija una vez con calibrarFrag sobre el diseño en que se midió el P80); F.p80 sin F.A: calibra sobre este diseño */
-  if(+F.A>0){A=+F.A;cal={p80:+F.p80||null,A0:A0,A:A,factor:A/A0,B:F.calB||null,E:F.calE||null}}
+  if(+F.A>0){A=+F.A;cal={p80:+F.p80||null,A0:A0,A:A,factor:A/A0,B:F.calB||null,E:F.calE||null,nMed:+F.nMed||1,sigma:+F.sigma||0,nF:nF}}
   else if(+F.p80>0&&F._cal){var p0=x50(A0)*k80;A=Math.max(1,Math.min(30,A0*(+F.p80)/p0));cal={p80:+F.p80,p80Teo:p0,A0:A0,A:A,factor:A/A0,B:p.B,E:p.E}}
   var X50=x50(A),over=+F.over>0?+F.over:80,pas=function(x){return 1-Math.exp(-0.693*Math.pow(x/X50,n))};
-  return {X50:X50,P80:X50*k80,n:n,A:A,A0:A0,K:K,Q:Q,over:over,sobre:(1-pas(over))*100,cal:cal,curva:[2,5,10,20,50,100,200].map(function(x){return [x,pas(x)*100]})}}
+  /* banda P10–P90 de lo que saldrá en la pila: dispersión entre disparos medidos (σ de ln A), solo con 2 o más mediciones */
+  var sg=cal&&cal.nMed>=2?cal.sigma:0,z=1.2816,band=sg>0?{lo:X50*k80*Math.exp(-z*sg),hi:X50*k80*Math.exp(z*sg),sobreHi:Math.exp(-0.693*Math.pow(over/(X50*Math.exp(z*sg)),n))*100}:null;
+  return {X50:X50,P80:X50*k80,n:n,n0:n0,band:band,A:A,A0:A0,K:K,Q:Q,over:over,sobre:(1-pas(over))*100,cal:cal,curva:[2,5,10,20,50,100,200].map(function(x){return [x,pas(x)*100]})}}
 /* anillos variables: interpola potencia, buzamiento, desplazamiento y ley entre estaciones a lo largo del rumbo */
 function interp(est,x,k){if(x<=est[0].x)return +est[0][k];for(var i=1;i<est.length;i++){if(x<=est[i].x){var a=est[i-1],b=est[i],t=(x-a.x)/((b.x-a.x)||1);return +a[k]+(+b[k]-+a[k])*t}}return +est[est.length-1][k]}
 function variables(R){var d=R.d,est=(d.estaciones||[]).filter(function(e){return isFinite(+e.x)&&+e.w>0&&+e.dip>0}).map(function(e){return {x:+e.x,w:+e.w,dip:+e.dip,off:+e.off||0,ley:+e.ley||d.bloque.ley}}).sort(function(a,b){return a.x-b.x});
@@ -172,7 +174,7 @@ function costosLH(R){var c=R.d.costos,ex=R.prod,nH=R.A.holes.length*R.nDisp+(R.d
     ['Perforación','Perforación larga',m,'m',c.perf],['Mano de obra','Carguío',nH*c.manoMin/60,'h-h',c.manoHH],['Dilución','Acarreo y tratamiento de estéril',R.tonEst,'t',c.dilucion]];
   var tot=0;it.forEach(function(i){i[5]=i[2]*i[4];tot+=i[5]});R.costo={items:it,total:tot,porT:R.tonDisp?tot/R.tonDisp:0,metros:m,nH:nH}}
 function alertasLH(R){var d=R.d,p=d.perf,a=[];function chk(ok,w,t,acc,k){a.push({nivel:ok?'ok':w?'aviso':'error',txt:t,acc:acc||'',k:k})}
-  if(R.frag){var fr=R.frag,c1=function(x){return (Math.round(x*10)/10+'').replace('.',',')};chk(fr.sobre<=10,fr.sobre<=20,'Fragmentación estimada (Kuz-Ram'+(fr.cal?', calibrada con P80 medido '+c1(fr.cal.p80)+' cm':'')+'): P80 '+c1(fr.P80)+' cm, sobretamaño > '+fr.over+' cm '+c1(fr.sobre)+' %.','Sube la energía del anillo (cierra burden o espaciamiento, explosivo de mayor energía) o mide el P80 con fotos de la pila para calibrar.','frag')}
+  if(R.frag){var fr=R.frag,c1=function(x){return (Math.round(x*10)/10+'').replace('.',',')};chk(fr.sobre<=10,fr.sobre<=20,'Fragmentación estimada (Kuz-Ram'+(fr.cal?(fr.cal.nMed>=2?', calibrada con '+fr.cal.nMed+' disparos medidos':', calibrada con P80 medido '+c1(fr.cal.p80)+' cm'):'')+'): P80 '+c1(fr.P80)+' cm'+(fr.band?' (8 de cada 10 disparos entre '+c1(fr.band.lo)+' y '+c1(fr.band.hi)+' cm)':'')+', sobretamaño > '+fr.over+' cm '+c1(fr.sobre)+' %'+(fr.band?' (hasta '+c1(fr.band.sobreHi)+' % en un disparo malo)':'')+'.','Sube la energía del anillo (cierra burden o espaciamiento, explosivo de mayor energía) o mide el P80 con fotos de la pila para calibrar.','frag')}
   var bd=p.B/(p.d/1000);chk(bd>=20&&bd<=35,bd>=16&&bd<=40,'Burden entre anillos '+p.B.toFixed(2)+' m = '+Math.round(bd)+'× el diámetro. Ideal 20–35×.','Ajusta el burden o el diámetro.','B');
   var dB=(p.B-R.Bsug)/R.Bsug*100;chk(Math.abs(dB)<=15,Math.abs(dB)<=30,'Burden '+p.B.toFixed(2)+' m contra sugerido '+R.Bsug.toFixed(2)+' m ('+(dB>0?'+':'')+Math.round(dB)+' %).','Usa «Aplicar sugerido».','B');
   var eb=p.E/p.B;chk(eb>=1.0&&eb<=1.5,eb>=0.85&&eb<=1.8,'Espaciamiento al fondo / burden = '+eb.toFixed(2)+'. Ideal 1,0–1,5.','Ajusta el espaciamiento al fondo.','E');
@@ -203,7 +205,22 @@ function hojaSimba(R,todo){var out=[];if(R.anillos){(todo?R.anillos:R.anillos.sl
 
 var E0=root.SVE||(typeof require!=='undefined'?require('./engine.js'):null);
 /* calibra el factor de roca con el P80 medido en el disparo de este diseño y lo deja fijo en d.frag */
-function calibrarFrag(d,p80){var dd=JSON.parse(JSON.stringify(d));dd.frag=Object.assign({},dd.frag||{},{A:null,p80:+p80,_cal:true});var R=disenarLH(dd),c=R.frag.cal;d.frag=Object.assign({},d.frag||{},{p80:+p80,A:+c.A.toFixed(3),calB:dd.perf.B,calE:dd.perf.E});return c}
-var API={calibrarFrag:calibrarFrag,rangoSalida:rangoSalida,energiaAnillo:energiaAnillo,defaultsLH:defaultsLH,disenarLH:disenarLH,hojaSimba:hojaSimba,mathews:mathews,anillo:anillo,zona:zona};
+function calibrarFrag(d,p80){var dd=JSON.parse(JSON.stringify(d));dd.frag=Object.assign({},dd.frag||{},{A:null,p80:+p80,_cal:true});var R=disenarLH(dd),c=R.frag.cal;d.frag=Object.assign({},d.frag||{},{p80:+p80,A:+c.A.toFixed(3),calB:dd.perf.B,calE:dd.perf.E,nF:null,sigma:null,nMed:1});return c}
+/* calibra con varias mediciones de la pila [{fecha,p80,x50?,B?,E?}]: cada disparo se evalúa con la malla con que se disparó.
+   Si hay X50 y P80 del mismo disparo se ajusta también la uniformidad n (Rosin-Rammler: n = ln(ln5/ln2)/ln(P80/X50)).
+   A = media geométrica de las A de cada disparo; σ = desviación de ln A (dispersión real entre disparos). */
+function calibrarFragMed(d,med){var ok=(med||[]).filter(function(m){return +m.p80>0}),base=JSON.parse(JSON.stringify(d));if(!ok.length)return null;
+  base.frag=Object.assign({},base.frag||{},{A:null,nF:null,_cal:false,p80:null});
+  var filas=ok.map(function(m){var dd=JSON.parse(JSON.stringify(base));if(+m.B>0)dd.perf.B=+m.B;if(+m.E>0)dd.perf.E=+m.E;var f=disenarLH(dd).frag;
+    var nm=+m.x50>0&&+m.p80>+m.x50?Math.log(Math.log(5)/Math.log(2))/Math.log(+m.p80/+m.x50):null;return {m:m,f:f,nm:nm}});
+  var conN=filas.filter(function(r){return r.nm}),gm=function(a){return Math.exp(a.reduce(function(s,x){return s+Math.log(x)},0)/a.length)};
+  var nF=conN.length?Math.max(0.5,Math.min(2,gm(conN.map(function(r){return r.nm/r.f.n0})))):1;
+  filas.forEach(function(r){var n=Math.max(0.4,Math.min(3,r.f.n0*nF)),k80=Math.pow(Math.log(5)/Math.log(2),1/n),x50A0=r.f.X50*(r.f.A0/r.f.A);r.p80A0=x50A0*k80;r.Ai=Math.max(1,Math.min(30,r.f.A0*(+r.m.p80)/r.p80A0))});
+  var A=gm(filas.map(function(r){return r.Ai})),lA=filas.map(function(r){return Math.log(r.Ai)}),mu=Math.log(A);
+  var sigma=filas.length>=2?Math.sqrt(lA.reduce(function(s,x){return s+(x-mu)*(x-mu)},0)/(filas.length-1)):0;
+  var res=filas.map(function(r){var pred=r.p80A0*A/r.f.A0;return {fecha:r.m.fecha||'',p80:+r.m.p80,pred:pred,err:(pred-r.m.p80)/r.m.p80*100,z:sigma>0?(Math.log(r.Ai)-mu)/sigma:0}});
+  var ult=ok[ok.length-1];d.frag=Object.assign({},d.frag||{},{A:+A.toFixed(3),nF:+nF.toFixed(3),sigma:+sigma.toFixed(4),nMed:filas.length,p80:+ult.p80,calB:+ult.B>0?+ult.B:base.perf.B,calE:+ult.E>0?+ult.E:base.perf.E});
+  return {A:A,A0:filas[0].f.A0,nF:nF,nConN:conN.length,sigma:sigma,cv:Math.sqrt(Math.exp(sigma*sigma)-1)*100,res:res}}
+var API={calibrarFragMed:calibrarFragMed,calibrarFrag:calibrarFrag,rangoSalida:rangoSalida,energiaAnillo:energiaAnillo,defaultsLH:defaultsLH,disenarLH:disenarLH,hojaSimba:hojaSimba,mathews:mathews,anillo:anillo,zona:zona};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else{root.SVE.LH=API}
 })(this);
