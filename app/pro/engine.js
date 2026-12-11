@@ -515,8 +515,10 @@ function ajustarVibracion(lect){var pts=(lect||[]).filter(function(s){return s.p
   var n=X.length,mx=X.reduce(function(a,b){return a+b})/n,my=Y.reduce(function(a,b){return a+b})/n,sxy=0,sxx=0,syy=0;
   for(var i=0;i<n;i++){sxy+=(X[i]-mx)*(Y[i]-my);sxx+=(X[i]-mx)*(X[i]-mx);syy+=(Y[i]-my)*(Y[i]-my)}
   if(!sxx)return null;var b=sxy/sxx,a=my-b*mx;return {K:Math.exp(a),beta:-b,r2:syy?sxy*sxy/(sxx*syy):0,n:n}}
-function eficienciaReal(disparos){var v=(disparos||[]).filter(function(x){return +x.perf>0&&+x.avance>0}).map(function(x){return x.avance/x.perf*100});
-  if(!v.length)return null;var m=v.reduce(function(a,b){return a+b})/v.length;return {media:m,n:v.length}}
+/* disparo con falla de ejecución en el arranque (registrada en «Problema en campo»): su avance no mide el diseño */
+function fallaArranque(x){return !!(x&&x.ajustes&&x.ajustes.arranque)}
+function eficienciaReal(disparos){var ok=(disparos||[]).filter(function(x){return +x.perf>0&&+x.avance>0}),exc=ok.filter(fallaArranque).length,v=ok.filter(function(x){return !fallaArranque(x)}).map(function(x){return x.avance/x.perf*100});
+  if(!v.length)return null;var m=v.reduce(function(a,b){return a+b})/v.length;return {media:m,n:v.length,exc:exc}}
 
 /* Biblioteca de litologías: propiedades típicas de ROCA INTACTA (no del macizo) para cuando no hay ensayos.
    Fuentes: Hoek (2007) Practical Rock Engineering; Goodman (1989); Kulhawy (1975); Hoek y Brown (1997, mi).
@@ -588,6 +590,6 @@ function optimizar(d0,cat){cat=cat||CATALOGO;var d=cl0(d0),cam=[],run=function(x
   var ne=function(Rx,n){return Rx.alertas.filter(function(a){return a.nivel===n}).length},e1=ne(R,'error'),e0=ne(R0,'error'),w1=ne(R,'aviso'),w0=ne(R0,'aviso');
   return {d:d,R:R,antes:R0,cambios:cam,resta:resta,notas:notas,mejora:cam.length>0&&(e1<e0||(e1===e0&&w1<w0))}}
 var API={kpiDisparo:kpiDisparo,kpiResumen:kpiResumen,KPIS:KPIS,REFS:REFS,formulasUsadas:formulasUsadas,variantesCuele:variantesCuele,revisionLit:revisionLit,cunaV:cunaV,lmaxPhi:lmaxPhi,phiNecesario:phiNecesario,CATALOGO:CATALOGO,SERIES:SERIES,CORTES:CORTES,defaults:defaults,disenar:disenar,sensibilidad:sensibilidad,comparar:comparar,planCarga:planCarga,materiales:materiales,arco:arco,perfilPts:perfilPts,numLbl:numLbl,area:area,
-  area:area,dentro:dentro,ppv:ppv,qAdm:qAdm,ajustarVibracion:ajustarVibracion,eficienciaReal:eficienciaReal,corteAvance:corteAvance,cargaLineal:cargaLineal,cartuchoKg:cartuchoKg,kRoca:kRoca,LITO:LITO,lito:lito,factorA:factorA,optimizar:optimizar,cobertura:cobertura,PASE:PASE};
+  area:area,dentro:dentro,ppv:ppv,qAdm:qAdm,ajustarVibracion:ajustarVibracion,eficienciaReal:eficienciaReal,fallaArranque:fallaArranque,corteAvance:corteAvance,cargaLineal:cargaLineal,cartuchoKg:cartuchoKg,kRoca:kRoca,LITO:LITO,lito:lito,factorA:factorA,optimizar:optimizar,cobertura:cobertura,PASE:PASE};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.SVE=API;
 })(this);

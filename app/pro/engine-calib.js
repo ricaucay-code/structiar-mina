@@ -48,7 +48,7 @@ function evalArbol(t,r){while(t.v===undefined)t=r[t.f]<=t.th?t.l:t.r;return t.v}
 function bosqueFit(X,y,nT){var rnd=rng(17),p=X[0].length,mtry=Math.max(1,Math.round(p/3)),T=[];for(var k=0;k<(nT||60);k++){var idx=[];for(var i=0;i<X.length;i++)idx.push(Math.floor(rnd()*X.length));T.push(arbol(X,y,idx,5,mtry,rnd))}
   return {pred:function(r){return mean(T.map(function(t){return evalArbol(t,r)}))}}}
 /* calibra un objetivo ('sobre' o 'eff') con los disparos que tienen la foto del diseño */
-function calibrar(disparos,kpi,objetivo){var filas=[];(disparos||[]).forEach(function(x,i){var k=kpi[i];if(!x.dis||!k||k[objetivo]==null||!isFinite(k[objetivo]))return;var f=filaDe(Object.assign({},x,{kgm3:k.kgm3}));filas.push({f:f,y:k[objetivo]})});
+function calibrar(disparos,kpi,objetivo){var filas=[];(disparos||[]).forEach(function(x,i){var k=kpi[i];if(!x.dis||!k||k[objetivo]==null||!isFinite(k[objetivo]))return;if(objetivo==='eff'&&x.ajustes&&x.ajustes.arranque)return;var f=filaDe(Object.assign({},x,{kgm3:k.kgm3}));filas.push({f:f,y:k[objetivo]})});
   var n=filas.length;if(n<8)return {n:n,ok:false};
   var usados=FEATS.filter(function(F){var v=filas.map(function(r){return r.f[F[0]]}).filter(function(v){return v!=null&&isFinite(v)});if(v.length<n*0.8)return false;var m=mean(v);return v.some(function(x){return Math.abs(x-m)>1e-9})});
   if(!usados.length)return {n:n,ok:false,motivo:'Los disparos no varían en ningún parámetro: cambia una variable a la vez para que el modelo aprenda.'};
