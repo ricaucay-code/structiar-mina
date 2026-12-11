@@ -129,7 +129,7 @@ td input{min-height:30px;padding:3px 6px;max-width:90px}
 <script src="config.js?v=20261118c"></script>
 <script src="engine.js?v=20261211a"></script>
 <script src="engine-geo.js?v=20261207b"></script>
-<script src="engine-lh.js?v=20261211b"></script>
+<script src="engine-lh.js?v=20261211c"></script>
 <script src="engine-onda.js?v=20261210s"></script>
 <script src="engine-calib.js?v=20261210x"></script>
 <script src="engine-opt.js?v=20261210x"></script><script src="engine-ciclo.js?v=20261122a"></script><script src="engine-viz.js?v=20261210s"></script>
@@ -245,7 +245,15 @@ function famEditor(){var F=D.estructuras||[];return '<div style="display:grid;ga
   '<div><button type="button" class="btn g sm" data-a="addFam">+ Agregar familia</button></div></div>'}
 function estEditor(){var F=D.estaciones||[];return '<div style="display:grid;gap:6px"><div class="mute" style="font-size:12px">Mide la veta en 2 o más puntos a lo largo del tajo; cada anillo se diseña con la veta interpolada en su posición.</div>'+
   (F.length?'<div class="tbl"><table><thead><tr><th class="n">Posición m</th><th class="n">Potencia</th><th class="n">Buz. °</th><th class="n">Despl.</th><th class="n">Ley g/t</th><th></th></tr></thead><tbody>'+F.map(function(f,i){return '<tr>'+['x','w','dip','off','ley'].map(function(k){return '<td class="n"><input type="number" step="0.1" data-est="'+i+'|'+k+'" value="'+esc(f[k]==null?'':f[k])+'"></td>'}).join('')+'<td><button type="button" class="btn g sm" data-a="delEst" data-i="'+i+'" aria-label="Quitar estación">✕</button></td></tr>'}).join('')+'</tbody></table></div>':'')+
-  '<div><button type="button" class="btn g sm" data-a="addEst">+ Agregar estación</button></div></div>'}
+  '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn g sm" data-a="addEst">+ Agregar estación</button><button type="button" class="btn g sm" data-a="impEst" title="Archivo del conversor de modelo de bloques (JSON) o CSV con columnas x, w, dip, off, ley">Importar del modelo de bloques</button><input type="file" id="estFile" accept=".json,.csv,application/json,text/csv" hidden></div></div>'}
+/* estaciones desde el conversor de modelo de bloques (herramientas/modelo-bloques) o un CSV x,w,dip,off,ley */
+function leerEstaciones(txt){var t=String(txt||'').replace(/^\uFEFF/,'').trim(),doc=null,est=[];
+  if(t.charAt(0)==='{'){doc=JSON.parse(t);est=doc.estaciones||[]}
+  else{var L=t.split(/\r?\n/).filter(function(l){return l.trim()}),sep=L[0].indexOf(';')>=0?';':',',hd=L[0].split(sep).map(function(h){return h.trim().toLowerCase()});
+    est=L.slice(1).map(function(l){var c=l.split(sep),o={};hd.forEach(function(h,i){o[h]=c[i]==null?'':c[i].trim().replace(',','.')});return o})}
+  est=est.map(function(e){var o={};['x','w','dip','off','ley'].forEach(function(k){var v=parseFloat(e[k]);o[k]=isFinite(v)?v:(k==='off'?0:null)});return o}).filter(function(e){return e.x!=null&&e.w>0&&e.dip>0});
+  if(est.length<2)throw new Error('Se necesitan al menos 2 estaciones con x, w (ancho) y dip (buzamiento).');
+  est.sort(function(a,b){return a.x-b.x});est.forEach(function(e){if(e.w>30)e.w=30;if(e.dip>90)e.dip=90});return {doc:doc,est:est}}
 /* mediciones de fragmentación en la pila: una fila por disparo, con la malla con que se disparó */
 function fragResTabla(){var r=S.fragRes,F=D.frag||{};if(!r||!r.res||r.res.length<2||Math.abs(+F.A-r.A)>0.01||+F.nMed!==r.res.length)return '';return '<div class="tbl"><table><thead><tr><th>Disparo</th><th class="n">P80 medido</th><th class="n">Modelo</th><th class="n">Modelo − medido</th><th></th></tr></thead><tbody>'+r.res.map(function(x){var raro=Math.abs(x.z)>2;return '<tr><td>'+esc(x.fecha||'—')+'</td><td class="n">'+f1(x.p80)+'</td><td class="n">'+f1(x.pred)+'</td><td class="n">'+(x.err>0?'+':'')+f0(x.err)+' %</td><td>'+(raro?'<span class="pill aviso">revisar foto o carguío</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
 function fmedLista(){var F=D.frag=D.frag||{};if(!F.med&&+F.p80>0)F.med=[{fecha:'',p80:+F.p80,x50:null,B:+F.calB||+D.perf.B,E:+F.calE||+D.perf.E}];return F.med||[]}
@@ -898,6 +906,11 @@ function geoAplicar(f){var g=geoDe(f);if(!g)return false;var r=g.res,i=g.in||{};
 function geoDifiere(){var f=S.frentes[D.frente],g=geoDe(f);if(!g)return false;var r=g.res;if(LHm())return D.veta&&(Math.round(r.rmr)!==+D.veta.rmr||(r.qp!=null&&Math.abs(+D.veta.q-r.qp)>0.01));return D.roca&&(Math.round(r.rmr)!==+D.roca.rmr||(r.q!=null&&Math.abs(+(D.roca.q||0)-r.q)>0.01))}
 document.addEventListener('input',function(e){if(e.target.id!=='simR'||LHm())return;stopSim();var t=+e.target.value;var first=!S.sim;S.sim={t:t};if(first||!document.querySelector('#scheme .cvslot'))vDiseno();else vizFrame(t)});
 document.addEventListener('change',function(e){if(e.target.id==='simV')S.simV=e.target.value});
+document.addEventListener('change',function(e){if(e.target.id!=='estFile'||!e.target.files||!e.target.files[0])return;var fl=e.target.files[0];if(fl.size>2e6){toast('Archivo muy grande: usa el JSON o CSV de estaciones, no el modelo completo');return}
+  var rd=new FileReader();rd.onload=function(){try{var r=leerEstaciones(rd.result),dc=r.doc||{},extra=[];if((D.estaciones||[]).length&&!confirm('Se reemplazarán las '+D.estaciones.length+' estaciones actuales. ¿Continuar?'))return;
+    D.estaciones=r.est;var last=r.est[r.est.length-1].x;if(+dc.largo>0){D.bloque.largo=+dc.largo}else if(last>+D.bloque.largo){D.bloque.largo=last}
+    if(isFinite(+dc.rumbo)&&dc.rumbo!==null){D.rumbo=Math.round(+dc.rumbo)%360;extra.push('rumbo '+D.rumbo+'°')}if(+dc.H>0){D.bloque.H=+dc.H;extra.push(f1(+dc.H)+' m entre niveles')}if(+dc.densMin>0){D.bloque.densMin=+dc.densMin;extra.push('densidad '+f2(+dc.densMin))}if(+dc.ley>0){D.bloque.ley=+dc.ley}
+    renderSteps();changed(true);toast(r.est.length+' estaciones importadas'+(extra.length?' · '+extra.join(' · '):'')+(dc.avisos&&dc.avisos.length?' · '+dc.avisos.length+' aviso(s) del conversor':'')+'. Revisa y guarda el diseño.')}catch(err){toast('No se pudo leer: '+err.message)}};rd.readAsText(fl)},false);
 document.addEventListener('change',function(e){var el=e.target;if(el.id==='mFrente'){var f=S.frentes[el.value];if(f&&esTajo(f)!==LHm()){if(S.dirty&&!confirm('Este frente es '+(esTajo(f)?'un tajo: se diseña con barrenación larga':'una labor horizontal: se diseña como frente de desarrollo')+'. Hay cambios sin guardar. ¿Cambiar de tipo de diseño?')){fillInputs();return}D=esTajo(f)?E.LH.defaultsLH():E.defaults();S.id=null;renderSteps();toast(esTajo(f)?'Tajo: se abrió el diseño de barrenación larga':'Labor horizontal: se abrió el diseño de frente')}
     D.frente=el.value;if(f){if(D.geom){if(+f.ancho)D.geom.W=+f.ancho;if(+f.alto)D.geom.H=+f.alto}if(D.veta&&D.bloque){if(+f.ancho)D.veta.w=+f.ancho;if(+f.alto>=6)D.bloque.H=+f.alto}if(!D.nombre)D.nombre=f.nombre;if(geoAplicar(f))toast('Se usó la ficha geomecánica del frente: clase '+f.geo.res.clase+', RMR '+Math.round(f.geo.res.rmr))}changed(true)}});
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-a="optim"]');if(!b||LHm())return;
@@ -922,6 +935,7 @@ document.addEventListener('click',function(e){var tp=e.target.closest('[data-tip
   if(act==='delFam'){D.estructuras.splice(+a.dataset.i,1);renderSteps();changed(true);return}
   if(act==='addFmed'){var Ml=fmedLista();D.frag.med=Ml;Ml.push({fecha:new Date().toISOString().slice(0,10),p80:null,x50:null,B:+D.perf.B,E:+D.perf.E});renderSteps();changed();return}
   if(act==='delFmed'){fmedLista().splice(+a.dataset.i,1);renderSteps();changed();return}
+  if(act==='impEst'){var fi=document.getElementById('estFile');if(fi){fi.value='';fi.click()}return}
   if(act==='addEst'){D.estaciones=D.estaciones||[];var es=D.estaciones,last=es[es.length-1];es.push(last?{x:Math.min(D.bloque.largo,(+last.x||0)+10),w:last.w,dip:last.dip,off:last.off||0,ley:last.ley}:{x:0,w:D.veta.w,dip:D.veta.dip,off:D.veta.off||0,ley:D.bloque.ley});if(es.length===1)es.push({x:D.bloque.largo,w:D.veta.w,dip:D.veta.dip,off:D.veta.off||0,ley:D.bloque.ley});renderSteps();changed(true);return}
   if(act==='delEst'){D.estaciones.splice(+a.dataset.i,1);renderSteps();changed(true);return}
   if(act==='ring'){S.ringSel=a.dataset.i===''?null:+a.dataset.i;stopSim();S.sim=null;vDisenoLH();return}
