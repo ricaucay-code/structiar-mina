@@ -165,9 +165,24 @@ function variables(R){var d=R.d,est=(d.estaciones||[]).filter(function(e){return
     var r=disenarLH(dd);out.push({n:i+1,x:x,w:dd.veta.w,dip:dd.veta.dip,off:dd.veta.off,ley:dd.bloque.ley,holes:r.A.holes,nT:r.A.holes.length,m:r.A.metros,kg:r.A.kg,t:r.tonAn,pf:r.pfAn,hueco:r.A.hueco,dil:r.dil,leyDil:r.leyDil,tEst:r.tonEst,R:r});
     tot.t+=r.tonAn;tot.kg+=r.A.kg;tot.m+=r.A.metros;tot.est+=r.tonEst;tot.au+=r.tonAn*dd.bloque.ley;tot.auD+=(r.tonAn+r.tonEst)*r.leyDil}
   R.anillos=out;R.totVar={t:tot.t,kg:tot.kg,m:tot.m,est:tot.est,pf:tot.t?tot.kg/tot.t:0,ley:tot.t?tot.au/tot.t:0,leyDil:(tot.t+tot.est)?tot.auD/(tot.t+tot.est):0,dil:(tot.t+tot.est)?tot.est/(tot.t+tot.est)*100:0};
-  var malos=out.filter(function(a){return a.hueco>0.8*d.perf.E||a.pf<R.pfObj*0.6||a.pf>R.pfObj*1.7});
+  /* cada anillo contra el objetivo de SU ancho de veta: una veta angosta pide más kg/t que una ancha */
+  var malos=out.filter(function(a){return !anilloEnRango(a,d.perf.E)});
   R.alertas.push({nivel:malos.length?'aviso':'ok',txt:malos.length?malos.length+' de '+out.length+' anillos fuera de rango (cobertura o factor de potencia): '+malos.slice(0,6).map(function(a){return 'A'+a.n}).join(', ')+(malos.length>6?'…':'')+'.':'Los '+out.length+' anillos del tajo quedan dentro de rango con la veta variable.',acc:'Revisa esos anillos en la tabla y ajusta el espaciamiento donde la veta se ensancha.',k:'var'});
   R.nAvisos=R.alertas.filter(function(x){return x.nivel!=='ok'}).length;if(R.estado==='conforme'&&malos.length)R.estado='ajuste menor'}
+function anilloEnRango(a,E){var o=a.R&&a.R.pfObj||0;return !(a.hueco>0.8*E||a.pf<o*0.6||a.pf>o*1.7)}
+/* malla para veta variable: un solo burden y espaciamiento para todo el tajo (como se perfora en la práctica),
+   el que deja más anillos en rango y, entre los mejores, el factor de potencia más cerca del objetivo de cada anillo.
+   Burden ≤ el máximo de Langefors de la roca: nunca se propone una malla que no rompa. Muestra ≤ 12 anillos para que sea rápido. */
+function mallaVeta(d0){var d=JSON.parse(JSON.stringify(d0)),est=(d.estaciones||[]).filter(function(e){return isFinite(+e.x)&&+e.w>0&&+e.dip>0}).map(function(e){return {x:+e.x,w:+e.w,dip:+e.dip,off:+e.off||0,ley:+e.ley||d.bloque.ley}}).sort(function(a,b){return a.x-b.x});
+  if(est.length<2)return null;var slot=Math.max(0,+d.disparo.slot||0),largo=Math.max(2,+d.bloque.largo||30);
+  function anillos(B,E,todos){var xs=[],n=Math.max(1,Math.floor(largo/B));for(var i=0;i<n;i++){var x0=slot+B*(i+0.5);if(x0>largo)break;xs.push(x0)}/* mismos anillos que variables() */if(!todos&&xs.length>12){var k=xs.length/12,m=[];for(var j=0;j<12;j++)m.push(xs[Math.floor(j*k+k/2)]);xs=m}
+    var ok=0,dev=0;xs.forEach(function(x){var dd=JSON.parse(JSON.stringify(d));dd._sub=1;dd.estaciones=[];dd.perf.auto=false;dd.perf.B=B;dd.perf.E=E;dd.veta.w=interp(est,x,'w');dd.veta.dip=interp(est,x,'dip');dd.veta.off=interp(est,x,'off');dd.bloque.ley=interp(est,x,'ley');dd.disparo.anillos=1;dd.disparo.conCuna=false;
+      var r=disenarLH(dd),a={hueco:r.A.hueco,pf:r.pfAn,R:r};if(anilloEnRango(a,E))ok++;dev+=Math.abs(Math.log(Math.max(1e-6,r.pfAn)/(r.pfObj||1)))});return {B:B,E:E,ok:ok,n:xs.length,dev:xs.length?dev/xs.length:9}}
+  var dA=JSON.parse(JSON.stringify(d));dA.estaciones=[];dA.perf.auto=true;var R0=disenarLH(dA),Bmax=Math.max(0.6,Math.floor(R0.Bsug*20+1e-6)/20),Bmin=Math.max(0.6,Math.round(Bmax*0.55*10)/10),C=[];
+  for(var B=Bmax;B>=Bmin-1e-9;B=Math.round((B-0.1)*100)/100)[1.1,1.25,1.4].forEach(function(k){C.push(anillos(B,Math.round(B*k*20)/20))});
+  var mejor=Math.max.apply(null,C.map(function(c){return c.ok/c.n})),top=C.filter(function(c){return c.ok/c.n>=mejor-0.03}).sort(function(a,b){return a.dev-b.dev||b.B*b.E-a.B*a.E})[0];
+  var fin=anillos(top.B,top.E,true),antes=anillos(+d0.perf.B,+d0.perf.E,true);
+  return {B:top.B,E:top.E,ok:fin.ok,n:fin.n,antes:{B:+d0.perf.B,E:+d0.perf.E,ok:antes.ok,n:antes.n},Bmax:Bmax}}
 function costosLH(R){var c=R.d.costos,ex=R.prod,nH=R.A.holes.length*R.nDisp+(R.d.cuna.tipo==='alivio'?R.d.cuna.nCarg:0),m=R.A.metros*R.nDisp+(R.d.cuna.tipo==='alivio'?(R.d.cuna.nCarg+R.d.cuna.nAliv)*R.cuna.L:0);
   var conC=!!R.d.disparo.conCuna&&R.d.cuna.tipo==='alivio';nH=R.A.holes.length*R.nDisp+(conC?R.d.cuna.nCarg:0);m=R.A.metros*R.nDisp+(conC?(R.d.cuna.nCarg+R.d.cuna.nAliv)*R.cuna.L:0);
   var it=[['Explosivos','Explosivo '+ex.nombre,R.kgDisp,'kg',ex.precio],['Iniciación','Detonadores',nH,'pza',c.det],['Iniciación','Boosters / cebos',nH,'pza',c.booster],['Iniciación','Línea de inicio',1,'disparo',c.linea],
@@ -221,6 +236,6 @@ function calibrarFragMed(d,med){var ok=(med||[]).filter(function(m){return +m.p8
   var res=filas.map(function(r){var pred=r.p80A0*A/r.f.A0;return {fecha:r.m.fecha||'',p80:+r.m.p80,pred:pred,err:(pred-r.m.p80)/r.m.p80*100,z:sigma>0?(Math.log(r.Ai)-mu)/sigma:0}});
   var ult=ok[ok.length-1];d.frag=Object.assign({},d.frag||{},{A:+A.toFixed(3),nF:+nF.toFixed(3),sigma:+sigma.toFixed(4),nMed:filas.length,p80:+ult.p80,calB:+ult.B>0?+ult.B:base.perf.B,calE:+ult.E>0?+ult.E:base.perf.E});
   return {A:A,A0:filas[0].f.A0,nF:nF,nConN:conN.length,sigma:sigma,cv:Math.sqrt(Math.exp(sigma*sigma)-1)*100,res:res}}
-var API={calibrarFragMed:calibrarFragMed,calibrarFrag:calibrarFrag,rangoSalida:rangoSalida,energiaAnillo:energiaAnillo,defaultsLH:defaultsLH,disenarLH:disenarLH,hojaSimba:hojaSimba,mathews:mathews,anillo:anillo,zona:zona};
+var API={mallaVeta:mallaVeta,anilloEnRango:anilloEnRango,calibrarFragMed:calibrarFragMed,calibrarFrag:calibrarFrag,rangoSalida:rangoSalida,energiaAnillo:energiaAnillo,defaultsLH:defaultsLH,disenarLH:disenarLH,hojaSimba:hojaSimba,mathews:mathews,anillo:anillo,zona:zona};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else{root.SVE.LH=API}
 })(this);
