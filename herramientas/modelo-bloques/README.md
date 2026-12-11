@@ -15,8 +15,8 @@ modelo sea regular y dibujar la curva ley-tonelaje del tajo. Sin MiningPy tambi�
 
 ## Usar
 
-1. Exporta el modelo desde Vulcan, Datamine, Leapfrog o Surpac como **CSV con centroides** (x, y, z), ley, densidad y
-   el dominio de la veta (o usa una ley de corte).
+1. Exporta el modelo desde Leapfrog, Vulcan, Datamine o Surpac como **OMF v1** (Open Mining Format) o como
+   **CSV con centroides** (x, y, z), con ley, densidad y el dominio de la veta (o usa una ley de corte).
 2. Define el tajo por su **galería inferior**: punto de inicio sobre su eje, azimut del rumbo, largo, cota del piso y
    altura entre niveles (piso a piso).
 3. Corre:
@@ -27,7 +27,16 @@ python bm_a_veta.py modelo.csv --xyz XC,YC,ZC --ley AU --dens DENS --dominio ZON
   --salida tajo.json --curva tajo_ley_tonelaje.png
 ```
 
-Sin columna de dominio: `--corte 2.5` (bloques con ley ≥ 2,5). Sin densidad: `--dens-fija 2.9`.
+Con OMF las coordenadas y el tamaño de cada bloque salen del archivo (grillas regulares, con tensor variable o rotadas):
+
+```bash
+python bm_a_veta.py modelo.omf --elemento "BM_2026" --ley AU --dens DENS --dominio ZONA=VETA \
+  --inicio 500120,8600340 --azimut 30 --largo 60 --z-piso 4200 --altura 15 --salida tajo.json
+```
+
+`omf_lector.py` lee OMF v1 directamente (la librería oficial `omf` 1.0.1 ya no instala en Python reciente). OMF v2
+(ZIP con parquet) todavía no: expórtalo como OMF v1 o CSV. Sin columna de dominio: `--corte 2.5` (bloques con
+ley ≥ 2,5). Sin densidad: `--dens-fija 2.9`.
 
 ## Qué mide
 
@@ -49,5 +58,5 @@ al importar. También acepta un CSV simple con columnas `x,w,dip,off,ley`.
 python prueba_conversor.py
 ```
 
-Genera una veta sintética (ancho 2→5 m, buzamiento 70→80°, ley variable; ninguna mina real), la convierte en los dos
+Genera una veta sintética en CSV y en OMF v1 (ancho 2→5 m, buzamiento 70→80°, ley variable; ninguna mina real), la convierte en los dos
 sentidos del rumbo y compara con los valores conocidos: ancho ±6 %, buzamiento ±1,5°, desplazamiento ±0,2 m, ley ±5 %.

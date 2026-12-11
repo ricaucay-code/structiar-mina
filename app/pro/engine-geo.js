@@ -27,15 +27,13 @@ function analizarLabor(fams,rumbo){return (fams||[]).filter(valida).map(function
 function analizarTajo(fams,rumbo,dipVeta){var hw={dip:dipVeta,dd:norm360(rumbo+90)};var out=(fams||[]).filter(valida).map(function(f,i){var ang=anguloPlanos(f,hw);return {i:i,nombre:f.nombre||('J'+(i+1)),dip:f.dip,dd:f.dd,ang:ang,B:factorB(ang)}});
   var crit=out.slice().sort(function(a,b){return a.B-b.B})[0]||null;var C=factorC(dipVeta,crit?crit.dip:null);return {fams:out,crit:crit,B:crit?crit.B:null,C:C.C,modoC:C.modo,hw:hw}}
 /* constante de roca de Langefors.
-   modo 'auto': c = 0,4/Kr² ; 'manual': c del usuario ; 'qrcs': c̄ v2 con Q de Barton y RCS ; 'qrcs1': propuesta original v1
-   c̄ = 0,1257·e^(0,0109·Q) + 0,11·ln(RCS)  (entrega directamente la c corregida, c̄ = c + 0,05) */
-function cRoca(o){var m=o.modo==='qrcs'||o.modo==='qrcs1'?o.modo:(+o.c>0?'manual':'auto'),c,cb,txt;
+   modo 'auto': c = 0,4/Kr² ; 'manual': c del usuario ; 'qrcs': c̄ v2 con Q de Barton y RCS
+   (la propuesta v1 quedó superada por la v2; diseños guardados con 'qrcs1' se calculan con la v2) */
+function cRoca(o){var m=o.modo==='qrcs'||o.modo==='qrcs1'?'qrcs':(+o.c>0?'manual':'auto'),c,cb,txt;
   /* v2 (estudio ciencia/constante-c): ley de potencias ajustada a tres fuentes independientes (propuesta v1 del autor, motor RMR/RCS
      y Kuz-Ram/Lilly), anclada en el punto de la hoja del autor (Q 10, RCS 90 MPa → c̄ 0,635) y acotada al rango de Langefors 0,20–1,00. */
   if(m==='qrcs'&&+o.q>0&&+o.ucs>0){var q2=Math.min(Math.max(+o.q,0.001),1000),u2=Math.min(Math.max(+o.ucs,5),300);
     cb=Math.min(1,Math.max(0.2,0.635*Math.pow(q2/10,0.08)*Math.pow(u2/90,0.2)));c=cb-0.05;txt='c̄ = 0,635·(Q/10)^0,08·(RCS/90)^0,20 (v2, acotada 0,20–1,00) con Q '+fmt(o.q)+' y RCS '+fmt(o.ucs)+' MPa'}
-  else if(m==='qrcs1'&&+o.q>0&&+o.ucs>0){var cv1=0.1257*Math.exp(0.0109*o.q)+0.11*Math.log(o.ucs);cb=Math.min(1.5,Math.max(0.15,cv1));c=cb-0.05;
-    txt='c̄ = 0,1257·e^(0,0109·Q) + 0,11·ln(RCS) (v1 original) con Q '+fmt(o.q)+' y RCS '+fmt(o.ucs)+' MPa'+(cv1!==cb?' · fuera de rango ('+fmt(cv1)+'), acotada a '+fmt(cb):'')}
   else if(m==='manual'&&+o.c>0){c=+o.c;cb=c+0.05;txt='c = '+fmt(c)+' (tu constante), c̄ = c + 0,05'}
   else{m='auto';c=0.4*o.kr*o.kr;cb=c+0.05;txt='c = 0,4·Kr² con Kr '+fmt(o.kr)+', c̄ = c + 0,05'}
   return {modo:m,c:c,cbar:cb,txt:txt}}

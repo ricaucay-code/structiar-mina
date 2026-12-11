@@ -4,7 +4,6 @@
      quebrada, nube de polvo y fragmentos lanzados hacia la cara libre (lo que ya salió antes).
    - galeria3d(): galería excavada, cara del frente y barrenos en perspectiva; se orbita arrastrando.
    - cuele(): detalle del arranque a escala real con secciones, burden B1/B2, diámetro equivalente y avance máximo.
-   - grabar(): exporta la simulación a video (MediaRecorder sobre un canvas).
    Carga local: densidad de kernel gaussiano Σ (kg_i/avance)·N(r; σ) en kg/m³; su promedio en la sección es el factor de carga.
    X50 por zona: Kuz-Ram, X50 = A·K^-0,8·Q^(1/6)·(115/RWS)^(19/30) con K = kg del barreno / (área de su zona × L). */
 (function(root){'use strict';
@@ -175,14 +174,6 @@ function cuele(cv,R,op){op=op||{};var ctx=cv.getContext('2d'),W=cv.width,H=cv.he
   /* leyenda */
   var ly0=16*u;ctx.font=F(11,500);ctx.textBaseline='middle';[[GRN,'Sin explosivo (alivio)',1],[RED,'Con explosivo · n.º = periodo',0]].forEach(function(e,i){var y=ly0+i*17*u;ctx.fillStyle=e[0];ctx.strokeStyle=INK;ctx.beginPath();ctx.arc(20*u,y,5*u,0,2*PI);ctx.fill();ctx.stroke();ctx.fillStyle=INK;ctx.textAlign='left';ctx.fillText(e[1],31*u,y)});
   ctx.restore()}
-/* ---------- exportar a video ---------- */
-function soportaVideo(){return typeof MediaRecorder!=='undefined'&&!!HTMLCanvasElement.prototype.captureStream}
-function grabar(cv,dibujar,fin,op){op=op||{};var lento=op.lento||10,fps=op.fps||30;return new Promise(function(res,rej){if(!soportaVideo()){rej(new Error('Este navegador no permite grabar video'));return}
-  var tipos=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'],mime=tipos.filter(function(m){return MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m)})[0]||'';
-  var st=cv.captureStream(fps),rec=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:op.bps||6e6}:{videoBitsPerSecond:op.bps||6e6}),ch=[];rec.ondataavailable=function(e){if(e.data&&e.data.size)ch.push(e.data)};
-  rec.onstop=function(){res({blob:new Blob(ch,{type:mime||'video/webm'}),ext:/mp4/.test(mime)?'mp4':'webm'})};rec.onerror=function(e){rej(e.error||e)};
-  var dur=fin*lento+1500,t0=null;rec.start(200);(function step(now){if(t0==null)t0=now;var el=now-t0,t=Math.min(fin,Math.max(0,(el-400)/lento));dibujar(t,el/dur);if(op.progreso)op.progreso(Math.min(1,el/dur));
-    if(el<dur)requestAnimationFrame(step);else rec.stop()})(performance.now())})}
-var API={frente:frente,galeria3d:galeria3d,orbitar:orbitar,cuele:cuele,grabar:grabar,soportaVideo:soportaVideo,malla:malla,PCOL:PCOL};
+var API={frente:frente,galeria3d:galeria3d,orbitar:orbitar,cuele:cuele,malla:malla,PCOL:PCOL};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else{root.SVE=root.SVE||{};root.SVE.VIZ=API}
 })(this);

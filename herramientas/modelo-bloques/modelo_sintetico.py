@@ -40,6 +40,30 @@ def generar(ruta='modelo_sintetico.csv'):
     return ruta, len(df)
 
 
+def generar_omf(ruta='modelo_sintetico.omf'):
+    """La misma veta como grilla completa en OMF v1 (u = X más rápido, como lo guarda OMF)."""
+    from omf_lector import escribir_omf
+    az = math.radians(AZ)
+    u, p = np.array([math.sin(az), math.cos(az)]), np.array([math.cos(az), -math.sin(az)])
+    o = (X0 - 40, Y0 - 30, Z0 - 4)
+    nx, ny, nz = 110, 110, int(H + 8)
+    I, J, K = np.meshgrid(np.arange(nx), np.arange(ny), np.arange(nz), indexing='ij')
+    I, J, K = (a.ravel(order='F') for a in (I, J, K))
+    X, Y, Z = o[0] + (I + 0.5) * D, o[1] + (J + 0.5) * D, o[2] + (K + 0.5) * D
+    rel = np.c_[X - X0, Y - Y0]
+    s, t, h = rel @ u, rel @ p, Z - Z0
+    sc = np.clip(s, 0, LARGO)
+    w = 2.0 + 3.0 * sc / LARGO
+    dip = np.radians(70.0 + 10.0 * sc / LARGO)
+    c = 1.0 + 0.5 * np.sin(sc / 12.0) + h / np.tan(dip)
+    en = (np.abs(t - c) <= w / 2) & (s > -8) & (s < LARGO + 8)
+    ley = np.where(en, 4.0 + 2.0 * np.sin(sc / 15.0), 0.15)
+    escribir_omf(ruta, None, o, (np.full(nx, D), np.full(ny, D), np.full(nz, D)),
+                 {'AU': np.round(ley, 3), 'DENS': np.where(en, 3.1, 2.7), 'ZONA': np.where(en, 'VETA', 'CAJA').astype(object)}, nombre='veta_sintetica')
+    return ruta, nx * ny * nz
+
+
 if __name__ == '__main__':
-    r, n = generar(sys.argv[1] if len(sys.argv) > 1 else 'modelo_sintetico.csv')
+    ruta = sys.argv[1] if len(sys.argv) > 1 else 'modelo_sintetico.csv'
+    r, n = (generar_omf if ruta.lower().endswith('.omf') else generar)(ruta)
     print('Escrito', r, n, 'bloques')
