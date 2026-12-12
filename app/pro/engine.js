@@ -71,7 +71,7 @@ function contorno(g,esp,m){var r=g.W/2,pts=[];
     var Rh=repartir(hw-0.3,esp,null,true);for(var i=1;i<=Rh.n;i++){var y=0.3+Rh.s*i;if(i===Rh.n)y=hw;pts.push({x:-(r-m),y:y,z:'tabla'});pts.push({x:r-m,y:y,z:'tabla'})}
     var Rc=repartir(g.W-2*m,esp,null,true);for(var j=1;j<Rc.n;j++)pts.push({x:-(r-m)+Rc.off+Rc.s*j,y:hw,z:'corona'});return pts}
   var A0=arco(g),h=A0.hw,rr=r-m,Rr=A0.R-m,al=Math.asin(clamp(rr/Rr,0,1));
-  var Rw=repartir(h-0.3,esp,null,true);for(var k=1;k<=Rw.n;k++){var yy=0.3+Rw.s*k;if(yy<h-0.05){pts.push({x:-rr,y:yy,z:'tabla'});pts.push({x:rr,y:yy,z:'tabla'})}}
+  var Rw=repartir(h-0.3,esp,null,true);for(var k=1;k<Rw.n;k++){var yy=0.3+Rw.s*k;if(yy<h-0.5*esp){pts.push({x:-rr,y:yy,z:'tabla'});pts.push({x:rr,y:yy,z:'tabla'})}}
   var arc=2*al*Rr,Ra=repartir(arc,esp,null,true),na=Math.max(2,Ra.n),sa=Ra.n>=2?Ra.s:arc/na,o0=(arc-sa*na)/2;
   for(var a=0;a<=na;a++){var b=al-(o0+sa*a)/Rr;var x=Rr*Math.sin(b),y=A0.yc+Rr*Math.cos(b);var z=Math.abs(b)>0.56*al?'hombro':'corona';pts.push({x:x,y:y,z:z})}
   return pts}
@@ -181,6 +181,7 @@ var REFS={
  phieq:{n:'Alivio equivalente',f:'Ø = Ø₀·√n',src:'Holmberg; Zare y Bruland (2006)',est:'NV',rango:'Alivios agrupados'},
  x95:{n:'Avance esperado',f:'X = 0,95·L',src:'López Jimeno (apuntes)',est:'VP',rango:'Cuele paralelo bien perforado'},
  b1:{n:'Primera sección del cuele',f:'a = 1,5·Ø',src:'Holmberg; OCW Unican',est:'V',rango:'Perforación precisa'},
+ q1:{n:'Carga mínima del arranque',f:'q₁ = 55·d·(a/Ø)^1,5·(a − Ø/2)·(c/0,4)/s',src:'Holmberg (1982); Persson, Holmberg y Lee',est:'V',rango:'a ≤ 2·Ø; s = RWS/100'},
  bsec:{n:'Secciones siguientes del cuele',f:'B = 0,088·√(W·q·s / (d·c)) − error; B ≤ 2·W',src:'Holmberg; ejemplo EHU',est:'VP',rango:'Ángulo de apertura < 1,6 rad'},
  stop:{n:'Fin de los cuadrantes',f:'lado del último cuadrante ≥ √L',src:'Holmberg',est:'NV',rango:'Máximo 4 secciones'},
  lang:{n:'Burden por zona',f:'B = 0,9·√(q·s / (c̄·f·S/B)) − (0,05 + 0,03·L)',src:'Langefors y Kihlström; Holmberg',est:'V',rango:'Tabla f–S/B por zona'},
@@ -197,7 +198,7 @@ var REFS={
  kuz:{n:'Fragmentación',f:'Kuz-Ram (Cunningham)',src:'Cunningham (1987, 2005)',est:'NV',rango:'Calibrado en bancos: no aplica bien a frentes de desarrollo'}};
 function formulasUsadas(R,d){var g=d.geom,dmm=+d.malla.d,phi=R.phiEq,out=[];function add(id,ok,val){var r=REFS[id];out.push({id:id,n:r.n,f:r.f,src:r.src,est:r.est,rango:r.rango,ok:ok,val:val||''})}
   var cu=d.corte.tipo!=='cuna';
-  if(cu){add('phieq',null,Math.round(phi*1000)+' mm');add('lmax',phi>=0.05&&phi<=0.25,'Ø '+Math.round(phi*1000)+' mm → '+R.Lmax.toFixed(2)+' m');add('b1',null);add('bsec',null);add('stop',null)}
+  if(cu){add('phieq',null,Math.round(phi*1000)+' mm');add('lmax',phi>=0.05&&phi<=0.25,'Ø '+Math.round(phi*1000)+' mm → '+R.Lmax.toFixed(2)+' m');add('b1',null);if(R.q1)add('q1',R.q>=R.q1,'q '+R.q.toFixed(2)+' / q₁ '+R.q1.toFixed(2)+' kg/m');add('bsec',null);add('stop',null)}
   add('x95',R.Lmax>=g.L,(0.95*Math.min(g.L,R.Lmax)).toFixed(2)+' m');add('lang',null,'B sugerido '+R.Bsug.toFixed(2)+' m');add('cbar',R.c>=0.2&&R.c<=0.6,'c '+R.c.toFixed(2)+' → c̄ '+R.cbar.toFixed(2));add('fsb',null,'S/B abajo '+(+d.malla.sbAbajo||1.25));
   add('rec',dmm>=25&&dmm<=48,'d '+dmm+' mm');if(R.contorno&&R.contorno.EV)add('ev',R.contorno.EV>=0.6&&R.contorno.EV<=1.0,'E/V '+R.contorno.EV.toFixed(2));
   add('q14',R.A>=5&&R.A<=40,'A '+R.A.toFixed(1)+' m²');if(R.qCuele!=null)add('qcu',R.qCuele>=7,R.qCuele.toFixed(1)+' kg/m³');add('base',null,(R.prod.nombre||'')+' · RWS '+(R.prod.rws||100));
@@ -294,10 +295,11 @@ function disenar(d,cat){d=JSON.parse(JSON.stringify(d));var df0=defaults();['mal
   ayudasContorno();
   if(d.sequia==='izq'||d.sequia==='der'){var sx=(d.sequia==='izq'?-1:1)*(g.W/2-margen-0.25);holes.push({x:sx,y:0.15+0.35,t:'sequia',g:'Sequía'})}
   /* barrenos duplicados: dos barrenos de grupos distintos a menos de dMin se reducen a uno (se conserva el de mayor prioridad:
-     cuele > sequía > zapatera > contorno > ayudas exteriores del cuele > destrozo). Así el conteo es el mismo en el esquema, la carga, los costos y el PDF. */
+     cuele > sequía > zapatera > contorno > ayudas exteriores del cuele > destrozo). Entre barrenos de contorno no se quita ninguno (su espaciamiento es el del recorte)
+     y contra el contorno la distancia mínima no pasa de 0,6·E del recorte: con mallas abiertas el perímetro controlado no pierde barrenos. Así el conteo es el mismo en el esquema, la carga, los costos y el PDF. */
   var PRI={arranque:5,sequia:4,zapatera:3,contorno:2.5,destrozo:1},pri=function(h){return h.t==='arranque'&&h.sec>=3?2:(PRI[h.t]||0)},dMin=Math.max(0.25,0.4*Math.min(ml.B,ml.E)),quitar=[];
-  holes.forEach(function(a,i){if(a.t==='alivio'||quitar.indexOf(a)>=0)return;for(var j=i+1;j<holes.length;j++){var b=holes[j];if(b.t==='alivio'||quitar.indexOf(b)>=0||(a.t==='arranque'&&b.t==='arranque'))continue;
-    if(Math.hypot(a.x-b.x,a.y-b.y)<((a.ayu||b.ayu)?Math.min(dMin,a.ayu||b.ayu):dMin)){var pa=pri(a),pb=pri(b);if(pb>pa){quitar.push(a);return}quitar.push(b)}}});
+  holes.forEach(function(a,i){if(a.t==='alivio'||quitar.indexOf(a)>=0)return;for(var j=i+1;j<holes.length;j++){var b=holes[j];if(b.t==='alivio'||quitar.indexOf(b)>=0||(a.t==='arranque'&&b.t==='arranque')||(a.t==='contorno'&&b.t==='contorno'))continue;
+    if(Math.hypot(a.x-b.x,a.y-b.y)<((a.ayu||b.ayu)?Math.min(dMin,a.ayu||b.ayu):(a.t==='contorno'||b.t==='contorno')?Math.min(dMin,Math.max(0.25,0.6*espC)):dMin)){var pa=pri(a),pb=pri(b);if(pb>pa){quitar.push(a);return}quitar.push(b)}}});
   if(quitar.length)holes=holes.filter(function(h){return quitar.indexOf(h)<0});var nDup=quitar.length;
   // capas de destrozo por distancia al corte
   // capas de destrozo por propagación de cara libre: sale cuando ya detonó un vecino a menos de 2·max(B,E)
@@ -431,6 +433,8 @@ function analizar(R){var d=R.d,v=d.vibr,ml=d.malla,g=d.geom;
   chk(R.contorno.ratio<=2,true,'Carga lineal del contorno '+r2(qC)+' kg/m; mínimo de recorte 90·d² = '+r2(qMin)+' kg/m ('+r2(R.contorno.ratio)+'×).',R.contorno.ratio>2?'Para voladura controlada baja la carga de contorno a ≈ '+R.contorno.pctSug+' % o usa cartuchos desacoplados / explosivo de baja densidad.':'','cont');
   if(R.contorno.EV)chk(R.contorno.EV>=0.6&&R.contorno.EV<=1.0,true,'Relación espaciamiento / burden del contorno E/V = '+r2(R.contorno.EV)+' (E '+r2(espC2)+' m, V medido '+r2(Vm)+' m). Rango de recorte 0,6–1,0.','Ajusta el burden de la fila vecina al contorno.','cont');
   if(!R.corte.cuna)chk(!(R.phiEq>0.25||R.phiEq<0.05),true,'Alivio equivalente '+Math.round(R.phiEq*1000)+' mm'+(R.phiEq>0.25||R.phiEq<0.05?': fuera del rango de la fórmula de Holmberg (50–250 mm); el avance máximo se limita y debe validarse en campo.':', dentro del rango de la fórmula de avance.'),'','corte');
+  if(!R.corte.cuna&&R.corte.secs&&R.corte.secs[0]&&R.phiEq>0){var a1=R.corte.secs[0].dist,q1=55*(ml.d/1000)*Math.pow(a1/R.phiEq,1.5)*(a1-R.phiEq/2)*(R.c/0.4)/((R.prod.rws||100)/100);R.q1=q1;
+    chk(R.q>=q1,R.q>=q1*0.7,'Carga del arranque '+r2(R.q)+' kg/m contra la mínima de Holmberg para la 1.ª sección q₁ = '+r2(q1)+' kg/m (a = '+r2(a1)+' m del alivio de '+Math.round(R.phiEq*1000)+' mm).'+(R.q>=q1?'':' Con menos carga el arranque puede no romper y congelar el cuele.'),R.q>=q1?'':'Usa un explosivo de más energía o más grueso en el arranque, agranda el alivio (o agrega otro) o acerca los barrenos de arranque.','q1')}
   var bd=ml.B/(ml.d/1000);chk(bd>=18&&bd<=32,bd>=14&&bd<=38,'Relación burden/diámetro '+Math.round(bd)+'×. Ideal 18–32×.','Ajusta el burden o el diámetro.','B');
   var eb=ml.E/ml.B;chk(eb>=1.0&&eb<=1.5,eb>=0.85&&eb<=1.7,'Relación espaciamiento/burden '+r2(eb)+'. Ideal 1.0–1.5.','Acerca espaciamiento y burden.','E');
   var tc=ml.taco/(ml.d/1000);chk(tc>=10&&tc<=22,tc>=7&&tc<=28,'Taco/diámetro '+Math.round(tc)+'×. Ideal 10–22× (evita soplado y bancos).','Ajusta el taco.','taco');
