@@ -107,7 +107,8 @@ section{padding:64px 0}
 .tool li::before{content:"";position:absolute;left:2px;top:17px;width:10px;height:2px;background:var(--teal)}
 .tag{align-self:flex-start;font:500 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--teal-ink);background:var(--teal-soft);padding:6px 8px;border-radius:6px;margin-bottom:14px}
 .conv{margin-top:28px;display:grid;gap:12px}
-@media (min-width:760px){.conv{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:760px){.conv{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:1100px){.conv{grid-template-columns:repeat(4,1fr)}}
 .conv div{display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--ink-2)}
 .conv svg{flex:none;color:var(--teal);margin-top:2px}
 
@@ -296,6 +297,7 @@ footer a{color:var(--on-navy)}
       <div><svg width="22" height="22" aria-hidden="true"><use href="#ok"/></svg><span><strong>Multiusuario en tiempo real.</strong> Supervisores, perforistas y gerencia trabajan sobre los mismos datos.</span></div>
       <div><svg width="22" height="22" aria-hidden="true"><use href="#ok"/></svg><span><strong>Funciona sin señal.</strong> Registras en interior mina y se envía solo al volver la conexión.</span></div>
       <div><svg width="22" height="22" aria-hidden="true"><use href="#ok"/></svg><span><strong>Celular y computadora.</strong> Con modo claro y oscuro para trabajar donde estés.</span></div>
+      <div><svg width="22" height="22" aria-hidden="true"><use href="#ok"/></svg><span><strong>Registros trazables.</strong> Cada registro queda con quién y cuándo, y sale en parte PDF y Excel para auditorías y certificación.</span></div>
     </div>
   </div>
 </section>
@@ -429,6 +431,7 @@ footer a{color:var(--on-navy)}
     <details><summary>¿Puedo cancelar cuando quiera?</summary><p>Sí. El pago es mensual y cancelas cuando quieras, sin permanencia.</p></details>
     <details><summary>¿Qué pasa con mis datos si termina la prueba y no contrato?</summary><p>Se conservan 30 días en solo lectura. Si eliges un plan en ese tiempo, sigues trabajando donde lo dejaste.</p></details>
     <details><summary>¿Necesito tarjeta para la prueba?</summary><p>No. La prueba es gratis y sin tarjeta. Solo pagas por PayPal si decides continuar.</p></details>
+    <details><summary>¿Sirve para auditorías o certificación de minería responsable?</summary><p>Sí. Cada turno, disparo, control y parada queda registrado con el nombre de quien lo hizo y la hora. El parte de turno sale en PDF y los datos se exportan a Excel (CSV), así tienes el respaldo ordenado que piden las auditorías.</p></details>
     <details><summary>¿En qué equipos funciona?</summary><p>En celular y computadora, con modo claro y oscuro.</p></details>
   </div>
 </section>
@@ -469,7 +472,7 @@ footer a{color:var(--on-navy)}
 </footer>
 <script>
 (function(){function n(id){var v=parseFloat(String(document.getElementById(id).value).replace(',','.'));return isFinite(v)?v:0}
- function f(x){return Math.round(x).toLocaleString('es-PE')}
+ function f(x){return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g,' ')}
  function calc(){var m=n('rM'),c=n('rC'),e=n('rE'),p=n('rP'),oM=document.getElementById('oM'),oV=document.getElementById('oV'),oX=document.getElementById('oX');
   if(!(m>0&&c>0&&e>0&&p>0)){oM.textContent='–';oV.textContent='–';oX.textContent='Completa los cuatro datos.';return}
   var ef=Math.min(100,e+p),dm=m*(ef/e-1),v=dm*c;oM.textContent=dm.toFixed(1).replace('.',',')+' m';oV.textContent='USD '+f(v);
