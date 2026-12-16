@@ -608,7 +608,7 @@ function renderAuth(){
    '<form data-f="'+(su?'signup':'login')+'">'+msg+(su?'<label class="f">Tu nombre<input id="aName" required maxlength="80" autocomplete="name" placeholder="Ej.: Juan Pérez"></label>':'')+
    '<label class="f">Correo<input type="email" id="aEmail" required autocomplete="email"></label><label class="f">Contraseña<input type="password" id="aPass" minlength="8" required autocomplete="'+(su?'new-password':'current-password')+'"></label>'+
    '<button class="btn" type="submit">'+(su?'Crear cuenta y empezar la prueba':'Ingresar')+'</button>'+(su?'':'<button class="lnk" type="button" data-a="reset">Olvidé mi contraseña</button>')+'</form>'+
-   '<p class="fine">'+(su?'Prueba gratis sin tarjeta: las primeras 10 minas tienen 30 días con todo, Pro incluido. Tus datos son privados de tu mina.':'¿Te invitaron? Ingresa o crea tu cuenta y luego escribe el código de tu mina.')+'</p><p class="fine" id="instHint">'+instHTML()+'</p>')}
+   (su?'':'<button class="lnk" type="button" data-a="demo">Ver una mina de ejemplo sin cuenta</button>')+'<p class="fine">'+(su?'Prueba gratis sin tarjeta: las primeras 10 minas tienen 30 días con todo, Pro incluido. Tus datos son privados de tu mina.':'¿Te invitaron? Ingresa o crea tu cuenta y luego escribe el código de tu mina.')+'</p><p class="fine" id="instHint">'+instHTML()+'</p>')}
 function renderSetup(){
   var msg=authMsg?'<div class="msg'+(authMsg.err?' err':'')+'">'+esc(authMsg.t)+'</div>':'';
   card('<h2>Tu mina</h2><p class="lead">Crea el espacio de tu mina o únete al de tu equipo.</p>'+msg+
@@ -711,6 +711,7 @@ window.__structiarTeam=function(){var box=document.getElementById('teamBox');if(
 async function act(a,el){
   if(a==='login'||a==='signup'||a==='reset'){authMode=a;authMsg=null;renderAuth();return}
   if(a==='retry'){location.reload();return}
+  if(a==='demo'){window.__demoSinCuenta=true;show(false);resolveCtx({db:null,user:null});return}
   if(a==='install'){if(deferred){deferred.prompt();deferred=null}return}
   if(a==='logout'){await sb.auth.signOut();location.reload();return}
   if(a==='copyCode'){var t='Te invito a nuestra mina en Structiar: '+location.origin+location.pathname+' · Crea tu cuenta y escribe el código '+mina.codigo;try{await navigator.clipboard.writeText(t);toastX('Invitación copiada')}catch(e){prompt('Copia la invitación:',t)}return}
@@ -2204,7 +2205,7 @@ document.addEventListener('click',function(e){
   case 'csvPar':csvData('paradas');return;
   case 'csvQA':csvQA();return;
   case 'copyQA':copy(qaSummaryText(infData()),null);return;
-  case 'askClearDemo':ui.confirm='demo';schedule(true);return;
+  case 'askClearDemo':if(window.__demoSinCuenta){location.href=location.pathname+'?alta=1';return}ui.confirm='demo';schedule(true);return;
   case 'doClearDemo':ui.confirm=null;clearDemo();return;
   case 'loadDemo':if(mode==='db')writeDemoDb();else{applyLocal(genDemo());saveLocal();schedule(true)}return;
   case 'newCard':ui.editCard='new';ui.confirm=null;renderCardForm();$('#cTit').focus();return;
@@ -2677,7 +2678,7 @@ function habParse(codTxt,tipTxt){var cod=[],seen={},bad=[];
   return {cod:cod.slice(0,30),tip:tip.slice(0,12),bad:bad,faltan:Object.keys(faltan)}}
 
 /* ================= arranque ================= */
-function startLocal(note){mode='local';window.__noteLocal=note||'';var o=loadLocal();
+function startLocal(note){mode='local';window.__noteLocal=note||'';var o=window.__demoSinCuenta?null:loadLocal();
   if(o){D.config=o.config||null;D.pro=o.pro||null;COLL.forEach(function(c){var m={},src=o[c]||{};Object.keys(src).forEach(function(k){var x=norm(c,Object.assign({},src[k]),k);if(x)m[k]=x});D[c]=m})}else{applyLocal(genDemo());saveLocal()}
   ready=true;schedule(true)}
 function subscribe(){
@@ -2695,6 +2696,7 @@ async function boot(){
   render(false);
   var r=[null,null];try{r=await Promise.all([window.claude.use('db'),window.claude.use('user')])}catch(e){}
   db=r[0];U=r[1];
+  if(!db&&window.__demoSinCuenta){startLocal();return}
   if(!db){startLocal('Inicia sesión en Claude y abre esta página para compartir los datos con tu equipo. Por ahora se guardan solo en este equipo.');return}
   mode='db';
   if(U){try{me=await U.id();canAdmin=!!(await U.canEdit());var cw=await U.can('data.write');canWrite=cw!==false;meProf=await U.me()}catch(e){}}
