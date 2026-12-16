@@ -924,12 +924,12 @@ var EST={op:['Operativo','ok'],rep:['Parado','bad'],std:['En espera','n']};
 
 /* ================= datos de ejemplo ================= */
 function genDemo(){
-  var out={config:{nombre:'Mina ejemplo · Veta Esperanza',turnoHoras:12,inicio:7,intervalo:2,dens:2.7,demo:true}};COLL.forEach(function(c){out[c]=[]});
+  var out={config:{nombre:'Mina ejemplo · Veta Esperanza',turnoHoras:12,inicio:7,intervalo:2,dens:2.7,demo:true,costos:{exp:4.5,acc:2.5,perf:3,fijo:120}}};COLL.forEach(function(c){out[c]=[]});
   var savedCfg=D.config;D.config=out.config;var now=nowShift(),today=now.fecha;D.config=savedCfg;
   var fr=[['Galería 2 Veta Esperanza N','Galería',2.0,2.2],['Crucero 120 Sur','Crucero',2.4,2.4],['Chimenea 3','Chimenea',1.5,1.5],['Tajo 1 Veta María','Tajo',1.2,1.8]];
-  var RK=['III','II','IV','III'];
+  var RK=['III','II','IV','III'],MT=[40,40,15,0],mes=today.slice(0,7);
   var PZX=[[1,'Mineral','Pernos 1,8 m + malla'],[1,'Estéril','Pernos 1,8 m'],[2,'Mineral','Puntales + enrejado'],[3,'Mineral','Puntales']];
-  var F=fr.map(function(x,j){var o={id:'demo-fr'+j,nombre:x[0],tipo:x[1],ancho:x[2],alto:x[3],activo:true,roca:RK[j],prior:PZX[j][0],geol:PZX[j][1],sost:PZX[j][2],demo:true};var eg=engine(o,RK[j],Object.assign({},PRO_DEF,{barra:x[1]==='Chimenea'?5:6}));o.diseno=designSnap(eg);out.frentes.push(o);return o});
+  var F=fr.map(function(x,j){var o={id:'demo-fr'+j,nombre:x[0],tipo:x[1],ancho:x[2],alto:x[3],activo:true,roca:RK[j],prior:PZX[j][0],geol:PZX[j][1],sost:PZX[j][2],demo:true};if(MT[j]){o.metas={};o.metas[mes]=MT[j]}var eg=engine(o,RK[j],Object.assign({},PRO_DEF,{barra:x[1]==='Chimenea'?5:6}));o.diseno=designSnap(eg);out.frentes.push(o);return o});
   var pat=[[0,1.80,1.70,14],[1,1.80,1.64,17],[2,1.50,1.40,6],[0,1.80,1.68,14],[1,1.80,1.60,17]];
   var causes=['Falta de aire comprimido','Equipo parado','Acarreo / volquetes','Falta de agua','Ventilación / gases','Equipo parado','Personal incompleto'];
   var t0=Date.now(),n=0;
