@@ -955,6 +955,11 @@ function genDemo(){
     }}
   var shot={id:'demo-dnow',fecha:today,turno:now.idx,frente:F[1].id,barra:6,perf:1.80,tal:26,talc:24,kg:17,avance:1.42,ancho:2.4,alto:2.4,nota:'Arranque quedó con 10 cm sin romper',ts:t0-40*60000,demo:true};
   out.disparos.push(shot);
+  /* programa semanal (como lo deja «Programar semana»): días pasados cerrados y hoy en curso.
+     La chimenea no tiene programa: sus disparos salen como «fuera de programa» en la adherencia. */
+  [[0,3.4,2],[1,3.2,2]].forEach(function(q){var fz=F[q[0]];for(var dd=-6;dd<=0;dd++){var fd=addDays(today,dd),ts=t0-(-dd)*864e5;
+    out.tareas.push({id:'pl-'+fz.id+'-'+fd,titulo:'Avance '+fz.nombre+' · '+q[2]+' disparos',frente:fz.id,tipo:'Avance',fecha:fd,plan:{m:q[1],n:q[2]},col:dd<0?'hecho':'curso',resp:'Jefe de guardia',prio:'P2',bloq:'',
+      origen:'Plan del mes: meta '+MT[q[0]]+' m · ciclo perforar, cargar, ventilar, limpiar, sostener',ts:ts,creado:ts-864e5,hechoTs:dd<0?ts:undefined,demo:true})}});
   /* pizarra de frentes: ayer completo y hoy hasta el turno actual; el turno actual con dos frentes reportados */
   (function(){var CY=['Perforar','Cargar','Disparar','Rezagar','Sostener'],EJ={Perforar:'1,8 m perforados, 28 taladros',Cargar:'17 kg cargados',Disparar:'Disparo de 1,6 m',Rezagar:'Rezaga completa',Sostener:'6 pernos y malla'},Q={Perforar:'Queda perforado, listo para cargar',Cargar:'Cargado y amarrado',Disparar:'Ventilando',Rezagar:'Frente limpio',Sostener:'Falta un paño de malla'};
     var nt=2,k=0;for(var dd=-1;dd<=0;dd++){var fd=addDays(today,dd);for(var ii=0;ii<nt;ii++){if(dd===0&&ii>now.idx)continue;F.forEach(function(fz,j){if(dd===0&&ii===now.idx&&j>1)return;
