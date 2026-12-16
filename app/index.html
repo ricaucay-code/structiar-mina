@@ -909,7 +909,9 @@ function precios(){var C=cfg().costos||{},p={};COSTK.forEach(function(k){p[k[1]]
 function costoDisp(d,p){p=p||precios();if(!p)return null;var tal=num(d.tal),talc=num(d.talc)||tal;
   var o={exp:num(d.kg)*p.exp,acc:talc*p.acc,perf:tal*num(d.perf)*p.perf,fijo:p.fijo};o.total=o.exp+o.acc+o.perf+o.fijo;o.av=num(d.avance);o.cpm=o.av>0?o.total/o.av:null;return o}
 function costoSum(L){var p=precios();if(!p)return null;var s={exp:0,acc:0,perf:0,fijo:0,total:0,av:0,n:0};L.forEach(function(d){var c=costoDisp(d,p);['exp','acc','perf','fijo','total','av'].forEach(function(k){s[k]+=c[k]});s.n++});s.cpm=s.av>0?s.total/s.av:null;return s}
-function calc(d){var perf=num(d.perf),av=num(d.avance),area=num(d.ancho)*num(d.alto),vol=area*av,kg=num(d.kg);return {eff:perf>0?av/perf*100:0,area:area,vol:vol,ton:vol*cfg().dens,fc:vol>0?kg/vol:0,kgm:av>0?kg/av:0}}
+/* sección: la misma fórmula del diseño (motor Pro, bóveda semicircular) en registro, QAQC e informes; los tajos van rectangulares */
+function secForma(frId){var f=D.frentes&&D.frentes[frId];return f&&f.tipo==='Tajo'?'rect':'herradura'}
+function calc(d){var perf=num(d.perf),av=num(d.avance),area=secArea(num(d.ancho),num(d.alto),secForma(d.frente)),vol=area*av,kg=num(d.kg);return {eff:perf>0?av/perf*100:0,area:area,vol:vol,ton:vol*cfg().dens,fc:vol>0?kg/vol:0,kgm:av>0?kg/av:0}}
 function effClass(e){return e>=90?'ok':e>=85?'warn':'bad'}
 function effWord(e){return e>=95?'Bueno':e>=90?'Aceptable':e>=85?'Revisar':'Problema'}
 
@@ -917,8 +919,10 @@ function effWord(e){return e>=95?'Bueno':e>=90?'Aceptable':e>=85?'Revisar':'Prob
 /* Indicadores de equipos (7 días, 168 h): las horas de mantenimiento (fallas y mantenimiento programado) bajan la
    disponibilidad física; las esperas operativas (falta de operador, equipo en espera) bajan la utilización. */
 var CAUSA_OPER=['Falta de operador','En espera'];function esOper(p){return p.tipo==='espera'||CAUSA_OPER.indexOf(p.causa)>=0}
-function eqKpi(eqId){var to=Date.now(),from=to-7*864e5,HT=168,HM=0,HE=0,nF=0;arr('paradas').forEach(function(p){if(p.equipo!==eqId)return;var a=Math.max(new Date(p.inicio).getTime(),from),b=Math.min(p.fin?new Date(p.fin).getTime():to,to);if(b<=a)return;var hh=(b-a)/36e5;if(esOper(p))HE+=hh;else{HM+=hh;nF++}});
-  HM=Math.min(HT,HM);HE=Math.min(HT-HM,HE);var HD=HT-HM,HO=HD-HE;return {HT:HT,HM:HM,HE:HE,HO:HO,nF:nF,DF:HD/HT,UT:HD>0?HO/HD:0,MTTR:nF?HM/nF:null,MTBF:nF?HO/nF:null}}
+/* MTBF y MTTR solo con fallas (correctivo): el mantenimiento programado baja la disponibilidad pero no es una falla */
+function esProg(p){return p.causa==='Mantenimiento programado'}
+function eqKpi(eqId){var to=Date.now(),from=to-7*864e5,HT=168,HM=0,HP=0,HE=0,nF=0;arr('paradas').forEach(function(p){if(p.equipo!==eqId)return;var a=Math.max(new Date(p.inicio).getTime(),from),b=Math.min(p.fin?new Date(p.fin).getTime():to,to);if(b<=a)return;var hh=(b-a)/36e5;if(esOper(p))HE+=hh;else{HM+=hh;if(esProg(p))HP+=hh;else nF++}});
+  HM=Math.min(HT,HM);HP=Math.min(HM,HP);HE=Math.min(HT-HM,HE);var HD=HT-HM,HO=HD-HE,HC=HM-HP;return {HT:HT,HM:HM,HP:HP,HC:HC,HE:HE,HO:HO,nF:nF,DF:HD/HT,UT:HD>0?HO/HD:0,MTTR:nF?HC/nF:null,MTBF:nF?HO/nF:null}}
 function downHours(eqId,from,to){var h=0;arr('paradas').forEach(function(p){if(p.equipo!==eqId||esOper(p))return;var a=Math.max(new Date(p.inicio).getTime(),from),b=Math.min(p.fin?new Date(p.fin).getTime():Date.now(),to);if(b>a)h+=(b-a)/3600000});return h}
 function availability(eqId){return eqKpi(eqId).DF}
 var EST={op:['Operativo','ok'],rep:['Parado','bad'],std:['En espera','n']};
@@ -1208,13 +1212,18 @@ function pmFr(fr,mes){var c=cfg(),td=Math.max(1,Math.round(24/c.turnoHoras)),met
     if(sR<1){r.fc={p10:real+(r.fc.p10-real)*sR,p50:real+(r.fc.p50-real)*sR,p90:real+(r.fc.p90-real)*sR};r.porRitmo=r.ritmoReal;if(r.diasMeta)r.diasMeta=sR>0.05?r.diasMeta/sR:null}}
   r.estado=!meta?'n':r.fc.p10>=meta?'ok':r.fc.p50>=meta?'warn':'bad';return r}
 /* crea o actualiza una tarjeta por día (próximos 7 días, dentro del mes) con los disparos y metros que pide la meta */
-function progSemana(r){if(!r||!r.meta||!canWrite)return;var hoy=nowShift().fecha,falta=Math.max(0,r.meta-r.real),ritmo=falta>0?r.ritmoNec:0,mDis=r.mAv||1.6,n=0,acc=0,prev=0;
+/* capacidad física: un disparo por turno en cada frente y, si hay equipos de perforación registrados, un frente por equipo
+   operativo y por turno, descontando lo ya programado en otros frentes ese día */
+function eqPerf(){return arr('equipos').filter(function(e){return /perfor|jumbo|jackleg/i.test((e.tipo||'')+' '+(e.nombre||''))&&!/simba|largo/i.test(e.tipo||'')&&(e.estado||'op')!=='rep'}).length}
+function capDia(frId,f,td){var c=td,nE=eqPerf();if(nE>0){var otros=arr('tareas').filter(function(t){return t.fecha===f&&t.frente!==frId&&t.plan&&/^pl-/.test(t.id)}).reduce(function(a,t){return a+num(t.plan.n)},0);c=Math.min(c,Math.max(0,nE*td-otros))}return c}
+function progSemana(r){if(!r||!r.meta||!canWrite)return;var hoy=nowShift().fecha,falta=Math.max(0,r.meta-r.real),ritmo=falta>0?r.ritmoNec:0,mDis=r.mAv||1.6,n=0,acc=0,prev=0,pide=0,da=0,tope=false;
   if(!falta){toast('La meta del mes ya está cumplida');return}
-  for(var k=0;k<7;k++){var f=addDays(hoy,k);if(f.slice(0,7)!==hoy.slice(0,7))break;acc+=ritmo/mDis;var nd=Math.round(acc)-prev;prev+=nd;if(nd<=0)continue;
+  for(var k=0;k<7;k++){var f=addDays(hoy,k);if(f.slice(0,7)!==hoy.slice(0,7))break;acc+=ritmo/mDis;var want=Math.round(acc)-prev,cap=capDia(r.fr.id,f,r.td||2),nd=Math.min(want,cap);prev+=nd;da+=Math.max(0,nd);if(nd<=0)continue;
     var id='pl-'+r.fr.id+'-'+f,ex=D.tareas[id];if(ex&&ex.col==='hecho')continue;
     var o=Object.assign({},ex||{id:id,col:'prog',resp:'',prio:'P2',bloq:''},{titulo:'Avance '+r.fr.nombre+' · '+nd+' disparo'+(nd>1?'s':''),frente:r.fr.id,tipo:'Avance',fecha:f,plan:{m:Math.round(nd*mDis*10)/10,n:nd},origen:'Plan del mes: meta '+f0(r.meta)+' m · ciclo perforar, cargar, ventilar, limpiar, sostener'});
     put('tareas',o);n++}
-  toast(n?n+' días programados para '+r.fr.nombre:'Nada que programar esta semana')}
+  pide=Math.round(acc);tope=da<pide;
+  toast(tope?'Programado lo posible: '+f1(da*mDis)+' m de '+f1(pide*mDis)+' m que pide la meta. Con un disparo por turno'+(eqPerf()?' y los equipos de perforación operativos':'')+' no se llega: revisa la meta de '+r.fr.nombre:n?n+' días programados para '+r.fr.nombre:'Nada que programar esta semana')}
 /* ================= SECUENCIA DE TAJOS (módulo 5) =================
    Para minas con o sin secuencia establecida: dimensiones, ley y orden mínimo por tajo; capacidades del mes.
    Dilución por ELOS (medido, desde N′ de la ficha geomecánica, o típico 0,5 m), validado con Gómez (2015). */
@@ -1629,7 +1638,7 @@ function pro(){var p=Object.assign({},PRO_DEF,D.pro||{});if(!EQP[p.eq])p.eq='man
 function paseLimpio(m){var o={};['I','II','III','IV','V'].forEach(function(c){var v=m&&m[c]!=null&&m[c]!==''?num(m[c]):NaN;if(isFinite(v)&&v>=0.5&&v<=8)o[c]=Math.round(v*100)/100});return o}
 function putPro(ch){if(locked()){lockToast();return}D.pro=Object.assign({},pro(),ch);if(mode==='db'){var b=clean(D.pro);enqueue('config/pro',function(){return db.doc('config/pro').set(b)})}else saveLocal();schedule(true)}
 function secGeo(W,H){var f=Math.min(0.3*W,0.35*H),hw=H-f;return {W:W,H:H,f:f,hw:hw,S:W*hw+Math.PI/4*W*f}}
-function secArea(W,H){return secGeo(W,H).S}
+function secArea(W,H,forma){if(!(W>0&&H>0))return 0;if(forma==='rect')return W*H;var E=window.SVE;return E&&E.area?E.area({forma:'herradura',W:W,H:H}):secGeo(W,H).S}
 function archY(g,x,inset){var a=g.W/2-inset;if(a<=0)return g.hw;var t=(x-g.W/2)/a;return g.hw+Math.max(0,g.f-inset)*Math.sqrt(Math.max(0,1-t*t))}
 function inside(g,x,y,m){return x>=m&&x<=g.W-m&&y>=m&&y<=archY(g,x,m)-0}
 /* El Diseño usa el MISMO motor que Voladura Pro (Holmberg + Langefors con la roca): roca mala = menos taladros y menos carga */
@@ -1835,8 +1844,8 @@ function qaEval(d,q){q=q||d.qa||{};var P=pro(),fr=D.frentes[d.frente],dis=q.dis|
   if(dis&&num(q.tal)>0){var dv=(num(q.tal)-dis.N)/dis.N*100,ad=Math.abs(dv);add('tal','Taladros perforados',ad<=P.tolN?'ok':ad<=2*P.tolN?'warn':'fail',f0(num(q.tal))+' de '+dis.N,'±'+P.tolN+' %')}else add('tal','Taladros perforados','na',dis?'sin dato':'sin diseño','');
   var Ld=dis?dis.L:(num(d.barra)*0.3048-0.12),Lm=num(q.Lm)||num(d.perf),rl=Ld>0?Lm/Ld*100:0;add('L','Longitud perforada',rl>=P.tolL?'ok':rl>=P.tolL-5?'warn':'fail',f2(Lm)+' m · '+f0(rl)+' %','≥ '+P.tolL+' %');
   var e=calc(d).eff;add('eff','Eficiencia del disparo',e>=P.tolEff?'ok':e>=85?'warn':'fail',f0(e)+' %','≥ '+P.tolEff+' %');
-  if(num(q.anchoR)&&num(q.altoR)){var Sd=secArea(num(d.ancho),num(d.alto)),Sr=secArea(num(q.anchoR),num(q.altoR)),ob=(Sr/Sd-1)*100;add('ob',ob<0?'Subexcavación':'Sobrerotura',ob<-5?'warn':ob<=P.tolOB?'ok':ob<=P.tolOB2?'warn':'fail',fx(ob,1)+' %','≤ '+P.tolOB+' %')}else add('ob','Sobrerotura','na','sin medir','');
-  if(dis&&dis.fc&&num(d.kg)>0){var fcr=calc(d).fc,dfc=(fcr/dis.fc-1)*100;add('fc','Factor de carga',Math.abs(dfc)<=P.tolFC?'ok':Math.abs(dfc)<=2*P.tolFC?'warn':'fail',f2(fcr)+' · '+(dfc>0?'+':'')+f0(dfc)+' %','±'+P.tolFC+' %')}else add('fc','Factor de carga','na',num(d.kg)?'sin diseño':'sin kg','');
+  if(num(q.anchoR)&&num(q.altoR)){var fo=secForma(d.frente),Sd=secArea(num(d.ancho),num(d.alto),fo),Sr=secArea(num(q.anchoR),num(q.altoR),fo),ob=(Sr/Sd-1)*100;add('ob',ob<0?'Subexcavación':'Sobrerotura',ob<-5?'warn':ob<=P.tolOB?'ok':ob<=P.tolOB2?'warn':'fail',fx(ob,1)+' %','≤ '+P.tolOB+' %')}else add('ob','Sobrerotura','na','sin medir','');
+  if(dis&&dis.fc&&num(d.kg)>0){/* misma sección que el diseño: así solo compara la carga, no la forma */var fcr=+dis.S>0&&num(d.avance)>0?num(d.kg)/(dis.S*num(d.avance)):calc(d).fc,dfc=(fcr/dis.fc-1)*100;add('fc','Factor de carga',Math.abs(dfc)<=P.tolFC?'ok':Math.abs(dfc)<=2*P.tolFC?'warn':'fail',f2(fcr)+' · '+(dfc>0?'+':'')+f0(dfc)+' %','±'+P.tolFC+' %')}else add('fc','Factor de carga','na',num(d.kg)?'sin diseño':'sin kg','');
   if(q.fall!=null&&q.fall!==''){var fl=num(q.fall);add('fall','Tiros fallados o soplados',fl===0?'ok':fl===1?'warn':'fail',f0(fl),'0')}else add('fall','Tiros fallados o soplados','na','sin evaluar','0');
   add('par','Paralelismo',q.par?(q.par==='Bien'?'ok':q.par==='Regular'?'warn':'fail'):'na',q.par||'sin evaluar','Bien');
   add('frag','Fragmentación',q.frag?(q.frag==='Buena'?'ok':q.frag==='Regular'?'warn':'fail'):'na',q.frag||'sin evaluar','Buena');
@@ -2099,7 +2108,7 @@ function renderEq(full){
     var act;if(ui.parFor===e.id)act='<span class="confirm"><select id="parCausa" style="min-width:170px">'+CAUSAEQ.map(function(x){return '<option>'+x+'</option>'}).join('')+'</select><button class="btn danger sm" data-act="doStop" data-id="'+esc(e.id)+'">Reportar</button><button class="btn ghost sm" data-act="noConfirm">Cancelar</button></span>';
     else if(e.estado==='rep')act='<button class="btn sm" data-act="eqUp" data-id="'+esc(e.id)+'">Volvió a operar</button>';
     else act='<button class="btn ghost sm" data-act="askStop" data-id="'+esc(e.id)+'">Reportar parada</button>'+(e.estado==='op'?' <button class="btn ghost sm" data-act="eqStd" data-id="'+esc(e.id)+'">En espera</button>':' <button class="btn ghost sm" data-act="eqUp" data-id="'+esc(e.id)+'">Operativo</button>');
-    return '<tr><td><b>'+esc(e.nombre)+'</b><br><small class="mute">'+esc(e.tipo)+'</small></td><td data-l="Estado"><span class="pill '+es[1]+'">'+es[0]+'</span>'+(open?'<br><small class="mute">'+esc(open.causa)+' · '+ago(new Date(open.inicio).getTime())+'</small>':'')+'</td><td data-l="Frente">'+esc(e.frente?frName(e.frente):'—')+'</td><td data-l="Disponibilidad 7 d" style="min-width:150px"><div class="hb"><span class="v">'+f0(a*100)+' %</span><span></span><div class="track"><i class="'+(a>=0.9?'ok':a>=0.75?'warn':'bad')+'" style="width:'+(a*100).toFixed(1)+'%"></i></div></div><small class="mute">'+f1(K.HM)+' h en mantenimiento</small></td><td class="n" data-l="Utilización">'+f0(K.UT*100)+' %<br><small class="mute">'+f1(K.HE)+' h en espera</small></td><td class="n" data-l="MTBF / MTTR">'+(K.nF?f0(K.MTBF)+' h / '+f1(K.MTTR)+' h<br><small class="mute">'+K.nF+' parada'+(K.nF>1?'s':'')+'</small>':'<span class="mute">sin fallas</span>')+'</td><td class="w">'+act+' <button class="btn ghost sm" data-act="editEq" data-id="'+esc(e.id)+'">Editar</button></td></tr>'}).join(''):'<tr><td colspan="7" class="mute">Agrega tus equipos: perforadoras, compresora, winche, bomba, locomotora…</td></tr>')+'</tbody>';
+    return '<tr><td><b>'+esc(e.nombre)+'</b><br><small class="mute">'+esc(e.tipo)+'</small></td><td data-l="Estado"><span class="pill '+es[1]+'">'+es[0]+'</span>'+(open?'<br><small class="mute">'+esc(open.causa)+' · '+ago(new Date(open.inicio).getTime())+'</small>':'')+'</td><td data-l="Frente">'+esc(e.frente?frName(e.frente):'—')+'</td><td data-l="Disponibilidad 7 d" style="min-width:150px"><div class="hb"><span class="v">'+f0(a*100)+' %</span><span></span><div class="track"><i class="'+(a>=0.9?'ok':a>=0.75?'warn':'bad')+'" style="width:'+(a*100).toFixed(1)+'%"></i></div></div><small class="mute">'+f1(K.HM)+' h en mantenimiento</small></td><td class="n" data-l="Utilización">'+f0(K.UT*100)+' %<br><small class="mute">'+f1(K.HE)+' h en espera</small></td><td class="n" data-l="MTBF / MTTR">'+(K.nF?f0(K.MTBF)+' h / '+f1(K.MTTR)+' h<br><small class="mute">'+K.nF+' falla'+(K.nF>1?'s':'')+(K.HP>0.05?' · '+f1(K.HP)+' h prog.':'')+'</small>':'<span class="mute">sin fallas'+(K.HP>0.05?'<br><small>'+f1(K.HP)+' h de mant. programado</small>':'')+'</span>')+'</td><td class="w">'+act+' <button class="btn ghost sm" data-act="editEq" data-id="'+esc(e.id)+'">Editar</button></td></tr>'}).join(''):'<tr><td colspan="7" class="mute">Agrega tus equipos: perforadoras, compresora, winche, bomba, locomotora…</td></tr>')+'</tbody>';
   var pl=arr('paradas').sort(function(a,b){return new Date(b.inicio)-new Date(a.inicio)}).slice(0,15);
   $('#parTbl').innerHTML='<thead><tr><th>Equipo</th><th>Causa</th><th>Inicio</th><th class="n">Duración</th></tr></thead><tbody>'+(pl.length?pl.map(function(p){var e=D.equipos[p.equipo],a=new Date(p.inicio),b=p.fin?new Date(p.fin):null,h=((b||new Date())-a)/3600000;
     return '<tr><td>'+esc(e?e.nombre:'Equipo borrado')+'</td><td>'+esc(p.causa)+'</td><td>'+a.toLocaleDateString('es-EC',{day:'numeric',month:'short'})+' '+z(a.getHours())+':'+z(a.getMinutes())+'</td><td class="n">'+f1(h)+' h'+(b?'':' <span class="pill bad">abierta</span>')+'</td></tr>'}).join(''):'<tr><td colspan="4" class="mute">Sin paradas registradas.</td></tr>')+'</tbody>';
