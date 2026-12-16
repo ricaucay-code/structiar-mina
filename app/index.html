@@ -156,7 +156,7 @@ main{padding-block:20px 12px;max-width:1240px;margin:0 auto}
 .sync{display:flex;align-items:center;gap:7px}
 .sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--band-mute);flex:none}
 .sync.live::before{background:#3DD68C;box-shadow:0 0 0 3px rgba(61,214,140,.18)}
-.sync.off::before{background:#E3A63B}
+.sync.off::before{background:#E3A63B}.netbar{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:10px 14px;border-radius:var(--r);background:rgba(227,166,59,.14);border:1px solid rgba(227,166,59,.5);font-size:14px;line-height:1.35}.netbar::before{content:"";width:10px;height:10px;border-radius:50%;background:#E3A63B;flex:none}.netbar.send::before{background:var(--accent)}.netbar b{font-weight:600}
 
 /* ---- piezas ---- */
 section.view[hidden]{display:none!important}
@@ -366,7 +366,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
   <div>
     <header class="mband"><div class="wrap"><div class="logo">STRUCT<b>IAR</b><small id="mMina">Gestión de mina</small></div><span class="chip" id="mChip"></span><button type="button" class="fbk" data-fx="fbOpen" aria-label="Danos tu opinión">Opinión</button></div></header>
     <main class="wrap" id="main">
-      <div id="banner"></div>
+      <div class="netbar" id="netBar" role="status" hidden></div><div id="banner"></div>
       <div class="loading" id="loading">Conectando con la base de la mina…</div>
 
       <!-- CONTROL -->
@@ -660,13 +660,13 @@ function mkDb(mid){
     s.val=r.data?r.data.data:null;cset(CK+s.coll+'/'+s.id,s.val);s.next(docSnap(s))}
   function docSnap(s){return {id:s.id,exists:s.val!=null,data:function(){return s.val},metadata:{fromCache:false,hasPendingWrites:false}}}
   function localApply(op,t,data){subs.forEach(function(s){if(s.coll!==t.coll)return;if(s.id){if(s.id===t.id){s.val=op==='del'?null:data;cset(CK+s.coll+'/'+s.id,s.val)}}else{if(op==='del')delete s.map[t.id];else s.map[t.id]=data;cset(CK+s.coll,s.map)}})}
-  function queue(op,t,data){out=out.filter(function(x){return !(x.coll===t.coll&&x.id===t.id)});out.push({op:op,coll:t.coll,id:t.id,data:data});cset(OK,out);localApply(op,t,data);
+  function queue(op,t,data){out=out.filter(function(x){return !(x.coll===t.coll&&x.id===t.id)});out.push({op:op,coll:t.coll,id:t.id,data:data});cset(OK,out);localApply(op,t,data);pendEv();
     if(!warned){warned=true;toastX('Sin señal: se guarda en este equipo y se envía al volver la conexión.')}}
   function send(x){return x.op==='del'?sb.from('docs').delete().eq('mina_id',mid).eq('coll',x.coll).eq('id',x.id):sb.from('docs').upsert({mina_id:mid,coll:x.coll,id:x.id,data:x.data})}
   async function flush(){if(flushing||!out.length)return;flushing=true;var sent=0,lost=0;
     while(out.length){var r;try{r=await send(out[0])}catch(e){r={error:e}}if(r.error&&isNet(r.error))break;out.shift();cset(OK,out);if(r.error)lost++;else sent++}
-    flushing=false;if(sent||lost){toastX(sent+(sent===1?' registro enviado':' registros enviados')+(lost?' · '+lost+' rechazados':''));subs.forEach(refetch)}if(!out.length)warned=false}
-  window.__structiarPend=function(){return out.length};setInterval(flush,30000);
+    flushing=false;pendEv();if(sent||lost){toastX(sent+(sent===1?' registro enviado':' registros enviados')+(lost?' · '+lost+' rechazados':''));subs.forEach(refetch)}if(!out.length)warned=false}
+  function pendEv(){try{window.dispatchEvent(new Event('structiar-pend'))}catch(e){}}window.__structiarPend=function(){return out.length};window.__structiarSending=function(){return flushing};setInterval(flush,30000);
   function refetch(s){(s.id?fetchDoc(s):fetchColl(s)).catch(function(e){s.err&&s.err(mkErr(e))})}
   var ch=sb.channel('docs-'+mid).on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'mina_id=eq.'+mid},function(p){
     var row=p.eventType==='DELETE'?p.old:p.new;if(!row||!row.coll)return;
@@ -713,7 +713,7 @@ async function act(a,el){
   if(a==='retry'){location.reload();return}
   if(a==='demo'){window.__demoSinCuenta=true;show(false);resolveCtx({db:null,user:null});return}
   if(a==='install'){if(deferred){deferred.prompt();deferred=null}return}
-  if(a==='logout'){await sb.auth.signOut();location.reload();return}
+  if(a==='logout'){var pn=window.__structiarPend?window.__structiarPend():0;if(pn){toastX('Hay '+(pn===1?'1 registro':pn+' registros')+' sin enviar. Espera a tener señal y a que se envíen antes de cerrar sesión.');return}await sb.auth.signOut();location.reload();return}
   if(a==='copyCode'){var t='Te invito a nuestra mina en Structiar: '+location.origin+location.pathname+' · Crea tu cuenta y escribe el código '+mina.codigo;try{await navigator.clipboard.writeText(t);toastX('Invitación copiada')}catch(e){prompt('Copia la invitación:',t)}return}
   if(a==='newCode'){if(!confirm('El código anterior dejará de servir. ¿Cambiarlo?'))return;var r=await sb.rpc('nuevo_codigo',{p_mina:mina.id});if(r.error)return toastX(errMsg(r.error));mina.codigo=r.data;window.__structiarTeam();return}}
 function toastX(m){var t=document.getElementById('toast');if(!t){alert(m);return}t.textContent=m;t.hidden=false;clearTimeout(toastX.t);toastX.t=setTimeout(function(){t.hidden=true},3600)}
@@ -1032,13 +1032,18 @@ function render(full){
   var v=ui.view;
   try{if(v==='gerencia')renderGer();else if(v==='control')renderControl();else if(v==='pizarra')renderPz(full);else if(v==='plan')renderPlan(full);else if(v==='turno')renderTurno(full);else if(v==='voladura')renderVol(full);else if(v==='equipos')renderEq(full);else renderMina(full);}catch(e){console.error(e);toast('Un registro dañado impidió mostrar esta sección. Avisa al administrador.')}
 }
+['structiar-pend','online','offline'].forEach(function(ev){window.addEventListener(ev,function(){if(ready)try{renderFrame()}catch(e){}})});
 function renderFrame(){
   var c=cfg(),n=nowShift(),p=Math.min(100,n.horas/H()*100);
   var chip=esc(sLabel(n.idx))+' · h '+Math.min(H(),Math.floor(n.horas)+1)+'/'+H()+'<i style="--p:'+p.toFixed(0)+'%"></i>';
   $('#mChip').innerHTML=chip;$('#mMina').textContent=c.nombre;
   $('#sMina').innerHTML=esc(c.nombre)+'<small>'+esc(sLabel(n.idx))+' · '+sHours(n.idx)+'</small>';
   var s=$('#sSync');
-  if(mode==='db'){s.className='sync '+(offline?'off':'live');s.textContent=offline?'Sin conexión: mostrando lo último guardado':'Compartido en tiempo real'}
+  /* estado de la conexión, visible también en el celular: registros guardados en el equipo que aún no llegan a la base */
+  var pend=mode==='db'&&window.__structiarPend?window.__structiarPend():0,sinRed=offline||!navigator.onLine,nb=$('#netBar'),pl=pend===1?'1 registro':pend+' registros';
+  if(nb){var nt=mode!=='db'?'':sinRed?'<span><b>Sin señal.</b> '+(pend?pl+' guardado'+(pend>1?'s':'')+' en este equipo; se envía'+(pend>1?'n':'')+' solo'+(pend>1?'s':'')+' al volver la conexión. No cierres sesión.':'Puedes seguir registrando: se guarda en este equipo y se envía al volver la conexión.')+'</span>':pend?'<span><b>Enviando '+pl+'…</b> No cierres sesión hasta que termine.</span>':'';
+    nb.hidden=!nt;nb.className='netbar'+(!sinRed&&pend?' send':'');if(nb.innerHTML!==nt)nb.innerHTML=nt}
+  if(mode==='db'){s.className='sync '+(sinRed||pend?'off':'live');s.textContent=sinRed?'Sin conexión'+(pend?' · '+pl+' por enviar':': mostrando lo último guardado'):pend?'Enviando '+pl+'…':'Compartido en tiempo real'}
   else if(mode==='local'){s.className='sync off';s.textContent='Solo en este equipo'}else{s.className='sync';s.textContent='Conectando…'}
   var w=$('#sWho');if(meProf){w.innerHTML='<img alt="" src="'+esc(meProf.avatarUrl)+'"><span></span>';w.querySelector('span').textContent=(meProf.name||'Tú')+(canAdmin?' · Administrador':canWrite?' · Colaborador':' · Lector')}else w.textContent='';
   var b='';
