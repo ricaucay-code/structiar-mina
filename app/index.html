@@ -569,7 +569,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
   <div class="brand"><img src="icons/icon-192.png" alt="" width="64" height="64" style="display:block;margin:0 auto 10px;border-radius:14px">STRUCT<b>IAR</b> MINA<small>Gestión de mina · prueba gratis de 30 días</small></div>
   <div class="card" id="authCard"></div>
 </div></div>
-<script src="pro/engine.js?v=20261212f"></script><script src="pro/engine-calib.js?v=20261212f"></script><script src="pro/engine-opt.js?v=20261212f"></script><script src="pro/engine-ciclo.js?v=20261212f"></script><script src="pro/engine-geomec.js?v=20261212f"></script><script src="pro/engine-seq.js?v=20261212f"></script><script src="vendor/supabase-2.118.0.js"></script>
+<script src="pro/engine.js?v=20261212f"></script><script src="pro/engine-calib.js?v=20261212f"></script><script src="pro/engine-opt.js?v=20261212f"></script><script src="pro/engine-ciclo.js?v=20261212f"></script><script src="pro/engine-geomec.js?v=20261212f"></script><script src="pro/engine-seq.js?v=20261216a"></script><script src="vendor/supabase-2.118.0.js"></script>
 <script>
 (function(){'use strict';
 var S=window.STRUCTIAR_CFG||{};
@@ -1155,6 +1155,14 @@ function cardHTML(x,actions){
    '<h4>'+esc(x.titulo)+'</h4><div class="meta">'+esc(x.frente?frName(x.frente):'General')+(x.resp?' · '+esc(x.resp):'')+(x.fecha?' · <span class="'+(late?'late':'')+'">'+(late?'atrasada, ':'')+fDate(x.fecha)+'</span>':'')+'</div>'+
    (x.origen?'<div class="meta">'+esc(x.origen)+'</div>':'')+(x.bloq?'<div class="why">Bloqueada: '+esc(x.bloq)+(x.bloqDesde?' · hace '+f0((Date.now()-x.bloqDesde)/36e5)+' h':'')+'</div>':'')+planCardHTML(x)+
    (actions?'<div class="acts w">'+(ci>0?'<button type="button" data-act="mv" data-d="-1" data-id="'+esc(x.id)+'" aria-label="Mover a la columna anterior">◀</button>':'')+(ci<3?'<button type="button" data-act="mv" data-d="1" data-id="'+esc(x.id)+'" aria-label="Mover a la columna siguiente">▶</button>':'')+'<button type="button" data-act="editCard" data-id="'+esc(x.id)+'">Editar</button></div>':'')+'</article>'}
+/* programa de los últimos 7 días (sin hoy). Adherencia: metros hechos donde y cuando se programó, hasta lo programado
+   (Σ mín(real, plan) ÷ Σ plan). Cumplimiento: metros de los frentes programados en el período (cualquier día) ÷ lo programado.
+   Fuera de programa: disparos de desarrollo en un frente y día sin programa. */
+function planAdh(list){var hoy=nowShift().fecha,d0=addDays(hoy,-7),pl=list.filter(function(x){return x.plan&&x.frente&&x.fecha<hoy&&x.fecha>=d0}),k={},fs={},pM=0,aM=0,ok=0;
+  pl.forEach(function(x){var r=planReal(x)||{m:0},pm=num(x.plan.m);k[x.frente+'|'+x.fecha]=1;fs[x.frente]=1;pM+=pm;aM+=Math.min(r.m,pm);if(r.m>=pm*0.95)ok++});
+  var rM=0,fuera=0,fM=0;arr('disparos').forEach(function(d){if(!(d.fecha<hoy&&d.fecha>=d0))return;var f=D.frentes[d.frente];if(f&&f.tipo==='Tajo')return;var m=num(d.avance);if(fs[d.frente])rM+=m;if(!k[d.frente+'|'+d.fecha]){fuera++;fM+=m}});
+  return {n:pl.length,ok:ok,planM:pM,adh:pM>0?aM/pM*100:null,cump:pM>0?rM/pM*100:null,fuera:fuera,fueraM:fM}}
+function adhTxt(A){return 'cumplimiento '+f0(A.cump)+' % · '+A.ok+' de '+A.n+' días'+(A.fuera?' · '+A.fuera+' disparo'+(A.fuera>1?'s':'')+' fuera de programa ('+f1(A.fueraM)+' m)':'')}
 function planReal(x){if(!x.plan||!x.frente||!x.fecha)return null;var sh=arr('disparos').filter(function(d){return d.frente===x.frente&&d.fecha===x.fecha});return {m:sh.reduce(function(a,d){return a+num(d.avance)},0),n:sh.length}}
 function planCardHTML(x){var r=planReal(x);if(!r)return '';var pm=num(x.plan.m),ok=pm>0&&r.m>=pm*0.95,pas=x.fecha<nowShift().fecha;
   return '<div class="meta" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span>Programado '+f1(pm)+' m · real '+f1(r.m)+' m ('+r.n+' disparos)</span>'+(ok?'<span class="pill ok">Cumplido'+(x.col!=='hecho'?': pásala a Hecho':'')+'</span>':pas?'<span class="pill bad">No cumplido</span>':'')+'</div>'}
@@ -1164,12 +1172,12 @@ function kbAtencion(list){var hoy=nowShift().fecha,act=list.filter(function(x){r
     sin=list.filter(function(x){if(!x.plan||x.fecha!==hoy)return false;var r=planReal(x);return r&&r.n===0}),
     sem=Date.now()-7*864e5,hechas=list.filter(function(x){return x.hechoTs&&x.hechoTs>=sem}),lead=hechas.filter(function(x){return x.creado}).map(function(x){return (x.hechoTs-x.creado)/864e5}),
     hb=list.reduce(function(a,x){return a+(+x.bloqHoras||0)+(x.bloqDesde?(Date.now()-x.bloqDesde)/36e5:0)},0),
-    pl=list.filter(function(x){return x.plan&&x.fecha<hoy&&x.fecha>=addDays(hoy,-7)}),plOk=pl.filter(function(x){var r=planReal(x);return r&&r.m>=num(x.plan.m)*0.95});
+    A=planAdh(list);
   var it=[];if(bq.length)it.push(['bad',bq.length+' bloqueada'+(bq.length>1?'s':'')]);if(at.length)it.push(['warn',at.length+' atrasada'+(at.length>1?'s':'')]);
   sobre.forEach(function(k){it.push(['warn',frName(k)+': '+cur[k]+' tareas en curso (límite '+WIP+')'])});if(sin.length)it.push(['warn',sin.length+' frente'+(sin.length>1?'s':'')+' programado'+(sin.length>1?'s':'')+' hoy sin disparo aún']);
   var h='<div class="kpis"><div class="kpi"><div class="l">Tareas cerradas (7 días)</div><div class="v">'+hechas.length+'</div><div class="s">'+(lead.length?'días por tarea: '+f1(lead.reduce(function(a,b){return a+b},0)/lead.length):'sin historial aún')+'</div></div>'+
     '<div class="kpi '+(hb>24?'warn':'')+'"><div class="l">Horas bloqueadas</div><div class="v">'+f0(hb)+'<small>h</small></div><div class="s">'+bq.length+' bloqueada'+(bq.length===1?'':'s')+' ahora</div></div>'+
-    '<div class="kpi '+(pl.length?(plOk.length/pl.length>=0.9?'ok':plOk.length/pl.length>=0.7?'warn':'bad'):'')+'"><div class="l">Programado cumplido (7 días)</div><div class="v">'+(pl.length?f0(plOk.length/pl.length*100)+'<small>%</small>':'—')+'</div><div class="s">'+plOk.length+' de '+pl.length+' días programados</div></div></div>';
+    '<div class="kpi '+(A.adh!=null?(A.adh>=90?'ok':A.adh>=70?'warn':'bad'):'')+'"><div class="l">Adherencia al programa (7 días)</div><div class="v">'+(A.adh!=null?f0(A.adh)+'<small>%</small>':'—')+'</div><div class="s">'+(A.adh!=null?adhTxt(A):'sin días programados')+'</div></div></div>';
   h+=it.length?'<div class="panel" style="margin-top:10px;padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">Necesita atención</b>'+it.map(function(x){return '<span class="pill '+x[0]+'" style="white-space:normal;max-width:100%">'+esc(x[1])+'</span>'}).join('')+'</div>':'';
   return h}
 function renderPlan(full){
@@ -1277,7 +1285,7 @@ function renderGer(){var hoy=nowShift().fecha,mes=hoy.slice(0,7),P=pro();
     meta=con.reduce(function(a,r){return a+r.meta},0),real=con.reduce(function(a,r){return a+r.real},0),fc=con.reduce(function(a,r){return a+r.fc.p50},0),realTot=R.reduce(function(a,r){return a+r.real},0);
   var dm=arr('disparos').filter(function(d){return String(d.fecha).slice(0,7)===mes}),perf=dm.reduce(function(a,d){return a+num(d.perf)},0),av=dm.reduce(function(a,d){return a+num(d.avance)},0),
     kg=dm.reduce(function(a,d){return a+num(d.kg)},0),vol=dm.reduce(function(a,d){return a+calc(d).vol},0),eff=perf>0?av/perf*100:null,fcar=vol>0?kg/vol:null;
-  var W=gSemanas(8),tar=arr('tareas'),pl=tar.filter(function(x){return x.plan&&x.fecha<hoy&&x.fecha>=addDays(hoy,-7)}),plOk=pl.filter(function(x){var r=planReal(x);return r&&r.m>=num(x.plan.m)*0.95}),
+  var W=gSemanas(8),tar=arr('tareas'),A=planAdh(tar),
     eqs=arr('equipos'),ks=eqs.map(function(e){return eqKpi(e.id)}),df=ks.length?avg(ks.map(function(k){return k.DF})):null,ut=ks.length?avg(ks.map(function(k){return k.UT})):null,
     since=addDays(hoy,-6),agg={},hp=0;arr('controles').forEach(function(c){if(c.fecha>=since&&c.causa&&num(c.min)>0){agg[c.causa]=(agg[c.causa]||0)+num(c.min);hp+=num(c.min)}});
   var top=Object.keys(agg).sort(function(a,b){return agg[b]-agg[a]})[0],qw=qaWeeks(null).W||[],qs=qw.slice(-1)[0]||{},qconf=qs.n?qs.conf:null;
@@ -1290,7 +1298,7 @@ function renderGer(){var hoy=nowShift().fecha,mes=hoy.slice(0,7),P=pro();
    (function(){var cs=costoSum(dm);if(!cs)return {l:'Costo por metro',v:'—',s:'pon tus precios unitarios en Mina',st:'',go:'mina'};
      var top=COSTK.slice().sort(function(a,b){return cs[b[1]]-cs[a[1]]})[0],sp=gSpark(W.map(function(w){return costoSum(arr('disparos').filter(function(d){return d.fecha>=w.ini&&d.fecha<=addDays(w.ini,6)}))}).filter(function(x){return x.cpm!=null}).map(function(x){return x.cpm}),'var(--mute)');
      return {l:'Costo por metro',v:cs.cpm!=null?'$'+f0(cs.cpm)+'<small>USD/m</small>':'—',s:cs.cpm!=null?'mes · '+f0(cs.total)+' USD · mayor rubro: '+top[2].toLowerCase()+' ('+f0(cs[top[1]]/Math.max(cs.total,0.01)*100)+' %)':'sin avance registrado este mes',st:'',go:'gerencia',sp:sp}})(),
-   {l:'Programado cumplido',v:pl.length?f0(plOk.length/pl.length*100)+'<small>%</small>':'—',s:pl.length?plOk.length+' de '+pl.length+' días · 7 días':'programa la semana desde Plan',st:pl.length?st3(plOk.length/pl.length*100,90,70):'',bar:pl.length?plOk.length/pl.length*100:null,go:'plan'},
+   {l:'Adherencia al programa',v:A.adh!=null?f0(A.adh)+'<small>%</small>':'—',s:A.adh!=null?adhTxt(A)+' · 7 días':'programa la semana desde Plan',st:A.adh!=null?st3(A.adh,90,70):'',bar:A.adh,go:'plan'},
    {l:'Disponibilidad de equipos',v:df!=null?f0(df*100)+'<small>%</small>':'—',s:ut!=null?'utilización '+f0(ut*100)+' % · 7 días':'registra tus equipos',st:df!=null?st3(df*100,90,75):'',bar:df!=null?df*100:null,go:'equipos'},
    {l:'Horas perdidas',v:f1(hp/60)+'<small>h</small>',s:top?'1.ª causa: '+esc(top)+' ('+f0(agg[top]/hp*100)+' %)':'sin demoras en 7 días',st:hp/60<=6?'ok':hp/60<=12?'warn':'bad',go:'control'},
    {l:'Conformidad QAQC',v:qconf!=null?f0(qconf)+'<small>%</small>':'—',s:qs.n?qs.n+' disparos evaluados · meta '+f0(P.metaConf)+' %':'sin evaluaciones esta semana',st:qconf!=null?st3(qconf,P.metaConf,P.metaConf-15):'',bar:qconf,go:'voladura'},

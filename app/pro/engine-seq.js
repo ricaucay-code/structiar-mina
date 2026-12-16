@@ -7,12 +7,14 @@
 (function(root){'use strict';
 function n(x,d){x=+x;return isFinite(x)&&x>0?x:d}
 function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+/* geometría: ancho = potencia real de la veta; alto = altura vertical entre niveles. La pared mide L × H/sen(manteo),
+   así que mineral, sobreexcavación y relleno se calculan con esa altura inclinada (con la vertical se quedaban cortos en 1/sen(manteo)). */
 /* t: {id,nombre,ancho,alto,largo,manteo,ley,densMin,densEst,elos (manual, m),np (N′),tpm (t por m perforado),relleno ('si'|'no'),antes (id)} */
 function tajoCalc(t){var w=n(t.ancho,2),H=n(t.alto,15),L=n(t.largo,20),dip=clamp(n(t.manteo,75),30,90),dm=n(t.densMin,2.8),de=n(t.densEst,2.7),
     Hinc=H/Math.sin(dip*Math.PI/180),HR=(L*Hinc)/(2*(L+Hinc)),np=+t.np>0?+t.np:null,elosM=+t.elos>0?+t.elos:null;
   var eH=elosM!=null?elosM:np!=null?clamp(0.73*Math.pow(HR,0.93)/Math.pow(np,1.06),0.05,4):0.5,eF=elosM!=null?elosM:eH*0.6,
-    area=L*H,tonMin=w*H*L*dm,tonEst=(eH+eF)*area*de,tonTot=tonMin+tonEst,dil=tonEst/tonTot*100,ley=+t.ley||0,leyDil=ley*tonMin/tonTot,
-    tpm=n(t.tpm,10),perf=tonTot/tpm,rell=t.relleno==='no'?0:(w+eH+eF)*H*L;
+    area=L*Hinc,tonMin=w*Hinc*L*dm,tonEst=(eH+eF)*area*de,tonTot=tonMin+tonEst,dil=tonEst/tonTot*100,ley=+t.ley||0,leyDil=ley*tonMin/tonTot,
+    tpm=n(t.tpm,10),perf=tonTot/tpm,rell=t.relleno==='no'?0:(w+eH+eF)*Hinc*L;
   return {id:t.id,nombre:t.nombre||t.id,HR:HR,np:np,elosHW:eH,elosFW:eF,fuenteElos:elosM!=null?'medido':np!=null?'N′':'típico',
     tonMin:tonMin,tonEst:tonEst,tonTot:tonTot,dil:dil,ley:ley,leyDil:leyDil,metal:tonTot*leyDil,perf:perf,relleno:rell,antes:t.antes||null}}
 /* cap: {ton, perf, relleno} por mes; meses: cuántos meses planificar.
