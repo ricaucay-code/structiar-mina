@@ -930,7 +930,7 @@ var EST={op:['Operativo','ok'],rep:['Parado','bad'],std:['En espera','n']};
 /* ================= datos de ejemplo ================= */
 function genDemo(){
   var out={config:{nombre:'Mina ejemplo · Veta Esperanza',turnoHoras:12,inicio:7,intervalo:2,dens:2.7,demo:true,costos:{exp:4.5,acc:2.5,perf:3,fijo:120}}};COLL.forEach(function(c){out[c]=[]});
-  var savedCfg=D.config;D.config=out.config;var now=nowShift(),today=now.fecha;D.config=savedCfg;
+  var savedCfg=D.config;D.config=out.config;var now=nowShift(),today=now.fecha;D.config=savedCfg;out.config.polv={kg:300,fecha:addDays(today,-6)};
   var fr=[['Galería 2 Veta Esperanza N','Galería',2.0,2.2],['Crucero 120 Sur','Crucero',2.4,2.4],['Chimenea 3','Chimenea',1.5,1.5],['Tajo 1 Veta María','Tajo',1.2,1.8]];
   var RK=['III','II','IV','III'],MT=[40,40,15,0],mes=today.slice(0,7);
   var PZX=[[1,'Mineral','Pernos 1,8 m + malla'],[1,'Estéril','Pernos 1,8 m'],[2,'Mineral','Puntales + enrejado'],[3,'Mineral','Puntales']];
@@ -940,7 +940,10 @@ function genDemo(){
   var t0=Date.now(),n=0;
   for(var d=-6;d<=0;d++){var f=addDays(today,d);
     for(var i=0;i<2;i++){if(d===0&&i>now.idx)continue;
-      out.turnos.push({id:tk(f,i),fecha:f,i:i,plan:{av:3.4,t:36,dis:2},cierre:'',demo:true});
+      var tt={id:tk(f,i),fecha:f,i:i,plan:{av:3.4,t:36,dis:2},cierre:'',demo:true};
+      /* polvorín: conteo físico al inicio de la semana y dos ingresos con guía */
+      if(i===0&&(d===-5||d===-2))tt.ing=[{id:'demo-ing'+d,kg:d===-5?400:350,prod:d===-5?'Emulsión':'Dinamita',guia:d===-5?'GR-0412':'GR-0418',ts:t0-((-d)*24)*3600000}];
+      out.turnos.push(tt);
       if(d===0&&i===now.idx)continue;
       var picks=((d+6)*2+i)%3===0?[pat[(d+6)%5],pat[(d+7)%5],pat[(d+8)%5]]:[pat[(d+6+i)%5],pat[(d+8+i)%5]],av=0;
       picks.forEach(function(p,j){var fz=F[p[0]],jit=((d*7+i*3+j*5)%5-2)*0.03,a=Math.max(0.9,+(p[2]+jit).toFixed(2));av+=a;n++;
