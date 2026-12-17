@@ -400,7 +400,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
         <div class="stack"><div class="gk" id="gKpis"></div>
           <div class="g2 gmain"><div class="panel"><div class="ph"><h3>Avance semanal</h3><small>metros · 8 semanas</small></div><div id="gSem8"></div></div>
             <div class="panel"><div class="ph"><h3>Frentes contra su meta del mes</h3><a class="r btn ghost sm" href="#plan">Plan</a></div><div id="gFr"></div></div></div>
-          <div class="panel"><div class="ph"><h3>Costo por metro por frente</h3><small>USD · este mes</small><a class="r btn ghost sm" href="#mina">Precios</a></div><div id="gCost"></div></div>
+          <div class="panel"><div class="ph"><h3>Costo directo por metro, por frente</h3><small>USD · perforación y voladura · este mes</small><a class="r btn ghost sm" href="#mina">Precios</a></div><div id="gCost"></div></div>
         </div>
       </section>
 
@@ -515,7 +515,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
             <label class="f">Accesorios por taladro cargado (USD)<small class="mute">fulminante, mecha, conector</small><input type="number" id="cAcc" step="0.01" min="0" inputmode="decimal" placeholder="0,00"></label>
             <label class="f">Perforación (USD por metro perforado)<small class="mute">barras, brocas, aire</small><input type="number" id="cPerf" step="0.01" min="0" inputmode="decimal" placeholder="0,00"></label>
             <label class="f">Mano de obra y equipo por disparo (USD)<small class="mute">cuadrilla, limpieza</small><input type="number" id="cFijo" step="0.01" min="0" inputmode="decimal" placeholder="0,00"></label>
-          </div><p class="note" style="margin:8px 0 0">Con estos precios, cada disparo calcula su costo con los kg, taladros cargados y metros perforados que ya registras. El resultado sale en Gerencia como costo por metro de avance, por frente.</p></div>
+          </div><p class="note" style="margin:8px 0 0">Con estos precios, cada disparo calcula su costo con los kg, taladros cargados y metros perforados que ya registras. El resultado sale en Gerencia como costo directo por metro de avance, por frente. No incluye sostenimiento, limpieza ni servicios.</p></div>
           <div class="panel"><div class="ph"><h3>Frentes de trabajo</h3><button class="r btn sm w" data-act="newFrente">Agregar frente</button></div>
             <form id="frForm" hidden style="margin-bottom:14px"></form>
             <div class="tbl cards"><table id="frTbl"></table></div></div>
@@ -1308,9 +1308,9 @@ function renderGer(){var hoy=nowShift().fecha,mes=hoy.slice(0,7),P=pro();
    {lead:1,l:'Avance del mes',v:meta?f0(real)+'<small>/ '+f0(meta)+' m</small>':f1(realTot)+'<small>m</small>',s:meta?'desarrollo, sin tajos · cierre esperado '+f0(fc)+' m':'pon metas por frente en Plan',st:meta?(fc>=meta?'ok':fc>=meta*0.9?'warn':'bad'):'',bar:meta?real/meta*100:null,go:'plan'},
    {l:'Eficiencia de avance',v:eff!=null?f0(eff)+'<small>%</small>':'—',s:'avance ÷ perforado · meta '+f0(P.tolEff)+' %',st:st3(eff,P.tolEff,P.tolEff-5),bar:eff,go:'voladura',sp:gSpark(W.filter(function(w){return w.perf>0}).map(function(w){return w.av/w.perf*100}),'var(--accent)')},
    {l:'Factor de carga',v:fcar!=null?f2(fcar)+'<small>kg/m³</small>':'—',s:fcar!=null?f1(kg/Math.max(av,0.01))+' kg por metro de avance':'sin disparos este mes',st:'',go:'voladura',sp:gSpark(W.filter(function(w){return w.vol>0}).map(function(w){return w.kg/w.vol}),'var(--mute)')},
-   (function(){var cs=costoSum(dm);if(!cs)return {l:'Costo por metro',v:'—',s:'pon tus precios unitarios en Mina',st:'',go:'mina'};
+   (function(){var cs=costoSum(dm);if(!cs)return {l:'Costo directo por metro',v:'—',s:'pon tus precios unitarios en Mina',st:'',go:'mina'};
      var top=COSTK.slice().sort(function(a,b){return cs[b[1]]-cs[a[1]]})[0],sp=gSpark(W.map(function(w){return costoSum(arr('disparos').filter(function(d){return d.fecha>=w.ini&&d.fecha<=addDays(w.ini,6)}))}).filter(function(x){return x.cpm!=null}).map(function(x){return x.cpm}),'var(--mute)');
-     return {l:'Costo por metro',v:cs.cpm!=null?'$'+f0(cs.cpm)+'<small>USD/m</small>':'—',s:cs.cpm!=null?'mes · '+f0(cs.total)+' USD · mayor rubro: '+top[2].toLowerCase()+' ('+f0(cs[top[1]]/Math.max(cs.total,0.01)*100)+' %)':'sin avance registrado este mes',st:'',go:'gerencia',sp:sp}})(),
+     return {l:'Costo directo por metro',v:cs.cpm!=null?'$'+f0(cs.cpm)+'<small>USD/m</small>':'—',s:cs.cpm!=null?'perforación y voladura · mes · '+f0(cs.total)+' USD · mayor rubro: '+top[2].toLowerCase()+' ('+f0(cs[top[1]]/Math.max(cs.total,0.01)*100)+' %)':'sin avance registrado este mes',st:'',go:'gerencia',sp:sp}})(),
    {l:'Adherencia al programa',v:A.adh!=null?f0(A.adh)+'<small>%</small>':'—',s:A.adh!=null?adhTxt(A)+' · 7 días':'programa la semana desde Plan',st:A.adh!=null?st3(A.adh,90,70):'',bar:A.adh,go:'plan'},
    {l:'Disponibilidad de equipos',v:df!=null?f0(df*100)+'<small>%</small>':'—',s:ut!=null?'utilización '+f0(ut*100)+' % · 7 días':'registra tus equipos',st:df!=null?st3(df*100,90,75):'',bar:df!=null?df*100:null,go:'equipos'},
    {l:'Horas perdidas',v:f1(hp/60)+'<small>h</small>',s:top?'1.ª causa: '+esc(top)+' ('+f0(agg[top]/hp*100)+' %)':'sin demoras en 7 días',st:hp/60<=6?'ok':hp/60<=12?'warn':'bad',go:'control'},
@@ -1634,7 +1634,7 @@ function renderVolRes(){
   if(num(d.talc)<num(d.tal))tips.push((num(d.tal)-num(d.talc))+' taladro(s) sin cargar: confirma si son de alivio o quedaron obstruidos.');
   if(c.fc>3.5)tips.push('Factor de carga alto ('+f2(c.fc)+' kg/m³): más costo y sobrerotura. Reduce carga en los taladros de contorno.');else if(c.fc>0&&c.fc<0.9)tips.push('Factor de carga bajo ('+f2(c.fc)+' kg/m³): riesgo de bancos y mala fragmentación.');
   box.innerHTML='<div class="gauge">'+gauge(c.eff,cl)+'<div><div class="pill '+cl+'">'+effWord(c.eff)+'</div><p style="margin:6px 0 0;font-size:14px">'+f2(num(d.avance))+' m de avance con '+f2(num(d.perf))+' m perforados.</p></div></div>'+
-   '<div class="res"><div><span>Volumen roto</span><b>'+f1(c.vol)+'</b> m³</div><div><span>Toneladas</span><b>'+f1(c.ton)+'</b> t</div><div><span>Factor de carga</span><b>'+(c.fc?f2(c.fc):'–')+'</b> kg/m³</div><div><span>Explosivo por metro</span><b>'+(c.kgm?f1(c.kgm):'–')+'</b> kg/m</div></div>'+
+   '<div class="res"><div><span>Volumen roto</span><b>'+f1(c.vol)+'</b> m³</div><div><span>Toneladas in situ</span><b>'+f1(c.ton)+'</b> t</div><div><span>Factor de carga</span><b>'+(c.fc?f2(c.fc):'–')+'</b> kg/m³</div><div><span>Explosivo por metro</span><b>'+(c.kgm?f1(c.kgm):'–')+'</b> kg/m</div></div>'+
    '<div class="advice '+cl+'"><b>Qué hacer</b>'+(tips.length?'<ul>'+tips.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>':'Sigue igual: perforación pareja y arranque bien resuelto.')+'</div>'+
    '<p class="note" style="margin:10px 0 0">Eficiencia = avance ÷ largo perforado. Bandas: 95 % o más bueno · 90–95 aceptable · 85–90 revisar · bajo 85 problema.</p>'}
 function renderVolTbl(){
@@ -1864,7 +1864,7 @@ function qaEval(d,q){q=q||d.qa||{};var P=pro(),fr=D.frentes[d.frente],dis=q.dis|
   function add(k,l,st,v,t){out.push({k:k,l:l,st:st,v:v,t:t})}
   if(dis&&num(q.tal)>0){var dv=(num(q.tal)-dis.N)/dis.N*100,ad=Math.abs(dv);add('tal','Taladros perforados',ad<=P.tolN?'ok':ad<=2*P.tolN?'warn':'fail',f0(num(q.tal))+' de '+dis.N,'±'+P.tolN+' %')}else add('tal','Taladros perforados','na',dis?'sin dato':'sin diseño','');
   var Ld=dis?dis.L:(num(d.barra)*0.3048-0.12),Lm=num(q.Lm)||num(d.perf),rl=Ld>0?Lm/Ld*100:0;add('L','Longitud perforada',rl>=P.tolL?'ok':rl>=P.tolL-5?'warn':'fail',f2(Lm)+' m · '+f0(rl)+' %','≥ '+P.tolL+' %');
-  var e=calc(d).eff;add('eff','Eficiencia del disparo',e>=P.tolEff?'ok':e>=85?'warn':'fail',f0(e)+' %','≥ '+P.tolEff+' %');
+  var e=calc(d).eff;add('eff','Eficiencia del disparo',e>=P.tolEff?'ok':e>=P.tolEff-5?'warn':'fail',f0(e)+' %','≥ '+P.tolEff+' %');
   if(num(q.anchoR)&&num(q.altoR)){var fo=secForma(d.frente),Sd=secArea(num(d.ancho),num(d.alto),fo),Sr=secArea(num(q.anchoR),num(q.altoR),fo),ob=(Sr/Sd-1)*100;add('ob',ob<0?'Subexcavación':'Sobrerotura',ob<-5?'warn':ob<=P.tolOB?'ok':ob<=P.tolOB2?'warn':'fail',fx(ob,1)+' %','≤ '+P.tolOB+' %')}else add('ob','Sobrerotura','na','sin medir','');
   if(dis&&dis.fc&&num(d.kg)>0){/* misma sección que el diseño: así solo compara la carga, no la forma */var fcr=+dis.S>0&&num(d.avance)>0?num(d.kg)/(dis.S*num(d.avance)):calc(d).fc,dfc=(fcr/dis.fc-1)*100;add('fc','Factor de carga',Math.abs(dfc)<=P.tolFC?'ok':Math.abs(dfc)<=2*P.tolFC?'warn':'fail',f2(fcr)+' · '+(dfc>0?'+':'')+f0(dfc)+' %','±'+P.tolFC+' %')}else add('fc','Factor de carga','na',num(d.kg)?'sin diseño':'sin kg','');
   if(q.fall!=null&&q.fall!==''){var fl=num(q.fall);add('fall','Tiros fallados o soplados',fl===0?'ok':fl===1?'warn':'fail',f0(fl),'0')}else add('fall','Tiros fallados o soplados','na','sin evaluar','0');
@@ -2025,7 +2025,7 @@ async function pdfSemana(){var hoy=nowShift().fecha,S=semanaData(hoy);toast('Pre
   row(['Disparos bajo 85 %',S.bajo+' de '+S.n,'0','-'],ws);
   row(['Factor de carga (kg/m3)',S.fc!=null?f2(S.fc):'-','-','-'],ws);
   row(['Explosivo por metro (kg/m)',S.kgm!=null?f1(S.kgm):'-','-','-'],ws);
-  row(['Costo por metro (USD/m)',S.cs&&S.cs.cpm!=null?f0(S.cs.cpm):'-','-',S.cs?f0(S.cs.total)+' USD semana':'sin precios'],ws);
+  row(['Costo directo por metro (USD/m, perforación y voladura)',S.cs&&S.cs.cpm!=null?f0(S.cs.cpm):'-','-',S.cs?f0(S.cs.total)+' USD semana':'sin precios'],ws);
   row(['Horas perdidas',f1(S.hp),'-','-'],ws);
   row(['Disponibilidad de equipos',S.df!=null?f0(S.df*100)+' %':'-','90 %',S.df!=null?(S.df*100>=90?'En meta':'Bajo meta'):'-'],ws);
   row(['Seguridad al inicio del turno',S.segReg?S.segOk+' de '+S.segReg+' completos':'sin registro','100 %',S.segReg?pc(S.segOk,S.segReg):'-'],ws);
