@@ -503,6 +503,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
             <label class="f">Nombre de la mina<input id="mNombre"></label>
             <label class="f">Turnos<select id="mHoras"><option value="12">12 horas (Día y Noche)</option><option value="8">8 horas (T1, T2, T3)</option></select></label>
             <label class="f">Inicio del primer turno (hora)<input type="number" id="mInicio" min="0" max="23" step="1"></label>
+            <label class="f">Días sin operación<select id="mLibres"><option value="">Ninguno: se trabaja todos los días</option><option value="0">Domingos</option><option value="0,6">Sábados y domingos</option></select></label>
             <label class="f">Control cada (horas)<select id="mInt"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
             <label class="f">Densidad de la roca (t/m³)<input type="number" id="mDens" step="0.05" min="1"></label>
             <label class="f full">Actividades del ciclo para la pizarra (una por línea)<textarea class="grow" id="mCiclo" rows="4" maxlength="800"></textarea></label>
@@ -1209,28 +1210,39 @@ var PM_OPS=[['Perforación',195,38],['Carguío y voladura',56,12],['Ventilación
 function pmLimpiar(){if(Object.keys(pmCache).length>150)pmCache={}}
 function pmMes(){return ui.pmMes||nowShift().fecha.slice(0,7)}
 function pmDias(mes){var y=+mes.slice(0,4),m=+mes.slice(5,7);return new Date(y,m,0).getDate()}
+/* días sin operación de la mina (config.libres: días de la semana, 0 = domingo). Sin configurar, todos los días operan. */
+function libres(){var l=cfg().libres;return Array.isArray(l)?l.map(Number).filter(function(x){return x>=0&&x<=6}):[]}
+function esOp(f){var L=libres();return !L.length||L.indexOf(new Date(f+'T12:00:00').getDay())<0}
+function opDias(mes,d0,d1){var n=0;for(var d=d0;d<=d1;d++)if(esOp(mes+'-'+(d<10?'0':'')+d))n++;return n}
 function pmFr(fr,mes){var c=cfg(),td=Math.max(1,Math.round(24/c.turnoHoras)),meta=num((fr.metas||{})[mes]),sh=arr('disparos').filter(function(d){return d.frente===fr.id}),
     del=sh.filter(function(d){return String(d.fecha).slice(0,7)===mes}),real=del.reduce(function(a,d){return a+num(d.avance)},0),
     rec=sh.filter(function(d){return num(d.avance)>0}).sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha))}).slice(0,30),
     avs=rec.map(function(d){return num(d.avance)}),mAv=avs.length?avs.reduce(function(a,b){return a+b},0)/avs.length:0,sdAv=avs.length>2?Math.sqrt(avs.reduce(function(a,b){return a+(b-mAv)*(b-mAv)},0)/(avs.length-1)):0;
-  var hoy=nowShift(),dm=pmDias(mes),mesHoy=hoy.fecha.slice(0,7),dHoy=+hoy.fecha.slice(8,10),
-    turnosRest=mes<mesHoy?0:mes>mesHoy?dm*td:Math.max(0,(dm-dHoy)*td+(td-1-hoy.idx)),diasPas=mes<mesHoy?dm:mes>mesHoy?0:dHoy-1+Math.min(1,(hoy.idx+hoy.horas/c.turnoHoras)/td);
+  /* días y turnos contados solo en días de operación (sin domingos u otros días libres, si la mina los configuró) */
+  var hoy=nowShift(),dm=pmDias(mes),dmOp=Math.max(1,opDias(mes,1,dm)),mesHoy=hoy.fecha.slice(0,7),dHoy=+hoy.fecha.slice(8,10),hoyOp=esOp(hoy.fecha),
+    turnosRest=mes<mesHoy?0:mes>mesHoy?dmOp*td:Math.max(0,opDias(mes,dHoy+1,dm)*td+(hoyOp?td-1-hoy.idx:0)),
+    diasPas=mes<mesHoy?dmOp:mes>mesHoy?0:opDias(mes,1,dHoy-1)+(hoyOp?Math.min(1,(hoy.idx+hoy.horas/c.turnoHoras)/td):0);
   var cic=fr.ciclo&&fr.ciclo.ops?fr.ciclo:null,ops=(cic?cic.ops:PM_OPS).filter(function(o){return +o[1]>0}).map(function(o){return {media:+o[1],desv:+o[2]||0,min:Math.max(1,+o[1]*0.35)}}),
     L=mAv||1.8*0.9,turno=cic&&cic.turno?+cic.turno:Math.round(c.turnoHoras*60*0.75);
   /* calibración con el ritmo real: si el frente ya tiene historia en el mes, se escalan los tiempos del ciclo
      para que el modelo reproduzca los disparos por turno observados */
   var cal=null;if(window.SVE&&SVE.CIC&&ops.length&&del.length>=8&&diasPas>=5){var obs=del.length/(diasPas*td),kc=JSON.stringify(['cps',ops,turno]),
       cps=pmCache[kc]||(pmCache[kc]=SVE.CIC.metrosEnTurnos({ops:ops,turno:turno,tol:60,reinicio:30,L:1,eff:100,sims:300,seed:3},40).media/40);
-    if(cps>0&&obs>0){var k=Math.max(0.4,Math.min(3,cps/obs));ops=ops.map(function(o){return {media:o.media*k,desv:o.desv*k,min:o.min*k}});cal={obs:obs*td,k:k}}}
-  var r={fr:fr,meta:meta,real:real,n:del.length,mAv:mAv,nAv:avs.length,turnosRest:turnosRest,td:td,diasPas:diasPas,dm:dm,ops:ops,L:L,turno:turno,cic:!!cic,cal:cal};
-  r.esperadoHoy=meta*diasPas/dm;r.ritmoReal=diasPas>0?real/diasPas:0;r.ritmoNec=meta>real&&turnosRest>0?(meta-real)/(turnosRest/td):0;
+    if(cps>0&&obs>0){var k=Math.max(0.4,Math.min(3,cps/obs));ops=ops.map(function(o){return {media:o.media*k,desv:o.desv*k,min:o.min*k}});cal={obs:obs*td,k:k,tope:cps/obs>3}}}
+  var r={fr:fr,meta:meta,real:real,n:del.length,mAv:mAv,nAv:avs.length,turnosRest:turnosRest,td:td,diasPas:diasPas,dm:dm,dmOp:dmOp,ops:ops,L:L,turno:turno,cic:!!cic,cal:cal};
+  r.esperadoHoy=meta*diasPas/dmOp;r.ritmoReal=diasPas>0?real/diasPas:0;r.ritmoNec=meta>real&&turnosRest>0?(meta-real)/(turnosRest/td):0;
   if(window.SVE&&SVE.CIC&&turnosRest>0&&ops.length){var p={ops:ops,turno:turno,tol:60,reinicio:30,L:L,eff:100,effDesv:mAv>0?sdAv/mAv*100:5,sims:700,seed:7},key=JSON.stringify([p,turnosRest]);
     var M=pmCache[key]||(pmCache[key]=SVE.CIC.metrosEnTurnos(p,turnosRest));r.fc={p10:real+M.p10,p50:real+M.p50,p90:real+M.p90};
-    if(meta>real){var k2=JSON.stringify([p,'L',meta-real]),S2=pmCache[k2]||(pmCache[k2]=SVE.CIC.simular(Object.assign({},p,{largo:meta-real,turnosDia:td,sims:400})));r.diasMeta=S2?S2.dias.p50:null}}
+    if(meta>real){var k2=JSON.stringify([p,'L',meta-real]),S2=pmCache[k2]||(pmCache[k2]=SVE.CIC.simular(Object.assign({},p,{largo:meta-real,turnosDia:td,sims:400})));r.diasMeta=S2?S2.dias.p50*7/Math.max(1,7-libres().length):null}}
   else r.fc={p10:real,p50:real,p90:real};
   /* sin calibración, el modelo supone que se dispara en todos los turnos que quedan; si el ritmo real del mes es menor, manda el ritmo real */
-  if(!cal&&diasPas>=3&&turnosRest>0&&r.fc.p50>real){var rest=turnosRest/td,mod=(r.fc.p50-real)/rest,sR=mod>0?Math.min(1,r.ritmoReal/mod):1;
-    if(sR<1){r.fc={p10:real+(r.fc.p10-real)*sR,p50:real+(r.fc.p50-real)*sR,p90:real+(r.fc.p90-real)*sR};r.porRitmo=r.ritmoReal;if(r.diasMeta)r.diasMeta=sR>0.05?r.diasMeta/sR:null}}
+  /* al inicio del mes (menos de 3 días) manda el ritmo del mes anterior; si tampoco hay, queda solo el modelo y se avisa.
+     Si el ajuste del ciclo llegó a su tope (frente que dispara en menos de un turno de cada tres), también manda el ritmo real. */
+  var base=null;if((!cal||cal.tope)&&turnosRest>0&&r.fc.p50>real){if(diasPas>=3)base=r.ritmoReal;
+    else{var mA=String(addDays(mes+'-01',-1)).slice(0,7),dA=pmDias(mA),shA=sh.filter(function(d){return String(d.fecha).slice(0,7)===mA}),d0A=shA.reduce(function(a,d){return Math.min(a,+String(d.fecha).slice(8,10)||1)},dA),opA=opDias(mA,d0A,dA),mPrev=shA.reduce(function(a,d){return a+num(d.avance)},0);
+      if(mPrev>0&&opA>0&&mes<=mesHoy){base=mPrev/opA;r.ritmoAnt=true}else r.soloModelo=true}}
+  if(base!=null){var rest=turnosRest/td,mod=(r.fc.p50-real)/rest,sR=mod>0?Math.min(1,base/mod):1;
+    if(sR<1){r.fc={p10:real+(r.fc.p10-real)*sR,p50:real+(r.fc.p50-real)*sR,p90:real+(r.fc.p90-real)*sR};r.porRitmo=base;if(r.diasMeta)r.diasMeta=sR>0.05?r.diasMeta/sR:null}}
   r.estado=!meta?'n':r.fc.p10>=meta?'ok':r.fc.p50>=meta?'warn':'bad';return r}
 /* crea o actualiza una tarjeta por día (próximos 7 días, dentro del mes) con los disparos y metros que pide la meta */
 /* capacidad física: un disparo por turno en cada frente y, si hay equipos de perforación registrados, un frente por equipo
@@ -1239,7 +1251,7 @@ function eqPerf(){return arr('equipos').filter(function(e){return /perfor|jumbo|
 function capDia(frId,f,td){var c=td,nE=eqPerf();if(nE>0){var otros=arr('tareas').filter(function(t){return t.fecha===f&&t.frente!==frId&&t.plan&&/^pl-/.test(t.id)}).reduce(function(a,t){return a+num(t.plan.n)},0);c=Math.min(c,Math.max(0,nE*td-otros))}return c}
 function progSemana(r){if(!r||!r.meta||!canWrite)return;var hoy=nowShift().fecha,falta=Math.max(0,r.meta-r.real),ritmo=falta>0?r.ritmoNec:0,mDis=r.mAv||1.6,n=0,acc=0,prev=0,pide=0,da=0,tope=false;
   if(!falta){toast('La meta del mes ya está cumplida');return}
-  for(var k=0;k<7;k++){var f=addDays(hoy,k);if(f.slice(0,7)!==hoy.slice(0,7))break;acc+=ritmo/mDis;var want=Math.round(acc)-prev,cap=capDia(r.fr.id,f,r.td||2),nd=Math.min(want,cap);prev+=nd;da+=Math.max(0,nd);if(nd<=0)continue;
+  for(var k=0;k<7;k++){var f=addDays(hoy,k);if(f.slice(0,7)!==hoy.slice(0,7))break;if(!esOp(f))continue;acc+=ritmo/mDis;var want=Math.round(acc)-prev,cap=capDia(r.fr.id,f,r.td||2),nd=Math.min(want,cap);prev+=nd;da+=Math.max(0,nd);if(nd<=0)continue;
     var id='pl-'+r.fr.id+'-'+f,ex=D.tareas[id];if(ex&&ex.col==='hecho')continue;
     var o=Object.assign({},ex||{id:id,col:'prog',resp:'',prio:'P2',bloq:''},{titulo:'Avance '+r.fr.nombre+' · '+nd+' disparo'+(nd>1?'s':''),frente:r.fr.id,tipo:'Avance',fecha:f,plan:{m:Math.round(nd*mDis*10)/10,n:nd},origen:'Plan del mes: meta '+f0(r.meta)+' m · ciclo perforar, cargar, ventilar, limpiar, sostener'});
     put('tareas',o);n++}
@@ -1350,7 +1362,7 @@ function renderPlanMes(force){var box=$('#planMes');if(!box)return;pmLimpiar();v
     '<div class="kpi '+(tM?(tP>=tM?'ok':tP>=tM*0.9?'warn':'bad'):'')+'"><div class="l">Cierre esperado</div><div class="v">'+f0(tP)+'<small>m</small></div><div class="s">'+(tM?(tP>=tM?'cumple la meta':'faltan '+f0(tM-tP)+' m'):'pon una meta por frente')+'</div></div></div>';
   h+='<div class="tbl"><table><thead><tr><th>Frente</th><th class="n">Meta (m)</th><th class="n">Real</th><th style="min-width:140px">Avance contra el plan</th><th class="n">Ritmo real / necesario</th><th class="n">Cierre esperado</th><th>Estado</th></tr></thead><tbody>'+
    R.map(function(r){var pc=r.meta?Math.min(100,r.real/r.meta*100):0,pe=r.meta?Math.min(100,r.esperadoHoy/r.meta*100):0;
-    return '<tr><td><b>'+esc(r.fr.nombre)+'</b><div class="mute" style="font-size:12px">'+(r.nAv?f2(r.mAv)+' m por disparo ('+r.nAv+' disparos)':'sin disparos: se asume 1,6 m por disparo')+(r.cal?' · ritmo real '+f1(r.cal.obs)+' disparos/día':r.porRitmo!=null?' · cierre según ritmo real: '+f1(r.porRitmo)+' m/día':'')+'</div></td>'+
+    return '<tr><td><b>'+esc(r.fr.nombre)+'</b><div class="mute" style="font-size:12px">'+(r.nAv?f2(r.mAv)+' m por disparo ('+r.nAv+' disparos)':'sin disparos: se asume 1,6 m por disparo')+(r.cal?' · ritmo real '+f1(r.cal.obs)+' disparos/día'+(r.cal.tope&&r.porRitmo!=null?' (muy bajo: cierre según ritmo real, '+f1(r.porRitmo)+' m/día)':''):r.meta&&r.porRitmo!=null?(r.ritmoAnt?' · inicio de mes: cierre según ritmo del mes anterior, ':' · cierre según ritmo real: ')+f1(r.porRitmo)+' m/día':r.meta&&r.soloModelo?' · sin historia: cierre solo con el modelo del ciclo, puede ser optimista':'')+'</div></td>'+
      '<td class="n" data-l="Meta del mes (m)"><input type="number" min="0" step="1" style="width:76px" data-pmeta="'+esc(r.fr.id)+'" value="'+(r.meta||'')+'"'+(canWrite?'':' disabled')+'></td>'+
      '<td class="n" data-l="Real">'+f1(r.real)+' m<div class="mute" style="font-size:12px">'+r.n+' disparos</div></td>'+
      '<td data-l="Avance contra el plan">'+(r.meta?'<div style="position:relative;height:10px;border-radius:5px;background:var(--line)"><div style="position:absolute;inset:0 auto 0 0;width:'+pc+'%;border-radius:5px;background:var(--'+(r.real>=r.esperadoHoy*0.98?'ok':'warn')+')"></div><div title="Lo esperado a hoy" style="position:absolute;top:-3px;bottom:-3px;left:calc('+pe+'% - 1px);width:2px;background:var(--ink)"></div></div><div class="mute" style="font-size:12px;margin-top:3px">a hoy se esperaban '+f1(r.esperadoHoy)+' m</div>':'<span class="mute">—</span>')+'</td>'+
@@ -1565,15 +1577,17 @@ var POL_PROD=['Dinamita','Emulsión','ANFO','Otro'];
 function polvorin(conteo,ingresos,disparos,hoy,ventana){
   var c=conteo&&isFinite(+conteo.kg)&&/^\d{4}-\d{2}-\d{2}$/.test(conteo.fecha||'')?{kg:Math.max(0,+conteo.kg),fecha:conteo.fecha}:null,desde=c?c.fecha:ventana,d7=addDays(hoy,-6);
   var ing=0,cons=0,cons7=0,av7=0,vol7=0,n7=0;
-  ingresos.forEach(function(x){if(x.fecha>=desde&&x.fecha<=hoy)ing+=x.kg});
-  disparos.forEach(function(d){var kg=num(d.kg);if(!(kg>0))return;if(d.fecha>=desde&&d.fecha<=hoy)cons+=kg;if(d.fecha>=d7&&d.fecha<=hoy){var k=calc(d);cons7+=kg;av7+=num(d.avance);vol7+=k.vol;n7++}});
+  /* el conteo físico se toma al cierre de su día: ingresos y disparos de ese día ya están dentro del conteo */
+  function en(f){return (c?f>desde:f>=desde)&&f<=hoy}
+  ingresos.forEach(function(x){if(en(x.fecha))ing+=x.kg});
+  disparos.forEach(function(d){var kg=num(d.kg);if(!(kg>0))return;if(en(d.fecha))cons+=kg;if(d.fecha>=d7&&d.fecha<=hoy){var k=calc(d);cons7+=kg;av7+=num(d.avance);vol7+=k.vol;n7++}});
   var saldo=(c?c.kg:0)+ing-cons,dia=cons7/7;
   return {conteo:c,desde:desde,ing:ing,cons:cons,saldo:saldo,cons7:cons7,n7:n7,kgm7:av7>0?cons7/av7:null,fc7:vol7>0?cons7/vol7:null,dias:dia>0&&saldo>0?saldo/dia:null,viejo:!!c&&c.fecha<ventana,neg:!!c&&saldo<-0.05,sinBase:!c&&saldo<0}}
 function polIngresos(){var r=[];arr('turnos').forEach(function(t){(t.ing||[]).forEach(function(x){r.push(Object.assign({fecha:t.fecha,i:t.i,tid:t.id},x))})});return r.sort(function(a,b){return (b.fecha+(b.ts||0)).localeCompare(a.fecha+(a.ts||0))})}
 function renderPol(full){
   var hoy=ymd(new Date()),ven=addDays(hoy,-60),P=polvorin(cfg().polv,polIngresos(),arr('disparos'),hoy,ven);
   function kp(l,v,u,s,cl){return '<div class="kpi '+(cl||'')+'"><div class="l">'+l+'</div><div class="v">'+v+'<small>'+u+'</small></div><div class="s">'+s+'</div></div>'}
-  $('#polKpis').innerHTML=kp('Saldo estimado',(P.conteo||P.ing)&&!P.sinBase?f1(P.saldo):'–','kg',P.conteo?'desde el conteo del '+fDate(P.conteo.fecha):P.sinBase?'consumo mayor que ingresos: haz un conteo físico':'sin conteo físico',P.neg?'bad':(P.dias!=null&&P.dias<3?'warn':''))+
+  $('#polKpis').innerHTML=kp('Saldo estimado',(P.conteo||P.ing)&&!P.sinBase?f1(P.saldo):'–','kg',P.conteo?'desde el conteo al cierre del '+fDate(P.conteo.fecha):P.sinBase?'consumo mayor que ingresos: haz un conteo físico':'sin conteo físico',P.neg?'bad':(P.dias!=null&&P.dias<3?'warn':''))+
     kp('Consumo 7 días',f1(P.cons7),'kg',P.n7+' disparo(s)')+
     kp('Explosivo por metro',P.kgm7!=null?f1(P.kgm7):'–','kg/m','últimos 7 días')+
     kp('Alcanza para',P.dias!=null?f0(P.dias):'–','días',P.dias!=null?'al ritmo de la última semana':'registra conteo y disparos',P.dias!=null&&P.dias<3?'warn':'');
@@ -1584,7 +1598,7 @@ function renderPol(full){
       '<label class="f">Cantidad (kg)<input type="number" id="pgK" step="0.1" min="0" placeholder="0"></label>'+
       '<label class="f">Guía o remisión<input id="pgG" maxlength="60" placeholder="N.º de guía"></label></div>'+
       '<div class="row" style="margin-top:12px"><button class="btn" type="button" data-act="polIng">Registrar ingreso</button></div>':'<p class="note">Tu acceso es de solo lectura.</p>')+
-      '<div class="ph" style="margin-top:18px"><h3>Conteo físico</h3><small>cuenta lo que hay en el polvorín y anótalo: el saldo parte de aquí</small></div>'+
+      '<div class="ph" style="margin-top:18px"><h3>Conteo físico</h3><small>cuenta lo que hay en el polvorín al cierre del día y anótalo: el saldo parte de aquí y descuenta desde el día siguiente</small></div>'+
       (adm?'<div class="fields"><label class="f">Fecha del conteo<input type="date" id="pcF" value="'+esc(c?c.fecha:hoy)+'"></label><label class="f">Total en polvorín (kg)<input type="number" id="pcK" step="0.1" min="0" value="'+(c?esc(c.kg):'')+'"></label></div>'+
         '<div class="row" style="margin-top:12px"><button class="btn ghost" type="button" data-act="polConteo">Guardar conteo</button></div>':
         '<p class="note">'+(c?'Último conteo: '+f1(c.kg)+' kg el '+fDate(c.fecha)+'.':'Aún no hay conteo.')+' Lo registra el administrador de la mina.</p>')}
@@ -2147,7 +2161,7 @@ function renderMina(full){setTimeout(growTa,0);
   var c=cfg(),dis=!(canAdmin||mode!=='db');
   [['mNombre',c.nombre],['mInicio',c.inicio],['mDens',c.dens]].forEach(function(p){var el=$('#'+p[0]);el.disabled=dis;if(document.activeElement!==el)el.value=p[1]});
   var ce=$('#mCiclo');if(ce){ce.disabled=dis;if(document.activeElement!==ce)ce.value=ciclo().join('\n')}
-  var ht=habCfgTxt();[['mHabCod',ht.cod],['mHabTip',ht.tip],['mHabPlan',habCfg().planv]].forEach(function(p){var el=$('#'+p[0]);if(!el)return;el.disabled=dis;if(document.activeElement!==el)el.value=p[1]});$('#mHoras').value=String(c.turnoHoras);$('#mInt').value=String(c.intervalo);$('#mHoras').disabled=dis;$('#mInt').disabled=dis;
+  var ht=habCfgTxt();[['mHabCod',ht.cod],['mHabTip',ht.tip],['mHabPlan',habCfg().planv]].forEach(function(p){var el=$('#'+p[0]);if(!el)return;el.disabled=dis;if(document.activeElement!==el)el.value=p[1]});$('#mHoras').value=String(c.turnoHoras);$('#mInt').value=String(c.intervalo);var mlb=$('#mLibres');if(mlb){mlb.value=libres().slice().sort().join(',');if(mlb.selectedIndex<0)mlb.value='';mlb.disabled=dis}$('#mHoras').disabled=dis;$('#mInt').disabled=dis;
   var cu=c.costos||{};COSTK.forEach(function(k){var el=$('#c'+k[0]);el.disabled=dis;if(document.activeElement!==el)el.value=num(cu[k[1]])>0?num(cu[k[1]]):''});
   $('#cfgNote').textContent=dis?(window.__mina?'Solo un administrador de la mina puede cambiar estos datos':'Solo un administrador puede cambiar estos datos'):'';
   var st={};arr('disparos').forEach(function(d){var o=st[d.frente]=st[d.frente]||{n:0,av:0,e:0};o.n++;o.av+=num(d.avance);o.e+=calc(d).eff});
@@ -2341,6 +2355,7 @@ document.addEventListener('change',function(e){var id=e.target.id;
   else if(id==='infFr'){ui.infFr=e.target.value;renderInf()}
   else if(id==='mHoras'){var hh=+e.target.value;putCfg({turnoHoras:hh,intervalo:Math.min(cfg().intervalo,hh)});ui.tF=null;toast('Turnos de '+hh+' horas')}
   else if(id==='mInt'){putCfg({intervalo:+e.target.value})}
+  else if(id==='mLibres'){var lv=e.target.value;putCfg({libres:lv?lv.split(',').map(Number):[]});toast(lv?'Metas y programa sin '+(lv==='0'?'domingos':'sábados ni domingos'):'Se trabaja todos los días')}
 });
 var dragId=null;
 document.addEventListener('dragstart',function(e){var c=e.target.closest&&e.target.closest('#board .card');if(!c)return;dragId=c.dataset.id;c.classList.add('dragging');try{e.dataTransfer.setData('text/plain',dragId);e.dataTransfer.effectAllowed='move'}catch(x){}});
