@@ -9,18 +9,18 @@ function n(x,d){x=+x;return isFinite(x)&&x>0?x:d}
 function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
 /* geometría: ancho = potencia real de la veta; alto = altura vertical entre niveles. La pared mide L × H/sen(manteo),
    así que mineral, sobreexcavación y relleno se calculan con esa altura inclinada (con la vertical se quedaban cortos en 1/sen(manteo)). */
-/* t: {id,nombre,ancho,alto,largo,manteo,ley,densMin,densEst,elos (manual, m),np (N′),tpm (t por m perforado),relleno ('si'|'no'),antes (id)} */
+/* t: {id,nombre,ancho,alto,largo,manteo,ley,densMin,densEst,elos (manual, m),dilp (dilución medida, % del total extraído; manda sobre el ELOS),np (N′),tpm (t por m perforado),relleno ('si'|'no'),antes (id)} */
 function tajoCalc(t){var w=n(t.ancho,2),H=n(t.alto,15),L=n(t.largo,20),dip=clamp(n(t.manteo,75),30,90),dm=n(t.densMin,2.8),de=n(t.densEst,2.7),
     Hinc=H/Math.sin(dip*Math.PI/180),HR=(L*Hinc)/(2*(L+Hinc)),np=+t.np>0?+t.np:null,elosM=+t.elos>0?+t.elos:null;
   var eH=elosM!=null?elosM:np!=null?clamp(0.73*Math.pow(HR,0.93)/Math.pow(np,1.06),0.05,4):0.5,eF=elosM!=null?elosM:eH*0.6,
-    area=L*Hinc,tonMin=w*Hinc*L*dm,tonEst=(eH+eF)*area*de,tonTot=tonMin+tonEst,dil=tonEst/tonTot*100,ley=+t.ley||0,leyDil=ley*tonMin/tonTot,
-    tpm=n(t.tpm,10),perf=tonTot/tpm,rell=t.relleno==='no'?0:(w+eH+eF)*Hinc*L;
-  return {id:t.id,nombre:t.nombre||t.id,HR:HR,np:np,elosHW:eH,elosFW:eF,fuenteElos:elosM!=null?'medido':np!=null?'N′':'típico',
-    tonMin:tonMin,tonEst:tonEst,tonTot:tonTot,dil:dil,ley:ley,leyDil:leyDil,metal:tonTot*leyDil,perf:perf,relleno:rell,antes:t.antes||null}}
+    area=L*Hinc,tonMin=w*Hinc*L*dm,dp=+t.dilp>0&&+t.dilp<90?+t.dilp/100:null,tonEst=dp!=null?tonMin*dp/(1-dp):(eH+eF)*area*de,tonTot=tonMin+tonEst,dil=tonEst/tonTot*100,ley=+t.ley||0,leyDil=ley*tonMin/tonTot,
+    tpm=n(t.tpm,10),perf=tonTot/tpm,rell=t.relleno==='no'?0:tonMin/dm+tonEst/de;
+  return {id:t.id,nombre:t.nombre||t.id,HR:HR,np:np,elosHW:eH,elosFW:eF,fuenteElos:dp!=null?'dilución medida':elosM!=null?'medido':np!=null?'N′':'típico',
+    tonMin:tonMin,tonEst:tonEst,tonTot:tonTot,dil:dil,corte:+t.corte||0,ley:ley,leyDil:leyDil,metal:tonTot*leyDil,perf:perf,relleno:rell,antes:t.antes||null}}
 /* cap: {ton, perf, relleno} por mes; meses: cuántos meses planificar.
    Reglas: 1) un tajo empezado se termina antes de abrir otro si hay capacidad; 2) un tajo solo empieza cuando el que
    debe ir antes ya está extraído y, si lleva relleno, rellenado; 3) el relleno de un tajo se hace el mes siguiente a
-   terminarlo; 4) entre los disponibles va primero el de más metal por tonelada extraída (ley diluida);
+   terminarlo; 4) entre los disponibles va primero el de más margen por tonelada (ley diluida menos la ley de corte del tajo; sin costos, la ley diluida);
    5) el relleno va primero al tajo que destraba a otro. */
 function secuenciar(tajos,cap,meses){var T=tajos.map(tajoCalc),byId={},m=clamp(Math.round(n(meses,6)),1,36),C={ton:n(cap&&cap.ton,1e12),perf:n(cap&&cap.perf,1e12),rell:n(cap&&cap.relleno,1e12)};
   T.forEach(function(x){x.rest=x.tonTot;x.estado='pendiente';x.rellRest=x.relleno;x.inicio=null;x.fin=null;x.finRell=null;byId[x.id]=x});
@@ -30,7 +30,7 @@ function secuenciar(tajos,cap,meses){var T=tajos.map(tajoCalc),byId={},m=clamp(M
     /* primero el relleno que destraba a otro tajo; luego el que terminó antes */
     var bloquea=function(x){return T.some(function(y){return y.antes===x.id&&y.rest>0})};
     T.filter(function(x){return x.fin!=null&&x.fin<k&&x.rellRest>0}).sort(function(a,b){return (bloquea(b)?1:0)-(bloquea(a)?1:0)||a.fin-b.fin}).forEach(function(x){var r=Math.min(x.rellRest,cR);if(r<=0){fila.notas.push(x.nombre+': falta capacidad de relleno');return}x.rellRest-=r;cR-=r;fila.rell+=r;fila.relleno.push({id:x.id,nombre:x.nombre,m3:r});if(x.rellRest<=1e-6){x.rellRest=0;x.finRell=k}});
-    var cand=T.filter(function(x){return x.rest>1e-6}).sort(function(a,b){var ia=a.estado==='en curso'?0:1,ib=b.estado==='en curso'?0:1;return ia-ib||b.leyDil-a.leyDil});
+    var cand=T.filter(function(x){return x.rest>1e-6}).sort(function(a,b){var ia=a.estado==='en curso'?0:1,ib=b.estado==='en curso'?0:1;return ia-ib||(b.leyDil-b.corte)-(a.leyDil-a.corte)});
     cand.forEach(function(x){if(x.estado!=='en curso'&&!listo(x,k)){var ab=byId[x.antes];x.espera='espera a '+(ab?ab.nombre:'');fila.esperan.push({id:x.id,nombre:x.nombre,antes:ab?ab.nombre:'',falta:ab&&ab.fin!=null&&ab.fin<k?'relleno':'extracción'});return}
       var tPerf=cP*(x.tonTot/x.perf),t=Math.min(x.rest,cT,tPerf);if(t<1)return;
       var f=t/x.tonTot;x.rest-=t;cT-=t;cP-=t*x.perf/x.tonTot;if(x.inicio==null)x.inicio=k;x.estado='en curso';x.espera=null;

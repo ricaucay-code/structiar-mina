@@ -45,7 +45,10 @@ function metaOriginal(H,mes){var L=(Array.isArray(H)?H:[]).filter(function(x){re
 /* ley de corte de equilibrio (g/t) de oro: la ley que paga justo el costo total por tonelada. costo USD/t, precio USD/oz, rec % */
 var OZ=31.1034768;
 function leyCorte(costo,precio,rec){costo=n(costo);precio=n(precio);rec=n(rec);return costo>0&&precio>0&&rec>0&&rec<=100?costo*OZ/(precio*rec/100):null}
+/* ley de corte según el metal. c: {metal:'au'|'cu', costo USD/t, precio (USD/oz o USD/lb), rec %, pag % pagable neto}. Oro en g/t, cobre en %. */
+var LB1=22.0462262;/* libras en 1 % de una tonelada */
+function corte(c){var p=n(c.pag);if(p<0||p>100)return null;p=p>0?p/100:1;var u=c.metal==='cu'?n(c.precio)*LB1:n(c.precio)/OZ,r=n(c.rec);return n(c.costo)>0&&u>0&&r>0&&r<=100?n(c.costo)/(u*r/100*p):null}
 /* metros que se ganarían de aquí a fin de mes. disp: disparos que quedan al ritmo actual; sem: semanas que quedan */
 function ysi(v,disp,sem){if(!v||!v.n||!(v.ef>0))return null;var a=(v.dif+(v.nPlan*v.ref))/v.n;return {rend:Math.max(0,v.ref-a)*Math.max(0,disp),disparo:a*Math.max(0,sem)}}
-root.PLANC={leyCorte:leyCorte,ysi:ysi,varianza:varianza,semana:semana,cambioMeta:cambioMeta,metaOriginal:metaOriginal};
+root.PLANC={corte:corte,leyCorte:leyCorte,ysi:ysi,varianza:varianza,semana:semana,cambioMeta:cambioMeta,metaOriginal:metaOriginal};
 })(typeof window!=='undefined'?window:globalThis);

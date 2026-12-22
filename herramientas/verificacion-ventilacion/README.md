@@ -21,6 +21,10 @@ Ejecutar: `node verificar.cjs`. Solo se usan datos publicados en tesis y artícu
 | 39 ramales y 2 ventiladores (Biomimetics 2026) | Caudal de cada ramal | Error de correlación 1,6 %; mayor diferencia 3,3 m³/s |
 | La misma | Potencia de aire: 313,61 kW | 313,61 kW |
 
+## Requerimiento de aire publicado por equipo
+
+Marmato (NI 43-101, 2022, Tabla 16.23): las 22 filas de equipos coinciden al redondeo. Total 242,9 m³/s en la fase inicial (publicado 243) y 319,7 m³/s en la final (publicado 320).
+
 ## Qué prueba y qué no
 
 - Milagros es comparación contra otro programa, no contra una medición. La resistencia del sistema (26,043 N·s²/m⁸) es dato de entrada tomado de Ventsim. La curva se leyó a mano del gráfico del fabricante.
@@ -44,3 +48,4 @@ El motor no corregía por densidad la curva de catálogo. En Milagros habría da
 - Red de 20 ramales: Archives of Mining Sciences 67(1), 2022. https://journals.pan.pl/Content/122706/PDF-MASTER/Archiwum-67-1-11-Mingtao%20Jia.pdf
 - Red de 39 ramales: Biomimetics 11(8), 544, 2026. https://www.mdpi.com/2313-7673/11/8/544
 - La Camorra (consultada, no simulada): Prosser, SRK. https://cdn-web-content.srk.com/upload/user/image/BProsser_Ventilation%20Planning%20at%20the%20La%20Camorra%20Mine_NAMVS200220210326115556605.pdf
+- Marmato: Aris Mining, NI 43-101, 2022. https://minedocs.com/23/Marmato-PFS-06302022.pdf
