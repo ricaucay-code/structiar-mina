@@ -23,8 +23,11 @@ function factorMadera(c,p){p=+p||0;var t=c.maderaT;if(t.length===1)return t[0][1
 function presion(z){return 101325*Math.pow(1-2.25577e-5*(+z||0),5.25588)}
 function densidad(z,t){return presion(z)/(287.05*(273.15+(t==null||t===''?20:+t)))}
 
-function area(b){if(+b.A>0)return +b.A;var w=+b.w||0,h=+b.h||0;return b.forma==='circ'?Math.PI*w*w/4:b.forma==='rect'?w*h:w*h*0.92}
-function perim(b){if(+b.P>0)return +b.P;var w=+b.w||0,h=+b.h||0;return b.forma==='circ'?Math.PI*w:b.forma==='rect'?2*(w+h):3.82*Math.sqrt(w*h*0.92)}
+function area(b){return +b.Am>0?+b.Am:areaF(b)}
+/* sección medida en campo: si falta el perímetro, se escala el de la forma */
+function perim(b){if(+b.Pm>0)return +b.Pm;var p=perimF(b),a=areaF(b);return +b.Am>0?(a>0?p*Math.sqrt(+b.Am/a):4*Math.sqrt(+b.Am)):p}
+function areaF(b){if(+b.A>0)return +b.A;var w=+b.w||0,h=+b.h||0;return b.forma==='circ'?Math.PI*w*w/4:b.forma==='rect'?w*h:w*h*0.92}
+function perimF(b){if(+b.P>0)return +b.P;var w=+b.w||0,h=+b.h||0;return b.forma==='circ'?Math.PI*w:b.forma==='rect'?2*(w+h):3.82*Math.sqrt(w*h*0.92)}
 
 /* ---------- 1. requerimiento ---------- */
 /* HP de placa de los equipos en la labor, sin disponibilidad ni utilización */
@@ -189,6 +192,15 @@ function gases(net,sol,fuentes,o){o=o||{};var T=+o.T||3600,dt=+o.dt||2,cada=Math
 function fuenteDisparo(o){var A=+o.A||9,q=+o.qf||1,L=+o.L||15,zona=Math.max(15,Math.min(Math.max(L,15),+o.zona||30)),V=A*zona,g=(+o.kg||0)*(+o.lkg||40)/1000,t0=Math.max(0,L-zona)*A/q;return function(t){return t<t0?0:g*q/V*Math.exp(-(t-t0)*q/V)}}
 
 /* ---------- economía ---------- */
+/* tendencia de una serie [[día,valor]]: pendiente de Theil-Sen y prueba de Mann-Kendall (una cola, 95 %).
+   dir -1: preocupa que baje hasta lim; +1: que suba. Devuelve días hasta el límite desde la última lectura, o null */
+function tendencia(p,lim,dir){var n=p.length,m=[],S=0,i,j;if(n<5)return null;p=p.slice().sort(function(a,b){return a[0]-b[0]});if(p[n-1][0]-p[0][0]<4)return null;
+  function med(a){a=a.slice().sort(function(x,y){return x-y});var k=a.length>>1;return a.length%2?a[k]:(a[k-1]+a[k])/2}
+  for(i=0;i<n;i++)for(j=i+1;j<n;j++){var d=p[j][0]-p[i][0];if(d>0){m.push((p[j][1]-p[i][1])/d);S+=Math.sign(p[j][1]-p[i][1])}}
+  var b=med(m),z=(Math.abs(S)-1)/Math.sqrt(n*(n-1)*(2*n+5)/18);if(z<1.645||S*dir<=0||b*dir<=0)return null;
+  var u=p[n-1][0],h=med(p.map(function(q){return q[1]+b*(u-q[0])})),dd=(lim-h)/b;return {b:b,hoy:h,dias:Math.max(0,dd)}}
+/* menor velocidad (%) de los ventiladores de curva que cumple; cumple(s) debe ser creciente con s */
+function velMin(cumple,lo,hi){lo=lo||40;hi=hi||110;if(!cumple(hi))return null;for(var s=lo;s<hi;s+=10)if(cumple(s)){hi=s;break}else lo=s;if(hi<=(lo||0))return hi;while(hi-lo>1){var m=Math.floor((lo+hi)/2);if(cumple(m))hi=m;else lo=m}return hi}
 function energia(pq,o){var kw=Math.max(0,pq)/((+o.eta||70)/100)/1000;return {kw:kw,usd:kw*(+o.horas||8000)*(+o.kwh||0.12)}}
 /* diámetro económico de una vía circular con caudal q (m³/s): inversión + energía en valor presente */
 function diamEcon(o){var q=Math.abs(+o.q||0),L=+o.L||0,k=+o.k||0.005,rho=+o.rho||1.2,an=Math.max(1,+o.anos||10),i=(+o.tasa==null?10:+o.tasa)/100,vp=i>0?(1-Math.pow(1+i,-an))/i:an,m2=+o.usdM3||120,r=[];
@@ -234,5 +246,5 @@ function generar(o){var nv=Math.max(1,Math.min(8,Math.round(+o.niveles||2))),dz=
     ram('nv'+i,'Galería Nv '+i,'a'+i,'f'+i,Object.assign({},sup,{X:0.5}));ram('ch'+i,i===1?'Chimenea principal':'Chimenea Nv '+i+'–'+(i-1),'f'+i,cab,{forma:'circ',w:D,sup:'rb',X:1});cab='f'+i;prev='a'+i;rx=60}
   return {nodos:N,ramas:B}}
 
-root.VENT={gases:gases,fuenteDisparo:fuenteDisparo,energia:energia,diamEcon:diamEcon,leerDXF:leerDXF,ejesARed:ejesARed,generar:generar,afin:afin,NORMAS:NORMAS,ESCALARES:ESCALARES,criterios:criterios,porPersona:porPersona,factorMadera:factorMadera,densidad:densidad,area:area,perim:perim,hpEf:hpEf,reqLabor:reqLabor,reqMina:reqMina,KS:KS,kDe:kDe,resistencia:resistencia,curvaDe:curvaDe,pVent:pVent,resolver:resolver,calidad:calidad,DUCTOS:DUCTOS,DIAM:DIAM,ducto:ducto,elegirDucto:elegirDucto,motor:motor,sistemaAux:sistemaAux,sistemaMain:sistemaMain,reingreso:reingreso,evalua:evalua,CFM:CFM};
+root.VENT={velMin:velMin,tendencia:tendencia,gases:gases,fuenteDisparo:fuenteDisparo,energia:energia,diamEcon:diamEcon,leerDXF:leerDXF,ejesARed:ejesARed,generar:generar,afin:afin,NORMAS:NORMAS,ESCALARES:ESCALARES,criterios:criterios,porPersona:porPersona,factorMadera:factorMadera,densidad:densidad,area:area,perim:perim,hpEf:hpEf,reqLabor:reqLabor,reqMina:reqMina,KS:KS,kDe:kDe,resistencia:resistencia,curvaDe:curvaDe,pVent:pVent,resolver:resolver,calidad:calidad,DUCTOS:DUCTOS,DIAM:DIAM,ducto:ducto,elegirDucto:elegirDucto,motor:motor,sistemaAux:sistemaAux,sistemaMain:sistemaMain,reingreso:reingreso,evalua:evalua,CFM:CFM};
 })(typeof window!=='undefined'?window:globalThis);

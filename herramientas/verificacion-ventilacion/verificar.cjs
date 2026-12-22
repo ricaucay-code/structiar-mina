@@ -20,6 +20,16 @@ B('avisa bajo el piso',V.criterios('PE',{no2:4},'int').bajo.no2&&!V.criterios('P
 [['din-viv',0,5],['din-viv',10,5],['din-viv',30,10],['din-viv',50,15],['din-viv',75,17.5],['din-viv',200,20],['din-ind',30,30],['din-sens',100,10],['usbm-yeso',0,12.7],['usbm-yeso',40,12.7],['usbm-panel',41,50.8]].forEach(x=>t(x[0]+x[1],N.ppvLim(x[0],x[1],50),x[2]));
 t('817 cerca',N.ppvLim('us817',0,90),31.8);t('817 medio',N.ppvLim('us817',0,900),25.4);t('817 lejos',N.ppvLim('us817',0,2000),19.1);
 let ev=V.evalua({v:30,temp:34,bh:31,A:9},null,V.criterios('CO',{},'int'));B('temperatura efectiva CO',ev.al.some(x=>/efectiva de 31,4/.test(x.t)&&x.n==='error'));B('bulbo húmedo',ev.al.some(x=>/Bulbo húmedo/.test(x.t)));B('hollín',V.evalua({dpm:.11},null,pi).niv==='error');
+/* sección medida y velocidad mínima */
+for(let i=0;i<200;i++){const w=2+4*rnd(),h=2+3*rnd(),b={forma:['arco','rect','circ'][i%3],w,h,L:100,sup:'tip'},A=V.area(b),Pm=V.perim(b);
+ t('misma sección, misma R',V.resistencia({...b,Am:A,Pm},1.1),V.resistencia(b,1.1));t('perímetro escala con la raíz',V.perim({...b,Am:4*A}),2*Pm);t('R con sección medida',V.resistencia({...b,Am:A*1.2,Pm:Pm*1.1},1.2),V.kDe('tip')*Pm*1.1*100/Math.pow(A*1.2,3));
+ const s0=40+Math.floor(70*rnd());t('velocidad mínima',V.velMin(s=>s>=s0),s0)}
+B('velocidad imposible',V.velMin(()=>false)===null);t('velocidad piso',V.velMin(()=>true),40);t('velocidad techo',V.velMin(s=>s>=110),110);
+/* tendencia: recta exacta, dato atípico, ruido sin tendencia y dirección */
+for(let i=0;i<100;i++){const b=.5+5*rnd(),a=300+100*rnd(),p=Array.from({length:8},(_,d)=>[d*2,a-b*d*2]),r=V.tendencia(p,a-b*24,-1);t('días hasta el mínimo',r.dias,10);t('no sube',V.tendencia(p,999,1)===null?1:0,1)}
+{const p=Array.from({length:9},(_,d)=>[d,300-4*d]);p[4][1]=600;t('resiste un dato malo',V.tendencia(p,248,-1).b,-4)}
+B('pocas lecturas',V.tendencia([[0,9],[2,8],[4,7],[6,6]],1,-1)===null);B('ya pasó',V.tendencia([[0,9],[1,8],[2,7],[3,6],[4,5]],6,-1).dias===0);
+{let f=0;for(let i=0;i<2000;i++)if(V.tendencia(Array.from({length:12},(_,d)=>[d,rnd()]),-9,-1))f++;console.log('falsas alarmas con ruido: '+(f/20).toFixed(1)+' %');B('falsas alarmas',f/2000<.075)}
 /* sin diésel manda el explosivo si es mayor; con diésel no entra */
 r=V.reqMina({msnm:0,labores:[{pers:2,A:10,exp:'anfo'}]},pe);t('explosivo',r.QT1,250);r=V.reqMina({msnm:0,labores:[{pers:2,A:10,exp:'anfo',eq:[{hp:10}]}]},pe);t('sin explosivo',r.QT1,36);
 t('densidad 0 m',V.densidad(0,15),1.225,1e-3);t('densidad 3000 m',V.densidad(3000,-4.5),0.9093,2e-3);
