@@ -55,9 +55,19 @@ function kDe(id){for(var i=0;i<KS.length;i++)if(KS[i][0]===id)return KS[i][2];re
 function resistencia(b,rho){var A=area(b),P=perim(b),k=+b.k>0?+b.k:kDe(b.sup);if(!(A>0))return Infinity;return k*P*(+b.L||0)/(A*A*A)*rho/1.2+(+b.X||0)*rho/(2*A*A)+(+b.Rx||0)}
 /* curva de ventilador: p = p0·(1-(Q/Qm)²); fuera de rango se extiende para que el método no se corte */
 function curvaDe(q,p,mult){var m=mult||1.5;return {p0:p*m,qm:q/Math.sqrt(1-1/m)}}
-function pVent(f,q){return q>=0?f.p0*(1-q*q/(f.qm*f.qm)):f.p0*(1+q*q/(f.qm*f.qm))}
-/* leyes de afinidad: a velocidad s, el caudal cambia con s y la presión con s² */
-function afin(f){var s=f.s==null||f.s===''?1:Math.max(0.05,+f.s/100);return {p0:+f.p0*s*s,qm:+f.qm*s}}
+/* curva de catálogo por puntos [[m³/s, Pa]…]: entre puntos p = a - b·q², que pasa exacto por cada uno. Se usa solo el tramo descendente. */
+function puntosDe(l){var v=(l||[]).map(function(x){return [+x[0],+x[1]]}).filter(function(x){return x[0]>=0&&isFinite(x[0])&&isFinite(x[1])}).sort(function(a,b){return a[0]-b[0]}),k=0;v.forEach(function(x,i){if(x[1]>v[k][1])k=i});
+  return v.slice(k).reduce(function(o,x){if(!o.length||(x[0]>o[o.length-1][0]+1e-9&&x[1]<o[o.length-1][1]-1e-9))o.push(x);return o},[])}
+function hayPts(f){return !!(f&&f.pts&&puntosDe(f.pts).length>1&&puntosDe(f.pts)[0][1]>0)}
+function tramoV(f,q){var S=f.seg,i=0;while(i<S.length-1&&q>S[i].q)i++;return S[i]}
+/* pendiente local dp/d(q²) de la curva */
+function pend(f,q){return f.seg?tramoV(f,q).b:f.p0/(f.qm*f.qm)}
+function pVent(f,q){if(f.seg){var t=tramoV(f,q);return t.a-t.b*q*Math.abs(q)}return q>=0?f.p0*(1-q*q/(f.qm*f.qm)):f.p0*(1+q*q/(f.qm*f.qm))}
+/* leyes de afinidad: a velocidad s, el caudal cambia con s y la presión con s². La curva de catálogo viene a densidad rc (1.2): la presión se corrige a la densidad de la mina. */
+function afin(f,rho){var s=f.s==null||f.s===''?1:Math.max(0.05,+f.s/100);
+  if(hayPts(f)){var c=s*s*(+rho>0?+rho/(+f.rc>0?+f.rc:1.2):1),v=puntosDe(f.pts).map(function(x){return [x[0]*s,x[1]*c]}),S=[];for(var i=0;i<v.length-1;i++){var b=(v[i][1]-v[i+1][1])/(v[i+1][0]*v[i+1][0]-v[i][0]*v[i][0]);S.push({q:v[i+1][0],a:v[i][1]+b*v[i][0]*v[i][0],b:b})}
+    var u=S[S.length-1];return {p0:v[0][1],q0:v[0][0],qf:v[v.length-1][0],qm:Math.sqrt(Math.max(u.a/u.b,1e-9)),seg:S}}
+  return {p0:+f.p0*s*s,qm:+f.qm*s}}
 /* red: {nodos:[{id,z,sup}],ramas:[{id,a,b,...,fan:{tipo:'fijo',q}|{tipo:'curva',p0,qm},cerr}]}  caudales en m³/s
    Tiro natural: g·(ρ_rama-ρ_ext)·(za-zb) en el sentido a→b; así todas las bocas quedan a presión relativa 0. */
 function resolver(net,op){op=op||{};var N=net.nodos||[],B=(net.ramas||[]).filter(function(b){return !b.cerr}),err=[],ix={},i,j,z0=+op.msnm||0,rhoE=densidad(z0,op.tExt);
@@ -66,7 +76,7 @@ function resolver(net,op){op=op||{};var N=net.nodos||[],B=(net.ramas||[]).filter
   if(!B.length)return {ok:false,err:['La red no tiene ramas']};
   if(!N.some(function(n){return n.sup}))return {ok:false,err:['Marca al menos una boca en superficie']};
   var br=B.map(function(b){var rho=densidad(z0,b.t==null||b.t===''?op.tInt:b.t),R=resistencia(b,rho),fijo=b.fan&&b.fan.tipo==='fijo';if(!isFinite(R)&&!fijo)err.push('La rama «'+(b.n||b.id)+'» no tiene sección');
-    return {b:b,a:ix[b.a],z:ix[b.b],R:Math.max(R,1e-7),rho:rho,fijo:fijo,q:fijo?+b.fan.q||0:null,nat:G*(rho-rhoE)*((+N[ix[b.a]].z||0)-(+N[ix[b.b]].z||0)),f:b.fan&&b.fan.tipo==='curva'&&+b.fan.p0>0&&+b.fan.qm>0?afin(b.fan):null}});
+    return {b:b,a:ix[b.a],z:ix[b.b],R:Math.max(R,1e-7),rho:rho,fijo:fijo,q:fijo?+b.fan.q||0:null,nat:G*(rho-rhoE)*((+N[ix[b.a]].z||0)-(+N[ix[b.b]].z||0)),f:b.fan&&b.fan.tipo==='curva'&&(hayPts(b.fan)||+b.fan.p0>0&&+b.fan.qm>0)?afin(b.fan,rho):null}});
   if(err.length)return {ok:false,err:err};
   /* conexión: cada nodo necesita camino a superficie sin pasar por ramas de caudal fijo */
   var vis=N.map(function(n){return !!n.sup}),ch=true;while(ch){ch=false;br.forEach(function(r){if(!r.fijo&&vis[r.a]!==vis[r.z]){vis[r.a]=vis[r.z]=true;ch=true}})}
@@ -82,13 +92,13 @@ function resolver(net,op){op=op||{};var N=net.nodos||[],B=(net.ramas||[]).filter
   var rel=1;for(;it<400;it++){var M=[],y=[];for(i=0;i<m;i++){M.push(new Map([[i,0]]));y.push(0)}
     br.forEach(function(r){if(r.fijo){if(col[r.a]!=null)y[col[r.a]]-=r.q;if(col[r.z]!=null)y[col[r.z]]+=r.q}});
     /* Ha-Hb + E(q) - R q|q| = 0 → linealizar: q' = q + (Ha-Hb+E-Rq|q|)/D */
-    L.forEach(function(r){var e=r.nat+(r.f?pVent(r.f,r.q):0),D=(r.R+(r.f?r.f.p0/(r.f.qm*r.f.qm):0))*(2*Math.abs(r.q)+(it?Math.abs(rel*r.dq):0));D=Math.max(D,1e-5);r.D=D;r.c=r.q+(e-r.R*r.q*Math.abs(r.q))/D;
+    L.forEach(function(r){var e=r.nat+(r.f?pVent(r.f,r.q):0),D=(r.R+(r.f?pend(r.f,r.q):0))*(2*Math.abs(r.q)+(it?Math.abs(rel*r.dq):0));D=Math.max(D,1e-5);r.D=D;r.c=r.q+(e-r.R*r.q*Math.abs(r.q))/D;
       var a=col[r.a],z=col[r.z],g=1/D;if(a!=null){M[a].set(a,M[a].get(a)+g);y[a]-=r.c;if(z!=null)M[a].set(z,(M[a].get(z)||0)-g)}if(z!=null){M[z].set(z,M[z].get(z)+g);y[z]+=r.c;if(a!=null)M[z].set(a,(M[z].get(a)||0)-g)}});
     var h=m?resolverSim(M,y):[];if(!h)return {ok:false,err:['La red no se puede resolver: revisa las conexiones']};
     lib.forEach(function(k,w){H[k]=h[w]});var dm=0,qm=1e-6;
     L.forEach(function(r){var qn=r.c+(H[r.a]-H[r.z])/r.D,dq=qn-r.q;dm=Math.max(dm,Math.abs(dq));r.dq=dq;qm=Math.max(qm,Math.abs(r.q))});
     /* el problema es convexo: tras el primer paso el caudal ya cumple la masa y se busca el tramo óptimo del paso (bisección) */
-    rel=1;if(it>0){var fi=function(u){var s=0;L.forEach(function(r){var x=u*r.dq,q=r.q,z=q+x,K=r.R+(r.f?r.f.p0/(r.f.qm*r.f.qm):0),dg=q>=0&&z>=0?(2*q+x)*x:q<=0&&z<=0?-(2*q+x)*x:z*Math.abs(z)-q*Math.abs(q);s+=(K*dg-r.D*r.dq)*r.dq});return s};if(fi(1)>0){var lo=0,hi=1;for(i=0;i<30;i++){rel=(lo+hi)/2;if(fi(rel)>0)hi=rel;else lo=rel}}}
+    rel=1;if(it>0){var fi=function(u){var s=0;L.forEach(function(r){var x=u*r.dq,q=r.q,z=q+x,K=r.R+(r.f&&!r.f.seg?r.f.p0/(r.f.qm*r.f.qm):0),dg=q>=0&&z>=0?(2*q+x)*x:q<=0&&z<=0?-(2*q+x)*x:z*Math.abs(z)-q*Math.abs(q);s+=(K*dg+(r.f&&r.f.seg?pVent(r.f,q)-pVent(r.f,z):0)-r.D*r.dq)*r.dq});return s};if(fi(1)>0){var lo=0,hi=1;for(i=0;i<30;i++){rel=(lo+hi)/2;if(fi(rel)>0)hi=rel;else lo=rel}}}
     L.forEach(function(r){r.q+=rel*r.dq});if(dm<1e-7*Math.max(1,qm)){conv=true;break}}
   if(!conv)return {ok:false,err:['El cálculo no convergió: revisa resistencias y ventiladores'],it:it};
   var out={ok:true,it:it+1,ramas:{},nodos:{},err:[],entra:0,sale:0};
@@ -246,5 +256,5 @@ function generar(o){var nv=Math.max(1,Math.min(8,Math.round(+o.niveles||2))),dz=
     ram('nv'+i,'Galería Nv '+i,'a'+i,'f'+i,Object.assign({},sup,{X:0.5}));ram('ch'+i,i===1?'Chimenea principal':'Chimenea Nv '+i+'–'+(i-1),'f'+i,cab,{forma:'circ',w:D,sup:'rb',X:1});cab='f'+i;prev='a'+i;rx=60}
   return {nodos:N,ramas:B}}
 
-root.VENT={velMin:velMin,tendencia:tendencia,gases:gases,fuenteDisparo:fuenteDisparo,energia:energia,diamEcon:diamEcon,leerDXF:leerDXF,ejesARed:ejesARed,generar:generar,afin:afin,NORMAS:NORMAS,ESCALARES:ESCALARES,criterios:criterios,porPersona:porPersona,factorMadera:factorMadera,densidad:densidad,area:area,perim:perim,hpEf:hpEf,reqLabor:reqLabor,reqMina:reqMina,KS:KS,kDe:kDe,resistencia:resistencia,curvaDe:curvaDe,pVent:pVent,resolver:resolver,calidad:calidad,DUCTOS:DUCTOS,DIAM:DIAM,ducto:ducto,elegirDucto:elegirDucto,motor:motor,sistemaAux:sistemaAux,sistemaMain:sistemaMain,reingreso:reingreso,evalua:evalua,CFM:CFM};
+root.VENT={velMin:velMin,tendencia:tendencia,gases:gases,fuenteDisparo:fuenteDisparo,energia:energia,diamEcon:diamEcon,leerDXF:leerDXF,ejesARed:ejesARed,generar:generar,afin:afin,puntosDe:puntosDe,hayPts:hayPts,NORMAS:NORMAS,ESCALARES:ESCALARES,criterios:criterios,porPersona:porPersona,factorMadera:factorMadera,densidad:densidad,area:area,perim:perim,hpEf:hpEf,reqLabor:reqLabor,reqMina:reqMina,KS:KS,kDe:kDe,resistencia:resistencia,curvaDe:curvaDe,pVent:pVent,resolver:resolver,calidad:calidad,DUCTOS:DUCTOS,DIAM:DIAM,ducto:ducto,elegirDucto:elegirDucto,motor:motor,sistemaAux:sistemaAux,sistemaMain:sistemaMain,reingreso:reingreso,evalua:evalua,CFM:CFM};
 })(typeof window!=='undefined'?window:globalThis);

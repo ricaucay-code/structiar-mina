@@ -62,6 +62,33 @@ for(let k=0;k<300;k++){const o={D:.4+rnd(),L:20+900*rnd(),fuga:.1+8*rnd(),qf:.5+
 {const n=k=>({nodos:[{id:'s',sup:1},{id:'e',sup:1}],ramas:[rama('o','s','e',.7,{fan:{tipo:'curva',p0:2000,qm:70,s:k}})]}),a=V.resolver(n(100),{}).ramas.o,b=V.resolver(n(80),{}).ramas.o;t('afinidad q',b.q/a.q,.8);t('afinidad p',b.fan/a.fan,.64)}
 /* DXF: T con tramo partido y polilínea recta fundida */
 {const L=(a,b)=>`0\nLINE\n8\nEJE\n10\n${a[0]}\n20\n${a[1]}\n30\n${a[2]}\n11\n${b[0]}\n21\n${b[1]}\n31\n${b[2]}\n`,d=V.leerDXF('0\nSECTION\n2\nENTITIES\n'+L([0,0,0],[100,0,0])+L([50,0,0],[50,80,-5])+'0\nLWPOLYLINE\n8\nEJE\n70\n0\n38\n0\n10\n100\n20\n0\n10\n150\n20\n0\n10\n200\n20\n0\n0\nENDSEC\n0\nEOF\n',.5);t('DXF ramas',d.ramas.length,3);t('DXF nodos',d.nodos.length,4);t('DXF largo',d.ramas.reduce((s,b)=>s+b.L,0),280.2,1e-3)}
+
+/* ---------- minas reales con datos publicados (ver README.md) ---------- */
+const CFM=1/2118.88,INW=249.089,rel=(a,b)=>Math.abs(a/b-1);
+/* San Cristóbal (UNDAC): Anexo 38 completo. Los HP efectivos salen del caudal publicado entre 3 m³/min por HP */
+{const c=V.criterios('PE',{fugas:15}),z=V.reqMina({msnm:4500,guardia:443,labores:[1,2,3].map(i=>({A:15.28,temp:25,eq:i>1?[]:[{hp:27396.01/3}]}))},c);
+ t('SC personas',z.QTr,2658);t('SC temperatura',z.QTe,1375.2);t('SC fugas',z.QFu,4714.38,1e-5);t('SC total',z.Qnorma,36143.59,1e-5);t('SC cobertura',41157.05/z.Qnorma*100,113.87,1e-4)}
+/* Marcapunta Norte (UNDAC): 16 tipos de equipo con su factor; 292,9 m³/s publicados (usa 106 cfm/HP = 3,0016) */
+{const eq=[[240,8,70],[78,4,11],[74,1,11],[78,2,11],[96,1,11],[145,2,30],[74,2,18],[145,2,50],[161,1,50],[140,1,50],[100,2,68],[125,2,55],[125,1,13],[80,7,62],[260,17,70]].map(e=>({hp:e[0],n:e[1],fu:e[2]})),z=V.reqMina({msnm:4200,guardia:150,labores:[{A:20,eq}]},V.criterios('PE',{fugas:0}));
+ t('MN personas',z.QTr/60,15);t('MN diésel',z.QEq/60,277.9,2e-3);t('MN total',z.suma/60,292.9,2e-3)}
+/* galería de Cobriza (Continental): 22 estaciones medidas cada 20 m; caída de presión publicada en cada una, k = 0,011 */
+{const E=[[0,7.64,3.39,30,101.64,0],[20,7.2,3.01,29.6,88.96,.13],[40,7.87,3.59,29.7,106.72,.24],[60,7.67,3.41,29.5,100.66,.36],[80,7.6,3.35,29.7,99.48,.49],[100,7.59,3.34,29.8,99.61,.62],[120,7.99,3.7,29.6,109.66,.69],[140,7.76,3.49,29.7,103.75,.84],[160,7.53,3.29,29.7,97.82,.99],[180,7.56,3.31,29.7,98.44,1.11],[200,7.49,3.26,29.6,96.46,1.23],[220,7.3,3.09,29.6,91.52,1.39],[240,7.16,2.97,29.7,88.24,1.56],[260,7.24,3.05,29.7,90.45,1.67],[280,7.45,3.22,29.8,95.87,1.76],[300,7.17,2.99,29.8,89.02,1.96],[320,7.09,2.92,29.9,87.31,2.12],[340,7.79,3.52,30,105.64,2.07],[360,7.58,3.33,30,99.93,2.25],[380,7.78,3.51,29.8,104.59,2.28],[400,8,3.71,29.9,110.98,2.35],[420,7.6,3.35,29.9,100.15,2.6]];
+ E.forEach(e=>B('Cobriza '+e[0]+' m',Math.abs(V.resistencia({Am:e[2],Pm:e[1],L:e[0],k:.011},1.2)*(e[4]/60)**2-e[5])<.015));
+ const n=E.map((e,i)=>({id:'n'+i,z:0,sup:i===0||i===21})),b=E.slice(1).map((e,i)=>({id:'r'+i,a:'n'+i,b:'n'+(i+1),L:20,Am:e[2],Pm:e[1],k:.011}));b[0].fan={tipo:'fijo',q:98.49/60};
+ const z=V.resolver({nodos:n,ramas:b},{msnm:0}),d=b.reduce((a,x)=>a+z.ramas[x.id].dp,0);B('Cobriza en red',rel(d,2.6)<.03);console.log('Cobriza, 21 tramos en serie:',d.toFixed(2),'Pa; publicado 2,60')}
+/* Milagros, 4248 msnm (UNAMBA): curva 80° del fabricante leída de la Fig. 21 (aire estándar) contra la resistencia que da Ventsim, 26,043 N·s²/m⁸. Ventsim: 20 407 cfm y 9,7 pulg H₂O */
+{const pts=[[17318,23.39],[18021,22.6],[19016,21.06],[20010,18.7],[21005,15.65],[22000,11.9],[22597,9.4],[22995,7.3],[23897,2.77]].map(p=>[p[0]*CFM,p[1]*INW]),
+ f=(fan)=>{const x=V.resolver({nodos:[{id:'a',z:0,sup:1},{id:'b',z:0,sup:1}],ramas:[{id:'r',a:'a',b:'b',L:0,w:3,h:3,k:.01,Rx:26.04287,fan}]},{msnm:4248,tInt:9.75,tExt:9.75}).ramas.r;return [x.q/CFM,x.fan/INW]},m=f({tipo:'curva',pts});
+ console.log('Milagros, ventilador:',m[0].toFixed(0),'cfm y',m[1].toFixed(2),'pulg; Ventsim 20407 y 9,7');B('Milagros caudal',rel(m[0],20407)<.03);B('Milagros presión',rel(m[1],9.7)<.05);
+ const sin=f({tipo:'curva',pts,rc:V.densidad(4248,9.75)});B('sin corregir densidad se aleja',rel(sin[0],20407)>.07);
+ B('Milagros densidad',rel(V.densidad(4248,9.75),.76)<.04);B('Milagros galería',rel(V.resistencia({A:6.8,L:43,k:.01},.76),.00852)<.02||rel(V.resistencia({forma:'arco',w:2.74,h:2.7,L:43,k:.01},.76),.00852)<.02);
+ const d=V.ducto({D:.61,L:350,qf:20000*CFM,k:.0037,rho:.753});B('manga de 24 pulg y 350 m no admite 20 000 cfm',d.sobre&&d.alta)}
+/* curva por puntos: pasa por ellos, leyes de afinidad, orden, tramo de bombeo descartado, y redes con varias curvas */
+{const P0=[[10,3000],[14,2600],[18,1800],[21,700]],f=V.afin({pts:P0},1.2);P0.forEach(p=>t('pasa por el punto',V.pVent(f,p[0]),p[1]));const g=V.afin({pts:P0.slice().reverse(),s:80},.9);P0.forEach(p=>t('afinidad y densidad',V.pVent(g,p[0]*.8),p[1]*.64*.75));t('presión nula en qm',V.pVent(g,g.qm),0,1e-6);
+ t('descarta el bombeo',V.puntosDe([[4,2500],[8,2200],...P0]).length,4);B('puntos inválidos',!V.hayPts({pts:[[1,5],[2,9]]})&&!V.hayPts({pts:[]})&&!V.hayPts({}));
+ for(let i=0;i<150;i++){const N=6,no=[],ra=[];for(let a=0;a<N;a++)for(let b=0;b<N;b++)no.push({id:a+'_'+b,z:-a*20,sup:(a===0&&(b===0||b===N-1))});for(let a=0;a<N;a++)for(let b=0;b<N;b++){if(a+1<N)ra.push(rama('h'+a+'_'+b,a+'_'+b,(a+1)+'_'+b,.02+2*rnd()));if(b+1<N)ra.push(rama('v'+a+'_'+b,a+'_'+b,a+'_'+(b+1),.02+2*rnd()))}
+  for(let j=0;j<3;j++){const q=5+40*rnd(),p=500+3000*rnd();ra[Math.floor(rnd()*ra.length)].fan={tipo:'curva',s:60+50*rnd(),pts:[[q,p],[q*1.2,p*.85],[q*1.35,p*.5],[q*1.45,p*.12]]}}
+  const z=V.resolver({nodos:no,ramas:ra},{msnm:4500*rnd()});B('red con curvas de catálogo converge',z.ok&&z.resQ<1e-5&&z.resP<1e-2)}}
 /* red generada y red grande */
 for(let k=1;k<=8;k++){const n=V.generar({niveles:k});n.ramas.find(b=>b.id==='ch1').fan={tipo:'fijo',q:60};const Z=V.resolver(n,{msnm:2000});if(Z.ok)t('generada '+k,Z.sale,60,1e-6);else{mal++;console.log(Z.err)}}
 {const N=[],B=[],W=45;for(let i=0;i<W;i++)for(let j=0;j<W;j++)N.push({id:i+'_'+j,sup:(i===0&&j===0)||(i===W-1&&j===W-1),z:-i*5});for(let i=0;i<W;i++)for(let j=0;j<W;j++){if(i+1<W)B.push(rama('h'+i+'_'+j,i+'_'+j,(i+1)+'_'+j,.01+rnd()));if(j+1<W)B.push(rama('v'+i+'_'+j,i+'_'+j,i+'_'+(j+1),.01+rnd()))}B[0].fan={tipo:'curva',p0:3000,qm:200};const a=Date.now(),Z=V.resolver({nodos:N,ramas:B},{});console.log('red de',B.length,'ramas:',Date.now()-a,'ms, iteraciones',Z.it,Z.err);if(Z.ok)t('grande',Z.resP,0,1e-2);else mal++}
