@@ -1,0 +1,23 @@
+/* Pruebas de app/plan.js. Uso: node herramientas/verificacion-plan/verificar.cjs */
+require('../../app/plan.js');const P=globalThis.PLANC;let ok=0,mal=0;const B=(n,c)=>{if(c)ok++;else{mal++;console.log('FALLA',n)}},Q=(a,b)=>Math.abs(a-b)<1e-7;
+let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+for(let i=0;i<600;i++){const ef=.8+.15*r(),esp=5+80*r(),d=Array.from({length:Math.floor(30*r())},()=>({perf:r()<.1?0:1.2+2*r(),avance:r()<.05?0:1+1.8*r()})),v=P.varianza(esp,d,ef,1.8),real=d.reduce((a,x)=>a+x.avance,0);
+ B('suma exacta',Q(v.porDisparos+v.porRend,real-esp)&&Q(v.dif,real-esp));}
+let v=P.varianza(18,[{perf:2,avance:1.8},{perf:2,avance:1.8}],.9);B('solo faltan disparos',Q(v.porRend,0)&&Q(v.porDisparos,-14.4)&&Q(v.nPlan,10));
+v=P.varianza(18,Array(10).fill({perf:2,avance:1.5}),.9);B('solo rendimiento',Q(v.porDisparos,0)&&Q(v.porRend,-3)&&Q(v.ef,.75));
+B('sin datos',P.varianza(18,[],.9)===null&&P.varianza(0,[],.9,2)===null);v=P.varianza(18,[],.9,2);B('cero disparos',Q(v.porDisparos,-18)&&v.porRend===0);
+const h='2026-12-22',pl=[{frente:'a',fecha:h,n:2},{frente:'a',fecha:'2026-12-23',n:2},{frente:'b',fecha:'2026-12-23',n:1}],S=x=>P.semana({hoy:h,td:2,plan:pl,...x}),t=(x,k)=>x.res.filter(q=>q.tipo===k);
+let x=S({});B('todo listo',x.total===3&&x.listos===3&&!x.res.length);
+B('fuera de ventana',P.semana({hoy:h,plan:[{frente:'a',fecha:'2026-12-29',n:1},{frente:'a',fecha:'2026-12-21',n:1}]}).total===0);
+x=S({bloqueos:[{frente:'a',txt:'q'},{frente:'z',txt:'q'}]});B('bloqueo',x.listos===1&&x.res.length===1);B('foco',S({focos:{b:true}}).listos===2);
+x=S({equipos:[{nombre:'J',frente:'b',estado:'rep'}]});B('parado',x.listos===2&&t(x,'parado').length===1);B('parado sin frente no acusa',S({equipos:[{nombre:'J',estado:'rep'}]}).listos===3);
+x=S({equipos:[{nombre:'J',perf:true,estado:'op'}]});B('capacidad',t(x,'capacidad').length===1&&t(x,'capacidad')[0].fecha==='2026-12-23'&&x.listos===1);B('todas paradas',t(S({equipos:[{nombre:'J',perf:true,estado:'rep'}]}),'capacidad').length===2);
+x=S({equipos:[{nombre:'C',estado:'op',dias:1.6}]});B('mantenimiento',t(x,'mant')[0].vence==='2026-12-23'&&t(x,'mant')[0].sug===h);B('mantenimiento lejos',!S({equipos:[{nombre:'C',estado:'op',dias:7}]}).res.length);B('vencido',t(S({equipos:[{nombre:'C',estado:'op',dias:-3}]}),'mant')[0].vencido);
+B('día libre',t(S({opera:f=>f!==h}),'libre').length===1);
+x=S({saldo:50,kg:{a:15,b:15}});B('explosivo',Q(x.kg,75)&&t(x,'explosivo')[0].fecha==='2026-12-23'&&Q(t(x,'explosivo')[0].faltan,25));B('alcanza justo',!S({saldo:75,kg:{a:15,b:15}}).res.length);B('sin conteo no inventa',!S({saldo:null,kg:{a:15,b:15}}).res.length);
+B('graves primero',S({saldo:1,kg:{b:9},equipos:[{nombre:'C',estado:'op',dias:0}]}).res[0].niv==='bad');
+let H=P.cambioMeta(null,'2026-12',60,45,h,'u');H=P.cambioMeta(H,'2026-12',45,40,'2026-12-24','u');B('meta original',P.metaOriginal(H,'2026-12').de===60&&P.metaOriginal(H,'2026-12').n===2&&P.metaOriginal(H,'2026-11')===null);
+B('mes futuro o meta nueva no cuenta',!P.cambioMeta([],'2027-01',60,45,h).length&&!P.cambioMeta([],'2026-12',0,45,h).length&&!P.cambioMeta([],'2026-12',5,5,h).length);
+B('ley de corte',Math.abs(P.leyCorte(100,2000,90)-1.727971)<1e-5);B('ley de corte paga justo',Q(P.leyCorte(130,2600,88)/31.1034768*2600*.88,130));B('sin datos no hay corte',P.leyCorte(0,2000,90)===null&&P.leyCorte(100,2000,120)===null);
+v=P.varianza(18,Array(10).fill({perf:2,avance:1.5}),.9);let y=P.ysi(v,4,2);B('y si',Q(y.rend,1.2)&&Q(y.disparo,3));B('y si ya rinde',P.ysi(P.varianza(18,Array(5).fill({perf:2,avance:1.9}),.9),4,2).rend===0);
+console.log(ok+' de '+(ok+mal)+' comprobaciones correctas');process.exit(mal?1:0);
