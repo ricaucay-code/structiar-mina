@@ -1,6 +1,6 @@
 # Validación del motor de ventilación con minas reales
 
-Ejecutar: `node verificar.cjs`. Solo se usan datos publicados en tesis de acceso abierto.
+Ejecutar: `node verificar.cjs`. Solo se usan datos publicados en tesis y artículos de acceso abierto.
 
 | Mina | Qué se compara | Publicado | Motor | Diferencia |
 |---|---|---|---|---|
@@ -12,12 +12,23 @@ Ejecutar: `node verificar.cjs`. Solo se usan datos publicados en tesis de acceso
 | Marcapunta Norte | Requerimiento con su lista de equipos | 292,9 m³/s | 292,7 m³/s | −0,1 % |
 | Catalina Huanca, cuerpo Melissa | Requerimiento | 1793 m³/min | 1793 m³/min | 0,0 % |
 
+## Redes completas publicadas
+
+| Red | Qué se compara | Resultado |
+|---|---|---|
+| 20 ramales y 3 ventiladores (Arch. Min. Sci. 2022) | Caudal de cada ramal, antes y después de regular | Diferencia máxima 0,015 m³/s |
+| La misma, regulada | Presión de los 3 ventiladores: 1548,7, 1935,6 y 1650,5 Pa | 1548,5, 1935,2 y 1650,7 Pa |
+| 39 ramales y 2 ventiladores (Biomimetics 2026) | Caudal de cada ramal | Error de correlación 1,6 %; mayor diferencia 3,3 m³/s |
+| La misma | Potencia de aire: 313,61 kW | 313,61 kW |
+
 ## Qué prueba y qué no
 
 - Milagros es comparación contra otro programa, no contra una medición. La resistencia del sistema (26,043 N·s²/m⁸) es dato de entrada tomado de Ventsim. La curva se leyó a mano del gráfico del fabricante.
 - En Cobriza se midieron velocidad y sección. La caída de presión publicada es calculada, no medida.
 - En San Cristóbal los HP efectivos se dedujeron del caudal publicado, porque la lista de equipos no es legible. Prueba la suma del requerimiento, no la lista.
-- Falta validar una red completa con caudales y presiones medidos. Ninguna de estas fuentes publica resistencias por ramal junto con sus aforos.
+- Las dos redes completas comparan contra el cálculo de sus autores, no contra aforos. La de 20 ramales es un ejemplo de la literatura; la de 39 no identifica la mina.
+- En la de 39 ramales la tabla publicada no cierra una malla: del nudo 9 al 24 da 708 Pa por un camino y 550 Pa por el otro. El motor da 595 Pa por ambos.
+- Falta validar una red completa con caudales y presiones medidos. La Camorra (SRK) publica aforos antes y después de un cambio, pero no las resistencias por ramal. No se simuló: habría que inventarlas.
 
 ## Defecto que encontró esta validación
 
@@ -30,3 +41,6 @@ El motor no corregía por densidad la curva de catálogo. En Milagros habría da
 - San Cristóbal: UNDAC. http://repositorio.undac.edu.pe/bitstream/undac/6213/1/T026_72912797_T.pdf
 - Marcapunta Norte: Duran, UNDAC, 2018. http://repositorio.undac.edu.pe/bitstream/undac/512/1/T026_72490254_T.pdf
 - Catalina Huanca: Pariona, UNSCH, 2022. https://repositorio.unsch.edu.pe/server/api/core/bitstreams/4e77856c-aaff-479e-af6c-c4fe4fc9eb51/content
+- Red de 20 ramales: Archives of Mining Sciences 67(1), 2022. https://journals.pan.pl/Content/122706/PDF-MASTER/Archiwum-67-1-11-Mingtao%20Jia.pdf
+- Red de 39 ramales: Biomimetics 11(8), 544, 2026. https://www.mdpi.com/2313-7673/11/8/544
+- La Camorra (consultada, no simulada): Prosser, SRK. https://cdn-web-content.srk.com/upload/user/image/BProsser_Ventilation%20Planning%20at%20the%20La%20Camorra%20Mine_NAMVS200220210326115556605.pdf
