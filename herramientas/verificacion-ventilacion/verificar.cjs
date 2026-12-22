@@ -8,6 +8,18 @@ t('QTr',r.QTr,45);t('QTe',r.QTe,440.1);t('QEq',r.QEq,1074);t('QTo publicado',r.Q
 [[0,3],[1500,3],[1501,4],[3000,4],[3001,5],[4000,5],[4001,6]].forEach(x=>t('persona PE '+x[0],V.porPersona(pe,x[0]),x[1]));
 const co=V.criterios('CO');t('CO 1500',V.porPersona(co,1500),3);t('CO 1501',V.porPersona(co,1501),6);t('CO diésel',V.reqLabor({A:9,eq:[{hp:100,dm:80,fu:50}]},co,0).qd,240);
 [[0,0],[19,0],[20,.6],[40,.6],[41,1],[70,1],[71,1.25]].forEach(x=>t('madera '+x[0],V.factorMadera(pe,x[0]),x[1]));
+/* criterios: referencia internacional contra piso de cada país */
+const N=globalThis.NORMAS_MINA,B=(n,c)=>{if(c)ok++;else{mal++;console.log('FALLA',n)}};
+[[0,3],[1500,3],[1501,4],[3000,4],[3001,5],[4000,5],[4001,6]].forEach(x=>t('persona EC '+x[0],V.porPersona(V.criterios('EC',{},'int'),x[0]),x[1]));
+Object.keys(N.PAIS).forEach(p=>{[0,1500,2500,3500,4500].forEach(z=>Object.keys(N.C).forEach(k=>{const e=N.efectivo(k,p,z),f=N.piso(p,k,z),i=N.C[k].int,s=N.C[k].s;if(!e)return B('vacío '+k,!i&&!f);
+ if(s==='min')B('más exigente '+p+k,(!f||e.v>=f.v)&&(!i||e.v>=i.v)&&((f&&e.v===f.v)||(i&&e.v===i.v)));if(s==='max')B('más exigente '+p+k,(!f||e.v<=f.v)&&(!i||e.v<=i.v)&&((f&&e.v===f.v)||(i&&e.v===i.v)))}));
+ const a=V.criterios(p,{},'int'),b=V.criterios(p,{},'pais');for(let q=0;q<60;q++){const l={A:4+30*rnd(),pers:Math.floor(12*rnd()),temp:15+20*rnd(),exp:rnd()<.5?'anfo':'emul',eq:[{hp:300*rnd(),dm:50+50*rnd(),fu:30+70*rnd()}]},z=4500*rnd();B('internacional ≥ país '+p,V.reqLabor(l,a,z).q>=V.reqLabor(l,b,z).q-1e-9)}});
+const ei=V.criterios('EC',{},'int'),pi=V.criterios('PE',{},'int');t('NO2 PE int',pi.no2,.2);t('NO2 PE ley',V.criterios('PE').no2,3);t('balance PE',pi.balance,10);t('vmin PE',pi.vmin,20);t('vmax CO',V.criterios('CO',{},'int').vmax,150);t('vmax CO ley',V.criterios('CO').vmax,360);
+t('diésel de placa',V.reqLabor({A:9,eq:[{hp:100,n:2,dm:80,fu:50}]},pi,0).qd,566);t('diésel ley PE',V.reqLabor({A:9,eq:[{hp:100,n:2,dm:80,fu:50}]},pe,0).qd,240);t('placa cubre Ontario',Math.max(0,.06*60*N.HPKW-ei.hpn),0);
+B('avisa bajo el piso',V.criterios('PE',{no2:4},'int').bajo.no2&&!V.criterios('PE',{no2:1},'int').bajo.no2);
+[['din-viv',0,5],['din-viv',10,5],['din-viv',30,10],['din-viv',50,15],['din-viv',75,17.5],['din-viv',200,20],['din-ind',30,30],['din-sens',100,10],['usbm-yeso',0,12.7],['usbm-yeso',40,12.7],['usbm-panel',41,50.8]].forEach(x=>t(x[0]+x[1],N.ppvLim(x[0],x[1],50),x[2]));
+t('817 cerca',N.ppvLim('us817',0,90),31.8);t('817 medio',N.ppvLim('us817',0,900),25.4);t('817 lejos',N.ppvLim('us817',0,2000),19.1);
+let ev=V.evalua({v:30,temp:34,bh:31,A:9},null,V.criterios('CO',{},'int'));B('temperatura efectiva CO',ev.al.some(x=>/efectiva de 31,4/.test(x.t)&&x.n==='error'));B('bulbo húmedo',ev.al.some(x=>/Bulbo húmedo/.test(x.t)));B('hollín',V.evalua({dpm:.11},null,pi).niv==='error');
 /* sin diésel manda el explosivo si es mayor; con diésel no entra */
 r=V.reqMina({msnm:0,labores:[{pers:2,A:10,exp:'anfo'}]},pe);t('explosivo',r.QT1,250);r=V.reqMina({msnm:0,labores:[{pers:2,A:10,exp:'anfo',eq:[{hp:10}]}]},pe);t('sin explosivo',r.QT1,36);
 t('densidad 0 m',V.densidad(0,15),1.225,1e-3);t('densidad 3000 m',V.densidad(3000,-4.5),0.9093,2e-3);

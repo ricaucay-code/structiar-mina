@@ -421,7 +421,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
 
       <!-- TURNO -->
       <section class="view" id="v-turno" hidden>
-        <div class="vhead"><div><div class="eyebrow">Control de intervalo corto</div><h2>Control del turno</h2><p>Fija la meta, registra un control cada <span id="intLbl">2</span> horas y anota los minutos perdidos con su causa. Cada desvío puede volverse una acción en el tablero.</p></div><div class="tools hostedOnly"><a class="btn ghost" href="vent/">Ventilación (beta)</a></div></div>
+        <div class="vhead"><div><div class="eyebrow">Control de intervalo corto</div><h2>Control del turno</h2><p>Fija la meta, registra un control cada <span id="intLbl">2</span> horas y anota los minutos perdidos con su causa. Cada desvío puede volverse una acción en el tablero.</p></div><div class="tools hostedOnly"><a class="btn ghost" href="normas/">Normas</a><a class="btn ghost" href="vent/">Ventilación (beta)</a></div></div>
         <div class="stack">
           <div class="panel"><div class="fields">
             <label class="f">Fecha<input type="date" id="tFecha"></label>
@@ -570,7 +570,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
   <div class="brand"><img src="icons/icon-192.png" alt="" width="64" height="64" style="display:block;margin:0 auto 10px;border-radius:14px">STRUCT<b>IAR</b> MINA<small>Gestión de mina · prueba gratis de 30 días</small></div>
   <div class="card" id="authCard"></div>
 </div></div>
-<script src="pro/engine.js?v=20261212f"></script><script src="pro/engine-calib.js?v=20261212f"></script><script src="pro/engine-opt.js?v=20261212f"></script><script src="pro/engine-ciclo.js?v=20261212f"></script><script src="pro/engine-geomec.js?v=20261212f"></script><script src="pro/engine-seq.js?v=20261216a"></script><script src="vendor/supabase-2.118.0.js"></script>
+<script src="normas.js?v=20261222b"></script><script src="pro/engine.js?v=20261212f"></script><script src="pro/engine-calib.js?v=20261212f"></script><script src="pro/engine-opt.js?v=20261212f"></script><script src="pro/engine-ciclo.js?v=20261212f"></script><script src="pro/engine-geomec.js?v=20261212f"></script><script src="pro/engine-seq.js?v=20261216a"></script><script src="vendor/supabase-2.118.0.js"></script>
 <script>
 (function(){'use strict';
 var S=window.STRUCTIAR_CFG||{};
@@ -1434,7 +1434,7 @@ function ctrlForm(c,r,cs,isNow,n){
    '<p class="note" style="margin:6px 0 10px">Avance y disparos vienen de las voladuras registradas en este turno.</p><button class="btn" type="submit">Guardar control</button>';
 }
 /* ---------- inicio de turno: verificación de seguridad (se guarda dentro del turno, campo opcional seg) ---------- */
-var SEG=[['gas','Gases y ventilación medidos en los frentes (O₂, CO, NO₂)'],['desat','Desatado de rocas: techo y hastiales revisados antes de entrar'],['sost','Sostenimiento revisado (pernos, malla, cuadros)'],['tiros','Frentes revisados por tiros fallados del turno anterior'],['epp','Personal con EPP completo y lámpara cargada'],['eq','Inspección de pre-uso de equipos hecha'],['exp','Explosivos y accesorios separados; polvorín cerrado con llave'],['ruta','Rutas de escape, refugio y extintores libres'],['com','Comunicación con superficie probada']];
+var SEG=[['gas','Gases y ventilación medidos en los frentes (O₂, CO, NO₂, CO₂, H₂S)'],['desat','Desatado de rocas: techo y hastiales revisados antes de entrar'],['sost','Sostenimiento revisado (pernos, malla, cuadros)'],['tiros','Frentes revisados por tiros fallados del turno anterior'],['epp','Personal con EPP completo y lámpara cargada'],['eq','Inspección de pre-uso de equipos hecha'],['exp','Explosivos y accesorios separados; polvorín cerrado con llave'],['ruta','Rutas de escape, refugio y extintores libres'],['com','Comunicación con superficie probada']];
 var segLoc={};function segCur(t){var a=t&&t.seg,l=t&&segLoc[t.id];return l&&(!a||(+a.ts||0)<=l.ts)?l:a}
 function segEstado(t){t=t?Object.assign({},t,{seg:segCur(t)}):t;var o=(t&&t.seg&&t.seg.ok)||{},n=SEG.filter(function(x){return o[x[0]]===true}).length;return {n:n,N:SEG.length,falta:SEG.filter(function(x){return o[x[0]]!==true}),obs:(t&&t.seg&&t.seg.obs)||'',por:(t&&t.seg&&t.seg.por)||'',ts:(t&&t.seg&&t.seg.ts)||null}}
 function segRender(c,t){var el=$('#tSeg');if(!el)return;var e=segEstado(t),sc=segCur(t),o=(sc&&sc.ok)||{},cls=e.n===e.N?'ok':e.n===0?'bad':'warn';
@@ -1447,11 +1447,12 @@ function segRender(c,t){var el=$('#tSeg');if(!el)return;var e=segEstado(t),sc=se
     '<p class="note" id="segGasN" style="margin:4px 0 0">'+gasNota(gz)+'</p>';
   var hh=head+lista+gasH+pie;if(el._k!==hh){el._k=hh;el.innerHTML=hh}var ob=$('#segObs');if(ob&&!ae&&ob.value!==e.obs)ob.value=e.obs;
   GASL.forEach(function(g){var ip=$('#segG_'+g[0]),v=sc&&sc.gas&&sc.gas[g[0]];if(ip&&document.activeElement!==ip){var sv=v==null?'':String(v).replace('.',',');if(gasNum(ip.value)!==gasNum(sv))ip.value=sv}})}
-/* lecturas de gases al inicio de turno (campo opcional seg.gas); límites de referencia comunes, no reemplazan la norma de cada país */
-var GASL=[['o2','O₂','%','min',19.5,'20,9'],['co','CO','ppm','max',25,'0'],['no2','NO₂','ppm','max',3,'0']];
+/* lecturas de gases al inicio de turno (campo opcional seg.gas); límites de normas.js: referencia internacional */
+var GASL=[['o2','O₂','%','min','20,9'],['co','CO','ppm','max','0'],['no2','NO₂','ppm','max','0'],['co2','CO₂','ppm','max','400'],['h2s','H₂S','ppm','max','0']].map(function(g){return [g[0],g[1],g[2],g[3],NORMAS_MINA.C[g[0]].int.v,g[4]]});
+var GASR=GASL.map(function(g){return g[1]+(g[3]==='min'?' ≥ ':' ≤ ')+String(g[4]).replace('.',',')+' '+g[2]}).join(', ')+'. Referencia internacional (30 CFR 57.5015 y TLV de ACGIH). <a href="normas/">Ver fuentes y mínimos de tu país</a>';
 function gasNum(v){if(v===''||v==null)return null;var n=parseFloat(String(v).replace(',','.'));return isFinite(n)&&n>=0&&n<=1e5?n:null}
-function gasEval(g){g=g||{};var fuera=[],n=0;GASL.forEach(function(x){var v=g[x[0]];if(v==null)return;n++;if(x[3]==='min'?v<x[4]:v>x[4])fuera.push(x[1]+' '+String(v).replace('.',',')+' '+x[2])});return {n:n,fuera:fuera}}
-function gasNota(z){return z.fuera.length?'<b style="color:var(--bad)">Fuera de límite: '+esc(z.fuera.join(' · '))+'.</b> Ventila y vuelve a medir antes de ingresar.':z.n?'Lecturas dentro de referencia (O₂ ≥ 19,5 %, CO ≤ 25 ppm, NO₂ ≤ 3 ppm). Confirma los límites de la norma de tu país.':'Anota las lecturas del detector en el frente más crítico. Referencia: O₂ ≥ 19,5 %, CO ≤ 25 ppm, NO₂ ≤ 3 ppm; confirma los límites de tu norma.'}
+function gasEval(g){g=g||{};var fuera=[],n=0;GASL.forEach(function(x){var v=g[x[0]];if(v==null)return;n++;if((x[3]==='min'?v<x[4]:v>x[4])||(x[0]==='o2'&&v>23.5))fuera.push(x[1]+' '+String(v).replace('.',',')+' '+x[2])});return {n:n,fuera:fuera}}
+function gasNota(z){return z.fuera.length?'<b style="color:var(--bad)">Fuera de límite: '+esc(z.fuera.join(' · '))+'.</b> Ventila y vuelve a medir antes de ingresar.':z.n?'Lecturas dentro de referencia: '+GASR:'Anota las lecturas del detector en el frente más crítico. '+GASR}
 function segGuardar(campo,val){var c=curT(),t=Object.assign({},tGet(c.f,c.i)),sg=Object.assign({ok:{}},segCur(t)||{});sg.ok=Object.assign({},sg.ok);
   if(campo==='obs')sg.obs=String(val||'').slice(0,300);else if(campo.indexOf('gas:')===0){sg.gas=Object.assign({},sg.gas);var gk=campo.slice(4),gv=gasNum(val);if(gv==null)delete sg.gas[gk];else sg.gas[gk]=gv}else sg.ok[campo]=!!val;
   sg.por=(typeof meProf!=='undefined'&&meProf&&meProf.name)||sg.por||'';sg.ts=Date.now();segLoc[t.id]=sg;t.seg=sg;put('turnos',t)}

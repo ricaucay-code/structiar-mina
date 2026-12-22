@@ -4,39 +4,16 @@
 (function(root){'use strict';
 var G=9.81,LMIN=60,CFM=35.3147;
 
-/* ---------- criterios por país ----------
-   est: 'citado' = valor que aparece en tesis o compilaciones que citan la norma; 'criterio' = práctica de ingeniería, la norma no se encontró.
-   Ninguno se contrastó con el texto oficial: la interfaz lo dice y deja editar todos. */
-var NORMAS={
- PE:{n:'Perú',ref:'DS 024-2016-EM y modificatorias (Anexo 38)',
-  pers:{v:[[1500,3],[3000,4],[4000,5],[99999,6]],est:'citado',f:'Art. 247'},
-  hp:{v:3,est:'citado',f:'Anexo 38: 3 × HP × Dm × Fu'},
-  vmin:{v:20,est:'citado',f:'Art. 248'},vanfo:{v:25,est:'citado',f:'Art. 248'},vmax:{v:250,est:'citado',f:'Art. 248'},
-  fugas:{v:15,est:'citado',f:'Anexo 38'},tC:{v:24,est:'citado',f:'Anexo 38'},vtemp:{v:30,est:'citado',f:'Anexo 38'},
-  madera:{v:[[20,0],[40,0.6],[70,1],[101,1.25]],est:'citado',f:'Anexo 38'},
-  o2:{v:19.5,est:'citado',f:'Art. 246'},co:{v:25,est:'citado',f:'Límite de exposición'},no2:{v:3,est:'criterio',f:'Confirmar en la norma'},co2:{v:5000,est:'citado',f:'Límite de exposición'},h2s:{v:10,est:'citado',f:'Límite de exposición'},
-  balance:{v:10,est:'citado',f:'Diferencia entre ingresos y salidas'},aforo:'Evaluación integral cada semestre'},
- CO:{n:'Colombia',ref:'Decreto 1886 de 2015',
-  pers:{v:[[1500,3],[99999,6]],est:'citado',f:'Art. 54'},
-  hp:{v:6,est:'citado',f:'Art. 54, par. 2. Depende del CO en el escape; se usa el valor más alto encontrado'},
-  vmin:{v:20,est:'criterio',f:'Confirmar en la norma'},vanfo:{v:25,est:'criterio',f:'Confirmar en la norma'},vmax:{v:250,est:'criterio',f:'Confirmar en la norma'},
-  fugas:{v:15,est:'criterio',f:'Práctica usual'},tC:{v:24,est:'criterio',f:'Práctica usual'},vtemp:{v:30,est:'criterio',f:'Práctica usual'},
-  madera:{v:[[101,0]],est:'criterio',f:'Sin regla encontrada'},
-  o2:{v:19.5,est:'citado',f:'Art. 39'},co:{v:25,est:'citado',f:'Art. 39'},no2:{v:0.2,est:'citado',f:'Art. 39'},co2:{v:5000,est:'citado',f:'Art. 39'},h2s:{v:1,est:'citado',f:'Art. 39'},
-  balance:{v:10,est:'criterio',f:'Práctica usual'},aforo:'Confirmar la frecuencia en la norma'},
- EC:{n:'Ecuador',ref:'Reglamento de Seguridad y Salud en el Trabajo del Ámbito Minero',
-  pers:{v:[[99999,3]],est:'citado',f:'Art. 88'},
-  hp:{v:3,est:'criterio',f:'Sin valor encontrado; confirmar'},
-  vmin:{v:15,est:'citado',f:'Art. 89-90'},vanfo:{v:25,est:'criterio',f:'Práctica usual'},vmax:{v:250,est:'criterio',f:'Práctica usual'},
-  fugas:{v:15,est:'citado',f:'Art. 92: pérdida máxima'},tC:{v:24,est:'criterio',f:'Práctica usual'},vtemp:{v:30,est:'criterio',f:'Práctica usual'},
-  madera:{v:[[101,0]],est:'criterio',f:'Sin regla encontrada'},
-  o2:{v:19.5,est:'citado',f:'Art. 93'},co:{v:25,est:'criterio',f:'La norma remite a los TLV'},no2:{v:0.2,est:'criterio',f:'La norma remite a los TLV'},co2:{v:5000,est:'criterio',f:'La norma remite a los TLV'},h2s:{v:1,est:'criterio',f:'La norma remite a los TLV'},
-  balance:{v:15,est:'citado',f:'Art. 92'},aforo:'Aforo semestral (Art. 92)'}};
-var ESCALARES=['hp','vmin','vanfo','vmax','fugas','tC','vtemp','o2','co','no2','co2','h2s','balance'];
-/* criterios efectivos: norma del país + cambios de la mina */
-function criterios(pais,aj){var n=NORMAS[pais]||NORMAS.PE,o={pais:n.n,ref:n.ref,aforo:n.aforo,est:{},f:{}};
-  ESCALARES.forEach(function(k){var a=aj&&aj[k],ok=a!=null&&a!==''&&isFinite(+a)&&+a>=0;o[k]=ok?+a:n[k].v;o.est[k]=ok?'mina':n[k].est;o.f[k]=n[k].f});
-  o.persT=n.pers.v;o.persAj=aj&&aj.pers!=null&&aj.pers!==''&&+aj.pers>0?+aj.pers:null;o.est.pers=o.persAj?'mina':n.pers.est;o.f.pers=n.pers.f;o.maderaT=n.madera.v;o.est.madera=n.madera.est;return o}
+/* ---------- criterios ----------
+   Salen de app/normas.js: referencia internacional y piso de cada país. base 'int' usa el más exigente de los dos; 'pais' usa solo el piso (y la referencia donde el país no fija valor). */
+var NM=root.NORMAS_MINA||(typeof require==='function'?(require('../normas.js'),root.NORMAS_MINA):null),NORMAS=NM.PAIS;
+var ESCALARES=['hp','hpn','vmin','vanfo','vmax','fugas','tC','vtemp','bh','o2','co','no2','co2','h2s','dpm','balance'];
+function criterios(pais,aj,base){var cod=NORMAS[pais]?pais:'PE',n=NORMAS[cod],o={cod:cod,pais:n.n,ref:n.ref,base:base==='int'?'int':'pais',est:{},f:{},de:{},bajo:{}};
+  ESCALARES.forEach(function(k){var p=NM.piso(cod,k,0),e=o.base==='int'?NM.efectivo(k,cod,0):p?{v:p.v,f:p.f,est:p.est,de:'pais'}:NM.efectivo(k,'INT',0);
+    if(k==='hpn'&&o.base==='pais'&&NM.piso(cod,'hp',0))e=null;if(!e)e={v:0,f:'No aplica',est:'practica',de:'no'};
+    var a=aj&&aj[k],ok=a!=null&&a!==''&&isFinite(+a)&&+a>=0;o[k]=ok?+a:e.v;o.est[k]=ok?'mina':e.est;o.f[k]=e.f;o.de[k]=ok?'mina':e.de;if(ok){var b=NM.bajoPiso(k,a,cod,0);if(b)o.bajo[k]=b}});
+  var t=n.p.pers,i=NM.C.pers.int;o.persT=t?t.t:[[99999,i.v]];o.persAj=aj&&aj.pers!=null&&aj.pers!==''&&+aj.pers>0?+aj.pers:null;o.est.pers=o.persAj?'mina':t?t.est:i.est;o.de.pers=o.persAj?'mina':t?'pais':'int';o.f.pers=t?t.f:i.f;
+  o.maderaT=n.madera?n.madera.v:[[101,0]];o.est.madera=n.madera?n.madera.est:'practica';return o}
 function tramo(t,x){for(var i=0;i<t.length;i++)if(x<=t[i][0])return t[i][1];return t[t.length-1][1]}
 function porPersona(c,msnm){return c.persAj||tramo(c.persT,+msnm||0)}
 /* <20 → 0; 20-40; 41-70; >70 */
@@ -50,16 +27,18 @@ function area(b){if(+b.A>0)return +b.A;var w=+b.w||0,h=+b.h||0;return b.forma===
 function perim(b){if(+b.P>0)return +b.P;var w=+b.w||0,h=+b.h||0;return b.forma==='circ'?Math.PI*w:b.forma==='rect'?2*(w+h):3.82*Math.sqrt(w*h*0.92)}
 
 /* ---------- 1. requerimiento ---------- */
+/* HP de placa de los equipos en la labor, sin disponibilidad ni utilización */
+function hpPl(l){return (l.eq||[]).reduce(function(s,e){return s+(+e.hp||0)*(+e.n||1)},0)}
 function hpEf(l){return (l.eq||[]).reduce(function(s,e){return s+(+e.hp||0)*(+e.n||1)*(e.dm==null||e.dm===''?100:+e.dm)/100*(e.fu==null||e.fu===''?100:+e.fu)/100},0)}
 /* requerimiento de una labor (m³/min): el aire de personas y diésel se suma; velocidad y temperatura son mínimos de barrido */
-function reqLabor(l,c,msnm){var A=area(l),qp=(+l.pers||0)*porPersona(c,msnm),hp=hpEf(l),qd=hp*c.hp,anfo=l.exp==='anfo',vm=l.exp&&l.exp!=='no'&&anfo?c.vanfo:c.vmin,qv=vm*A,cal=+l.temp>=c.tC,qt=cal?c.vtemp*A:0,
+function reqLabor(l,c,msnm){var A=area(l),qp=(+l.pers||0)*porPersona(c,msnm),hp=hpEf(l),hpn=hpPl(l),qe=hp*c.hp,qn=hpn*(c.hpn||0),qd=Math.max(qe,qn),anfo=l.exp==='anfo',vm=l.exp&&l.exp!=='no'&&anfo?c.vanfo:c.vmin,qv=vm*A,cal=+l.temp>=c.tC,qt=cal?c.vtemp*A:0,
   q=Math.max(qp+qd,qv,qt),man=qp+qd>=q-1e-9?'personas y diésel':qt>=q-1e-9&&cal?'temperatura':'velocidad mínima';
-  return {A:A,qp:qp,hp:hp,qd:qd,qv:qv,qt:qt,q:q,v:A>0?q/A:0,manda:man,excede:A>0&&q/A>c.vmax,cal:cal}}
+  return {A:A,qp:qp,hp:hp,hpn:hpn,qe:qe,qn:qn,qd:qd,qv:qv,qt:qt,q:q,v:A>0?q/A:0,manda:man,excede:A>0&&q/A>c.vmax,cal:cal}}
 /* requerimiento de toda la mina (m³/min), estructura del Anexo 38 */
 function reqMina(p,c){var ls=(p.labores||[]).filter(function(l){return l.act!==false}),F=porPersona(c,p.msnm),N=+p.guardia||ls.reduce(function(s,l){return s+(+l.pers||0)},0),
   r={porLabor:ls.map(function(l){return Object.assign({id:l.id,n:l.n},reqLabor(l,c,p.msnm))}),F:F,N:N};
   r.QTr=F*N;r.QMa=(+p.tGuardia||0)*factorMadera(c,p.madera);r.QTe=r.porLabor.reduce(function(s,x){return s+x.qt},0);
-  r.hp=r.porLabor.reduce(function(s,x){return s+x.hp},0);r.QEq=r.hp*c.hp;
+  r.hp=r.porLabor.reduce(function(s,x){return s+x.hp},0);r.hpn=r.porLabor.reduce(function(s,x){return s+x.hpn},0);r.QEqE=r.hp*c.hp;r.QEqN=r.hpn*(c.hpn||0);r.QEq=Math.max(r.QEqE,r.QEqN);
   r.QEx=ls.reduce(function(s,l){return s+(l.exp&&l.exp!=='no'?(l.exp==='anfo'?c.vanfo:c.vmin)*area(l):0)},0);
   var s=r.QTr+r.QMa+r.QTe+r.QEq;r.suma=s;r.usaEx=r.hp<=0&&r.QEx>s;r.QT1=r.usaEx?r.QEx:s;r.QFu=r.QT1*c.fugas/100;
   /* comprobación: la suma de lo que piden las labores a la vez no puede quedar por encima del total */
@@ -179,10 +158,14 @@ function evalua(l,plan,c){var C=function(x){return String(x).replace('.',',')},a
   function num(k){return l[k]==null||l[k]===''||!isFinite(+l[k])?null:+l[k]}
   var o2=num('o2');if(o2!=null&&o2<c.o2)add('error','O₂ en '+C(o2)+' %, mínimo '+C(c.o2)+' %');if(o2!=null&&o2>23.5)add('error','O₂ en '+C(o2)+' %: riesgo de incendio');
   [['co','CO'],['no2','NO₂'],['co2','CO₂'],['h2s','H₂S']].forEach(function(g){var x=num(g[0]);if(x==null)return;if(x>c[g[0]])add('error',g[1]+' en '+C(x)+' ppm, límite '+C(c[g[0]])+' ppm');else if(x>c[g[0]]*0.5&&x>0)add('aviso',g[1]+' en '+C(x)+' ppm, pasa la mitad del límite')});
+  var hum=num('bh'),sec=num('temp'),pm=num('dpm');if(pm!=null){if(pm>c.dpm)add('error','Hollín diésel en '+C(pm)+' mg/m³, límite '+C(c.dpm)+' mg/m³');else if(pm>c.dpm*0.5)add('aviso','Hollín diésel en '+C(pm)+' mg/m³, pasa la mitad del límite')}
+  if(hum!=null&&hum>c.bh)add('aviso','Bulbo húmedo en '+C(hum)+' °C: aplica el plan de calor (más de '+C(c.bh)+' °C)');
+  /* Colombia, Decreto 1886, art. 217 y 218: temperatura efectiva y horas de permanencia */
+  if(c.cod==='CO'&&hum!=null&&sec!=null&&l.v!=null&&l.v!==''){var te=0.7*hum+0.3*sec-(+l.v)/60;if(te>28)add(te>31?'error':'aviso','Temperatura efectiva de '+C(te.toFixed(1))+' °C: '+(te>31?'solo cuadrillas de salvamento':'permanencia de hasta '+(te<=29?6:te<=30?4:2)+' horas'))}
   if(l.vent==='off')add('error','Ventilador apagado');
   if(q!=null&&plan&&plan.q>0){var p=q/plan.q;if(p<0.8)add('error','Caudal al '+Math.round(p*100)+' % del requerido');else if(p<0.995)add('aviso','Caudal al '+Math.round(p*100)+' % del requerido')}
   var v=l.v!=null&&l.v!==''?+l.v:null;if(v!=null){if(plan&&plan.vmin&&v<plan.vmin)add('aviso','Velocidad de '+C(v)+' m/min, mínimo '+C(plan.vmin));var vx=plan&&plan.vmax!=null?plan.vmax:c.vmax;if(v>vx)add('aviso','Velocidad de '+C(v)+' m/min, máximo '+C(vx))}
-  var hay=q!=null||o2!=null||num('co')!=null||num('no2')!=null||num('co2')!=null||num('h2s')!=null;
+  var hay=q!=null||o2!=null||num('co')!=null||num('no2')!=null||num('co2')!=null||num('h2s')!=null||hum!=null||pm!=null;
   return {q:q,al:al,niv:hay||l.vent==='off'?niv:'n',cob:q!=null&&plan&&plan.q>0?q/plan.q:null}}
 
 /* ---------- gases en el tiempo ----------

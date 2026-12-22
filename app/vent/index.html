@@ -60,7 +60,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,ca
 .lst button{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line2);padding:9px 6px;cursor:pointer}.lst button.on{background:var(--accent-soft)}.lst small{color:var(--mute)}
 .ov{position:fixed;inset:0;background:#06101acc;z-index:60;display:grid;place-items:center;padding:16px;overflow:auto}.ov>div{background:var(--surface);border-radius:12px;padding:18px;max-width:560px;width:100%}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--band);color:#fff;padding:10px 16px;border-radius:8px;z-index:80;max-width:90vw}
-input[type=range]{width:100%;accent-color:var(--accent);min-height:30px}
+.note a{color:var(--accent)}input[type=range]{width:100%;accent-color:var(--accent);min-height:30px}
 svg text{fill:var(--mute);font:500 11px var(--f-b)}
 #informe .hoja{background:#fff;color:#111;border:1px solid var(--line);border-radius:6px;padding:26px;max-width:900px;margin:0 auto}#informe .hoja th,#informe .hoja .note{color:#444}#informe .hoja td,#informe .hoja th{border-color:#ccc}#informe .hoja h1{font-size:23px}#informe .hoja h2{font-size:16px;margin:20px 0 6px}#informe img{width:100%;border-radius:6px}
 @media(max-width:520px){header .brand small,.save{display:none}header .btn{padding:4px 9px}.hrow{flex-wrap:nowrap;gap:8px}.hact{flex-wrap:nowrap}.brand b{font-size:15px}.brand img{width:28px;height:28px}.brand{gap:7px}.beta{margin-left:0}}
@@ -76,4 +76,4 @@ svg text{fill:var(--mute);font:500 11px var(--f-b)}
 <section id="page" hidden></section><section id="informe" hidden></section>
 <p class="note noprint" style="margin-top:14px">Beta. Apoya el diseño, no lo reemplaza: un ingeniero responsable debe revisar los resultados y medir el aire y los gases en la mina antes de permitir el ingreso.</p></main>
 <div class="ov" id="ov" hidden><div role="dialog" aria-modal="true" id="dlg"></div></div><div class="toast" id="toast" hidden role="status"></div><input type="file" id="file" hidden>
-<script src="../vendor/supabase-2.118.0.js"></script><script src="../pro/config.js?v=20261118c"></script><script src="engine-vent.js?v=20261222a"></script><script src="visor.js?v=20261222a"></script><script src="vent.js?v=20261222a"></script><script src="../update.js?v=20261207a"></script></body></html>
+<script src="../vendor/supabase-2.118.0.js"></script><script src="../pro/config.js?v=20261118c"></script><script src="../normas.js?v=20261222b"></script><script src="engine-vent.js?v=20261222b"></script><script src="visor.js?v=20261222a"></script><script src="vent.js?v=20261222b"></script><script src="../update.js?v=20261207a"></script></body></html>
