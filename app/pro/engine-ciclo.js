@@ -32,6 +32,17 @@ function metrosEnTurnos(p,nT){var r=rng(p.seed||11),N=Math.max(100,Math.min(5000
   out.sort(function(a,b){return a-b});
   /* p10 = valor que se supera 9 de cada 10 veces (pesimista); p90 = optimista */
   return {p10:pct(out,0.1),p50:pct(out,0.5),p90:pct(out,0.9),media:out.reduce(function(a,b){return a+b},0)/N}}
-var API={simular:simular,planFijo:planFijo,metrosEnTurnos:metrosEnTurnos};
+/* rango del cierre con la irregularidad real del frente. El ciclo simulado solo conoce los tiempos de cada operación; no sabe de
+   esperas, cambios de prioridad ni frentes parados, y por eso su rango salía demasiado angosto.
+   o: {m: disparos medios que faltan, A: avance medio por disparo, sA: su desviación, n: disparos vistos, semanas: [disparos por semana], tope: disparos posibles}
+   Los disparos que faltan siguen una ley gamma con media m y varianza m·D + m²·D/n (binomial negativa con ritmo incierto).
+   D = varianza/media de los disparos semanales; con poca historia pesa el valor de partida D0. Cuantiles: Wilson–Hilferty. */
+var D0=3;
+function rango(o){var m=+o.m||0,A=+o.A||0,s=o.semanas||[],w=s.length,D=D0;if(!(m>0&&A>0))return {p10:0,p50:0,p90:0,D:D};
+  if(w>=4){var me=s.reduce(function(a,b){return a+b},0)/w;if(me>0){var v=s.reduce(function(a,b){return a+(b-me)*(b-me)},0)/(w-1)/me;D=Math.max(0.3,Math.min(12,(D0*4+v*w)/(4+w)))}}
+  var n=Math.max(3,+o.n||0),va=(m*D+m*m*D/n)+m*Math.pow((+o.sA||0)/A,2),k=m*m/va,t=o.tope>0?o.tope:Infinity;
+  function q(z){var b=1-1/(9*k)+z/(3*Math.sqrt(k));return Math.min(t,b>0?m*b*b*b:0)*A}
+  return {p10:q(-1.2816),p50:q(0),p90:q(1.2816),D:D}}
+var API={simular:simular,planFijo:planFijo,metrosEnTurnos:metrosEnTurnos,rango:rango};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else{root.SVE=root.SVE||{};root.SVE.CIC=API}
 })(this);

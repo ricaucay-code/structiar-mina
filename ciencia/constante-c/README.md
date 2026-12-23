@@ -27,3 +27,17 @@ where d.coll = 'disparos'
 ```
 
 - No exportar nombres de mina, frentes ni notas libres. Si una mina retira la autorización, sus disparos salen de la consulta.
+
+## Contraste con túneles publicados (23-12-2026)
+
+Verma et al. (JRMTT 22(1), 2016) y Maheshwari et al. (IGS, 2017) dan rangos medidos de carga específica en tres túneles de menos de 40 m² y barrenos de más de 3 m. No publican la RCS ni los datos por disparo, así que esto prueba el orden de magnitud, no los exponentes.
+
+| Túnel | Q | Carga medida (kg/m³) | Motor con v2 (kg/m³) |
+|---|---|---|---|
+| Esquisto de cuarzo y biotita | 2,7–10,7 | 1,6–2,6 | 1,55–2,54 |
+| Cuarcita | 6,8–17,8 | 1,6–3,3 | 1,56–2,54 |
+| Gneis | 3,6–4,33 | 1,4–2,9 | 1,53–2,15 |
+
+Supuestos del motor: sección cuadrada de 5 y 6 m, RCS de 50 a 150 MPa, emulsión o dinamita encartuchada, Ø45 mm.
+
+**La constante sigue sin validarse con datos de campo.** Hacen falta disparos con Q, RCS, kilos, metros perforados, avance y sección del mismo frente.

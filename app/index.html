@@ -572,7 +572,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
   <div class="brand"><img src="icons/icon-192.png" alt="" width="64" height="64" style="display:block;margin:0 auto 10px;border-radius:14px">STRUCT<b>IAR</b> MINA<small>Gestión de mina · prueba gratis de 30 días</small></div>
   <div class="card" id="authCard"></div>
 </div></div>
-<script src="normas.js?v=20261222b"></script><script src="focos.js?v=20261222d"></script><script src="plan.js?v=20261223a"></script><script src="pro/engine.js?v=20261212f"></script><script src="pro/engine-calib.js?v=20261212f"></script><script src="pro/engine-opt.js?v=20261212f"></script><script src="pro/engine-ciclo.js?v=20261212f"></script><script src="pro/engine-geomec.js?v=20261212f"></script><script src="pro/engine-seq.js?v=20261222g"></script><script src="vendor/supabase-2.118.0.js"></script>
+<script src="normas.js?v=20261222b"></script><script src="focos.js?v=20261222d"></script><script src="plan.js?v=20261223a"></script><script src="pro/engine.js?v=20261212f"></script><script src="pro/engine-calib.js?v=20261212f"></script><script src="pro/engine-opt.js?v=20261212f"></script><script src="pro/engine-ciclo.js?v=20261223b"></script><script src="pro/engine-geomec.js?v=20261212f"></script><script src="pro/engine-seq.js?v=20261222g"></script><script src="vendor/supabase-2.118.0.js"></script>
 <script>
 (function(){'use strict';
 var S=window.STRUCTIAR_CFG||{};
@@ -1267,6 +1267,11 @@ function pmFr(fr,mes){var c=cfg(),td=Math.max(1,Math.round(24/c.turnoHoras)),met
       if(mPrev>0&&opA>0&&mes<=mesHoy){base=mPrev/opA;r.ritmoAnt=true}else r.soloModelo=true}}
   if(base!=null){var rest=turnosRest/td,mod=(r.fc.p50-real)/rest,sR=mod>0?Math.min(1,base/mod):1;
     if(sR<1){r.fc={p10:real+(r.fc.p10-real)*sR,p50:real+(r.fc.p50-real)*sR,p90:real+(r.fc.p90-real)*sR};r.porRitmo=base;if(r.diasMeta)r.diasMeta=sR>0.05?r.diasMeta/sR:null}}
+  /* rango con la irregularidad real de los últimos 60 días del frente (disparos por semana) */
+  if(window.SVE&&SVE.CIC&&SVE.CIC.rango&&turnosRest>0&&r.fc.p50>real&&L>0){var d60=addDays(hoy.fecha,-59),hs=sh.filter(function(d){var f=String(d.fecha).slice(0,10);return f>=d60&&f<=hoy.fecha&&num(d.avance)>0}),sem=[];
+    if(hs.length){var ini=hs.reduce(function(a,d){var f=String(d.fecha).slice(0,10);return f<a?f:a},hoy.fecha),nd=Math.round((Date.parse(hoy.fecha+'T12:00:00Z')-Date.parse(ini+'T12:00:00Z'))/864e5)+1;for(var ks=0;ks<Math.max(1,Math.floor(nd/7));ks++)sem.push(0);
+      hs.forEach(function(d){var g=Math.floor((Date.parse(hoy.fecha+'T12:00:00Z')-Date.parse(String(d.fecha).slice(0,10)+'T12:00:00Z'))/864e5/7);if(g<sem.length)sem[g]++})}
+    var rg=SVE.CIC.rango({m:(r.fc.p50-real)/L,A:L,sA:sdAv,n:hs.length,semanas:sem,tope:turnosRest});r.fc={p10:real+rg.p10,p50:real+rg.p50,p90:real+rg.p90};r.disp=rg.D}
   r.estado=!meta?'n':r.fc.p10>=meta?'ok':r.fc.p50>=meta?'warn':'bad';return r}
 /* crea o actualiza una tarjeta por día (próximos 7 días, dentro del mes) con los disparos y metros que pide la meta */
 /* capacidad física: un disparo por turno en cada frente y, si hay equipos de perforación registrados, un frente por equipo
@@ -1436,7 +1441,7 @@ function renderPlanMes(force){var box=$('#planMes');if(!box)return;pmLimpiar();v
      '<td class="n" data-l="Ritmo real / necesario">'+f1(r.ritmoReal)+' / '+(r.meta?f1(r.ritmoNec):'—')+'<div class="mute" style="font-size:12px">m/día</div></td>'+
      '<td class="n" data-l="Cierre esperado"><b>'+f0(r.fc.p50)+' m</b><div class="mute" style="font-size:12px">'+f0(r.fc.p10)+'–'+f0(r.fc.p90)+' m</div></td>'+
      '<td data-l="Estado"><span class="pill '+r.estado+'">'+lbl[r.estado]+'</span>'+(r.meta&&canWrite&&mes===nowShift().fecha.slice(0,7)?'<div><button type="button" class="btn g sm" style="margin-top:6px" data-act="progSem" data-id="'+esc(r.fr.id)+'">Programar 7 días</button></div>':'')+(r.estado==='bad'&&r.diasMeta?'<div class="mute" style="font-size:12px">necesita '+f0(r.diasMeta)+' días más</div>':'')+'</td></tr>'}).join('')+
-   '</tbody></table></div><p class="note" style="margin-top:8px">Cierre esperado: el valor central se cumple 1 de cada 2 meses; el rango va del pesimista (se supera 9 de cada 10 veces) al optimista. Se calcula simulando el ciclo de cada frente en los turnos que quedan, con su avance real por disparo. Tiempos del ciclo: Mina San Pedro, Chile (Vargas et al., 2014). Cuando el frente ya tiene 8 disparos en el mes, el ciclo se ajusta a su ritmo real de disparos por día.</p>';
+   '</tbody></table></div><p class="note" style="margin-top:8px">Cierre esperado: el valor central se cumple 1 de cada 2 meses; el rango va del pesimista (se supera 9 de cada 10 veces) al optimista. Se calcula simulando el ciclo de cada frente en los turnos que quedan, con su avance real por disparo. El rango suma la irregularidad real de los disparos por semana: con pocas semanas de historia sale más ancho. Supone que el frente sigue activo; si se va a detener, baja su meta. Tiempos del ciclo: Mina San Pedro, Chile (Vargas et al., 2014). Cuando el frente ya tiene 8 disparos en el mes, el ciclo se ajusta a su ritmo real de disparos por día.</p>';
   h+=pmVarHTML(R,mes);
   box.innerHTML=h}
 document.addEventListener('change',function(e){var el=e.target;if(!el||!el.dataset)return;
