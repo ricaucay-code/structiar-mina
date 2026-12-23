@@ -8,7 +8,8 @@ const CUPO_PRO = 300, CUPO_BASICO = 30;
 const P_IN = 2, P_OUT = 10, P_CR = 0.1, P_CW = 2.5; // USD por millón de tokens
 
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "https://ricaucay-code.github.io", // solo la app publicada
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -61,6 +62,7 @@ Deno.serve(async (req) => {
   const { data: u } = await user.auth.getUser();
   if (!u?.user) return out({ error: "sesion" }, 401);
 
+  if (Number(req.headers.get("content-length") || 0) > 12_500_000) return out({ error: "grande" }, 413);
   let b: any;
   try { b = await req.json(); } catch { return out({ error: "json" }, 400); }
   const mina = String(b.mina || ""), modo = b.modo === "fotos" ? "fotos" : "porque";
@@ -74,8 +76,7 @@ Deno.serve(async (req) => {
   if (modo === "fotos" && !pro) return out({ error: "plan", msg: "El análisis de fotos es parte del Plan Pro." }, 402);
   const cupo = pro ? CUPO_PRO : CUPO_BASICO, mes = new Date().toISOString().slice(0, 7);
   const { data: uso } = await adm.from("ia_uso").select("n").eq("mina_id", mina).eq("mes", mes).maybeSingle();
-  const usados = uso?.n || 0;
-  if (usados >= cupo) return out({ error: "cupo", msg: `Se usaron las ${cupo} consultas de IA de este mes.`, cupo, usados }, 429);
+  if ((uso?.n || 0) >= cupo) return out({ error: "cupo", msg: `Se usaron las ${cupo} consultas de IA de este mes.`, cupo, usados: uso?.n || 0 }, 429);
 
   // Criterios técnicos aprendidos (globales, se agregan en la tabla ia_criterios sin redesplegar)
   const { data: crit } = await adm.from("ia_criterios").select("tema,texto").eq("activo", true).order("id");
@@ -107,6 +108,11 @@ Deno.serve(async (req) => {
     `<datos tema="${String(b.tema || modo).replace(/[^\w -]/g, "").slice(0, 40)}">\n${ctx}\n</datos>\n\n` +
     (preg ? `<pregunta_del_usuario>${preg}</pregunta_del_usuario>\n\n` : "") + tarea });
 
+  // reserva la consulta antes de llamar: varias a la vez no pueden pasar del cupo
+  const { data: usados, error: eRes } = await adm.rpc("ia_reservar", { m: mina, p_mes: mes, p_cupo: cupo });
+  if (eRes) { console.error("ia_reservar", eRes.message); return out({ error: "ia", msg: "La IA no respondió; intenta de nuevo." }, 502); }
+  if (!usados) return out({ error: "cupo", msg: `Se usaron las ${cupo} consultas de IA de este mes.`, cupo, usados: cupo }, 429);
+
   const client = new Anthropic({ apiKey: key });
   let r: any;
   try {
@@ -127,9 +133,9 @@ Deno.serve(async (req) => {
   const us = r.usage || {};
   const tin = (us.input_tokens || 0) + (us.cache_read_input_tokens || 0) + (us.cache_creation_input_tokens || 0), tout = us.output_tokens || 0;
   const usd = ((us.input_tokens || 0) * P_IN + (us.cache_read_input_tokens || 0) * P_CR + (us.cache_creation_input_tokens || 0) * P_CW + tout * P_OUT) / 1e6;
-  const { data: n } = await adm.rpc("ia_sumar", { m: mina, p_mes: mes, p_tin: tin, p_tout: tout, p_usd: usd });
+  await adm.rpc("ia_costo", { m: mina, p_mes: mes, p_tin: tin, p_tout: tout, p_usd: usd });
 
   let res: unknown = texto;
   if (modo === "fotos") { try { res = JSON.parse(texto); } catch { return out({ error: "formato", msg: "La IA devolvió un formato inesperado." }, 502); } }
-  return out({ ok: true, modo, res, cupo, usados: n ?? usados + 1, modelo: r.model });
+  return out({ ok: true, modo, res, cupo, usados, modelo: r.model });
 });
