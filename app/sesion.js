@@ -26,16 +26,17 @@ function show(on){$('#auth').hidden=!on}
 function card(h){$('#authCard').innerHTML=h}
 function errMsg(e){var m=(e&&(e.message||e.error_description))||'Ocurrió un error';
   if(/Invalid login/i.test(m))return 'Correo o contraseña incorrectos.';if(/already registered/i.test(m))return 'Ese correo ya tiene cuenta. Ingresa con tu contraseña.';
-  if(/Email not confirmed/i.test(m))return 'Confirma tu correo: te enviamos un enlace.';if(/Password should be/i.test(m))return 'La contraseña debe tener al menos 8 caracteres.';
+  if(/Email not confirmed/i.test(m))return 'Confirma tu correo: te enviamos un enlace.';if(/Password should be/i.test(m))return 'La contraseña es muy corta o muy simple: usa al menos 10 caracteres, con letras y números.';
+  if(/known to be weak|pwned|leaked/i.test(m))return 'Esa contraseña es muy conocida y fácil de adivinar. Elige otra.';if(/should be different/i.test(m))return 'La contraseña nueva debe ser distinta de la anterior.';
   if(/rate limit/i.test(m))return 'Demasiados intentos. Espera unos minutos.';if(/Failed to fetch|NetworkError/i.test(m))return 'Sin conexión. Revisa tu señal e intenta de nuevo.';return m}
 function renderAuth(){
   var msg=authMsg?'<div class="msg'+(authMsg.err?' err':'')+'">'+esc(authMsg.t)+'</div>':'';
   if(authMode==='reset'){card('<h2>Recuperar contraseña</h2><p class="lead">Te enviamos un enlace para crear una nueva.</p><form data-f="reset">'+msg+'<label class="f">Correo<input type="email" id="aEmail" required autocomplete="email"></label><button class="btn" type="submit">Enviar enlace</button><button class="lnk" type="button" data-a="login">Volver a ingresar</button></form>');return}
-  if(authMode==='newpass'){card('<h2>Nueva contraseña</h2><form data-f="newpass">'+msg+'<label class="f">Contraseña nueva<input type="password" id="aPass" minlength="8" required autocomplete="new-password"></label><button class="btn" type="submit">Guardar</button></form>');return}
+  if(authMode==='newpass'){card('<h2>Nueva contraseña</h2><form data-f="newpass">'+msg+'<label class="f">Contraseña nueva (mínimo 10 caracteres)<input type="password" id="aPass" minlength="10" required autocomplete="new-password"></label><button class="btn" type="submit">Guardar</button></form>');return}
   var su=authMode==='signup';
   card('<div class="tabs2"><button type="button" data-a="login" class="'+(su?'':'on')+'">Ingresar</button><button type="button" data-a="signup" class="'+(su?'on':'')+'">Crear cuenta</button></div>'+
    '<form data-f="'+(su?'signup':'login')+'">'+msg+(su?'<label class="f">Tu nombre<input id="aName" required maxlength="80" autocomplete="name" placeholder="Ej.: Juan Pérez"></label>':'')+
-   '<label class="f">Correo<input type="email" id="aEmail" required autocomplete="email"></label><label class="f">Contraseña<input type="password" id="aPass" minlength="8" required autocomplete="'+(su?'new-password':'current-password')+'"></label>'+
+   '<label class="f">Correo<input type="email" id="aEmail" required autocomplete="email"></label><label class="f">Contraseña'+(su?' (mínimo 10 caracteres)':'')+'<input type="password" id="aPass"'+(su?' minlength="10"':'')+' required autocomplete="'+(su?'new-password':'current-password')+'"></label>'+
    '<button class="btn" type="submit">'+(su?'Crear cuenta y empezar la prueba':'Ingresar')+'</button>'+(su?'':'<button class="lnk" type="button" data-a="reset">Olvidé mi contraseña</button>')+'</form>'+
    (su?'':'<button class="lnk" type="button" data-a="demo">Ver una mina de ejemplo sin cuenta</button>')+'<p class="fine">'+(su?'Prueba gratis sin tarjeta: las primeras 10 minas tienen 30 días con todo, Pro incluido. Tus datos son privados de tu mina.':'¿Te invitaron? Ingresa o crea tu cuenta y luego escribe el código de tu mina.')+'</p><p class="fine" id="instHint">'+instHTML()+'</p>')}
 function renderSetup(){
@@ -160,7 +161,7 @@ document.addEventListener('submit',async function(e){var f=e.target.closest('#au
     else if(k==='newpass'){var r4=await sb.auth.updateUser({password:$('#aPass').value});if(r4.error)throw r4.error;authMode='login';authMsg={t:'Contraseña actualizada.'};await afterAuth();return}
     else if(k==='crear'||k==='unir'){var s=(await sb.auth.getUser()).data.user,nm2=(s&&s.user_metadata&&s.user_metadata.nombre)||(function(){try{return localStorage.getItem('structiar-nombre')}catch(x){return ''}})()||email.split('@')[0];
       var r5=k==='crear'?await sb.rpc('crear_mina',{p_nombre:$('#aMina').value,p_nombre_usuario:nm2}):await sb.rpc('unirse_mina',{p_codigo:$('#aCode').value,p_nombre_usuario:nm2});if(r5.error)throw r5.error;if(!r5.data)throw new Error('Código no válido. Revisa el código que te dio el administrador de tu mina.');await afterAuth();return}
-  }catch(err){authMsg={err:1,t:errMsg(err)};if(k==='crear'||k==='unir')renderSetup();else renderAuth()}finally{btn.disabled=false}});
+  }catch(err){authMsg={err:1,t:errMsg(err)};var esc0={};['aEmail','aName','aMina','aCode'].forEach(function(i){var n=document.getElementById(i);if(n)esc0[i]=n.value});if(k==='crear'||k==='unir')renderSetup();else renderAuth();/* tras un error no se vuelve a escribir todo */Object.keys(esc0).forEach(function(i){var n=document.getElementById(i);if(n)n.value=esc0[i]})}finally{btn.disabled=false}});
 async function init(){
   if(!sb){card('<div class="msg err">No se pudo cargar la aplicación. Revisa tu conexión y recarga.</div>');show(true);return}
   sb.auth.onAuthStateChange(function(ev,session){if(ev==='PASSWORD_RECOVERY'){authMode='newpass';renderAuth();show(true);return}
