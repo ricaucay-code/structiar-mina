@@ -103,6 +103,11 @@ for(let D=10;D<300;D+=10)si('PPV baja con la distancia',E.ppv(1140,1.6,D+10,10)<
 g('Taladros largos: Mathews y radio hidráulico','N′ = Q′·A·B·C; RH = área/perímetro de la caja (largo × alto inclinado)');
 for(let i=0;i<200;i++){const d=L.defaultsLH();d.veta.q=U(0.5,40);d.veta.A=U(0.1,1);d.veta.B=U(0.2,1);d.veta.C=U(2,8);d.veta.dip=U(45,90);d.bloque.H=U(8,25);d.bloque.largo=U(10,80);
   const M=L.mathews(d),alto=d.bloque.H/Math.sin(d.veta.dip*PI/180);cmp("N'",M.Np,d.veta.q*d.veta.A*d.veta.B*d.veta.C,1e-9);cmp('RH',M.HR,ref.HR(d.bloque.largo,alto),1e-9)}
+g('Optimizador','Secciones de 5×4,5 a 9×5,5 m con cartucho delgado: sin errores, burden ≤ 1,3·sugerido, carga ≥ 0,7·objetivo, no cambia el diseño recibido');
+for(const [W,H] of [[5,4.5],[7,5],[9,5.5]])for(const Q of [1,9,32])for(const id of ['anfo','emul-cart'])for(const agua of ['seco','inundado']){const x=E.defaults();Object.assign(x.geom,{forma:'rect',W,H,L:3.9});x.malla.d=45;Object.assign(x.corte,{dAliv:102,nAliv:3});Object.assign(x.roca,{rmr:9*Math.log(Q)+44,ucs:100,q:Q,cModo:'qrcs',dens:3.3,agua});x.exp.id=id;
+  const antes=JSON.stringify(x),o=E.optimizar(x),R=o.R,n=`${W}x${H} Q${Q} ${id} ${agua}`;si('sin errores '+n,!R.alertas.some(a=>a.nivel==='error'),{e:R.alertas.filter(a=>a.nivel==='error').map(a=>a.k)});si('burden '+n,R.d.malla.B<=1.3*R.Bsug+1e-9,{B:R.d.malla.B,s:R.Bsug});si('carga '+n,(R.fcEq||R.fc)>=0.7*R.fcObj,{fc:R.fc,o:R.fcObj});
+  si('avance '+n,R.Lmax>=R.d.geom.L-0.006,{L:R.Lmax});si('entrada intacta',JSON.stringify(x)===antes);if(agua==='inundado')si('resiste agua '+n,!['Nula','Baja'].includes(R.prod.agua),{p:R.prod.id})}
+
 g('Taladros largos: anillo','kg del anillo = Σ kg de taladros; factor de potencia = kg/t; Kuz-Ram del anillo');
 for(let i=0;i<120;i++){const d=L.defaultsLH();d.veta.w=+U(1,12).toFixed(1);d.veta.dip=Math.round(U(55,90));d.perf.d=pick([64,76,89,102]);d.veta.rmr=Math.round(U(30,80));d.perf.auto=rnd()<0.5;const R=L.disenarLH(d);
   cmp('kg anillo',R.A.kg,R.A.holes.reduce((s,h)=>s+h.kg,0),1e-9);cmp('t anillo',R.tonAn,R.Z.area*R.d.perf.B*R.d.bloque.densMin,1e-9);cmp('kg/t',R.pfAn,R.A.kg/R.tonAn,1e-9);
