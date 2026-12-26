@@ -1,4 +1,4 @@
-/* Structiar Voladura Pro · calibración con datos de la mina (implementación propia)
+/* Structiar Per&Vol · calibración con datos de la mina (implementación propia)
    1) Ley de vibración del sitio con límite de predicción al 95 % y carga admisible por retardo.
    2) Modelo de la mina: regresión regularizada (ridge) con pocos disparos; bosque aleatorio desde ~100 disparos.
    3) Perfil medido (distanciómetro desde el eje o puntos x,y de teléfono/LiDAR) contra el perfil de diseño.

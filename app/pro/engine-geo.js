@@ -1,4 +1,4 @@
-/* Structiar Voladura Pro · estructuras (familias de discontinuidades)
+/* Structiar Per&Vol · estructuras (familias de discontinuidades)
    Red estereográfica de igual área (Schmidt), hemisferio inferior. Ángulos en grados, azimut desde el norte.
    Análisis: orientación de familias contra el eje de la labor (desarrollo) y contra la caja techo (tajos),
    factores B y C de Mathews según Potvin (1988). */

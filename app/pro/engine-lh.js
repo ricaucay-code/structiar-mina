@@ -1,4 +1,4 @@
-/* Structiar Voladura Pro · barrenación larga (tajeos por subniveles, Simba / jumbo de producción)
+/* Structiar Per&Vol · barrenación larga (tajeos por subniveles, Simba / jumbo de producción)
    Métodos públicos: abanicos con espaciamiento al fondo, energía por columna, Mathews (N' y radio hidráulico),
    aproximación del gráfico de Clark & Pakalnis para ELOS, distancia escalada para vibración. Unidades SI. */
 (function(root){'use strict';

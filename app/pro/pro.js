@@ -760,7 +760,7 @@ function renderAll(){if(S.tab==='onda')S.tab='real';calc();updSummaries();fillIn
   if(RESCATE)ban+='<div class="banner info">La página se cerró antes de terminar de cargar y la abrimos con valores iniciales. Tu borrador anterior quedó respaldado en este equipo.</div>';
   geoBan();
   if(S.demo)ban+='<div class="banner info demo"><span><b>Demo gratuita, sin cuenta.</b> Todo se calcula en vivo; nada se guarda. Con tu cuenta el diseño queda para toda la mina, ligado a tus disparos reales y calibrado con tu sismógrafo.</span><a class="btn sm" href="../?alta=1">Crear mi mina gratis</a><a class="btn g sm" href="../">Ingresar</a></div>';
-  else if(!S.pro)ban+='<div class="banner warn">Estás viendo Voladura Pro sin el plan Pro activo: puedes calcular, pero no guardar diseños ni lecturas. <a class="btn sm" href="../">Volver a la app</a></div>';
+  else if(!S.pro)ban+='<div class="banner warn">Estás viendo el diseño de Per&Vol sin el Plan Pro activo: puedes calcular, pero no guardar diseños ni lecturas. <a class="btn sm" href="../">Volver a la app</a></div>';
   $('#ban').innerHTML=ban;$('#bGuardar').disabled=!S.demo&&!S.pro||!(S.rol==='admin'||S.rol==='colaborador')}
 var rt;function changed(full){S.dirty=true;try{localStorage.setItem('svp-borrador',JSON.stringify(D))}catch(e){}clearTimeout(rt);rt=setTimeout(function(){geoBan();if(full)renderAll();else{calc();updSummaries();if(S.tab==='diseno')(LHm()?vDisenoLH:vDiseno)();else renderAll()}},90)}
 
@@ -940,14 +940,14 @@ function dxf(){var o=['0','SECTION','2','ENTITIES'];function capa(l){return Stri
   if(LHm()){var b=D.bloque;R.A.holes.forEach(function(h){line('Taladros',h.x0,h.y0,h.x1,h.y1);circ('Collares',h.x0,h.y0,D.perf.d/2000);text('Etiquetas',h.x1+0.05,h.y1+0.05,0.15,h.id+' '+h.len.toFixed(1)+'m')});
     if(R.Z&&R.Z.hw){var y0=R.Z.y0||0,y1=y0+(R.Z.banco||b.H);line('Veta',R.Z.fw(y0),y0,R.Z.fw(y1),y1);line('Veta',R.Z.hw(y0),y0,R.Z.hw(y1),y1)}}
   else{perfil(D.geom,0,0,'Perfil');R.holes.forEach(function(h){var r=(h.t==='alivio'?D.corte.dAliv:D.malla.d)/2000;circ(h.g,h.x,h.y,Math.max(r,0.01));text('Etiquetas',h.x+0.05,h.y+0.05,0.06,h.id+(h.p?' '+E.numLbl(R.serie,h.p):''))})}
-  text('Titulo',0,-0.4,0.12,'Structiar Voladura Pro - '+(D.nombre||'diseno'));o.push('0','ENDSEC','0','EOF');
+  text('Titulo',0,-0.4,0.12,'Structiar Per&Vol - '+(D.nombre||'diseno'));o.push('0','ENDSEC','0','EOF');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.join('\r\n')],{type:'application/dxf'}));a.download=(LHm()?'Anillo-':'Frente-')+(D.nombre||'diseno').replace(/[^\w\-]+/g,'-').slice(0,40)+'.dxf';document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500);toast('Plano DXF descargado')}
 function dlText(name,txt){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
 function csvLH(){var rows=[['anillo','taladro','angulo_grados','longitud_m','barras','collar_sin_carga_m','carga_m','taco_fondo_m','kg','cebos','conecta','salida_ms']];E.LH.hojaSimba(R,!!R.anillos).forEach(function(x){rows.push(['A'+x.anillo,x.id,x.ang.toFixed(1),x.len.toFixed(2),x.barras||'',x.taco.toFixed(2),x.carg.toFixed(2),(x.tacoInf||0).toFixed(2),x.kg.toFixed(1),x.boost||0,x.conecta?'si':'no',x.ms])});
   dlText('Hoja-Simba-'+(D.nombre||'tajo').replace(/[^\w\-]+/g,'-').slice(0,40)+'.csv','\ufeff'+rows.map(function(r){return r.join(';')}).join('\n'))}
 async function pdfLH(){toast('Preparando el reporte…');var J;try{J=await loadJsPDF()}catch(e){toast('No se pudo cargar el generador de PDF');return}
   if(S.tab!=='diseno'){S.tab='diseno';renderAll()}var png=await svgPng($('#svgS'),1400,true);var doc=new J({unit:'mm',format:'a4'}),W=210,M=14,y=0;
-  function head(){doc.setFillColor(14,34,51);doc.rect(0,0,W,20,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('STRUCTIAR',M,12);doc.setTextColor(53,198,190);doc.text('· Voladura Pro · Barrenación larga',M+30,12);doc.setFontSize(8.5);doc.setTextColor(200,215,222);doc.setFont('helvetica','normal');doc.text(T((S.mina&&S.mina.nombre)||''),W-M,12,{align:'right'});y=28;doc.setTextColor(15,30,43)}
+  function head(){doc.setFillColor(14,34,51);doc.rect(0,0,W,20,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('STRUCTIAR',M,12);doc.setTextColor(53,198,190);doc.text('· Per&Vol · Barrenación larga',M+30,12);doc.setFontSize(8.5);doc.setTextColor(200,215,222);doc.setFont('helvetica','normal');doc.text(T((S.mina&&S.mina.nombre)||''),W-M,12,{align:'right'});y=28;doc.setTextColor(15,30,43)}
   function need(h){if(y+h>280){doc.addPage();head()}}
   function row(cols,ws,b){need(6);var x=M;doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(8.8);cols.forEach(function(c,i){doc.text(T(c).slice(0,Math.floor(ws[i]/1.6)),x,y);x+=ws[i]});y+=5}
   function h2(t){y+=2.5;need(12);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.text(T(t),M,y);y+=1.8;doc.setDrawColor(14,140,134);doc.line(M,y,W-M,y);y+=5}
@@ -957,7 +957,7 @@ async function pdfLH(){toast('Preparando el reporte…');var J;try{J=await loadJ
   h2('Alertas QA/QC');R.alertas.forEach(function(a){var t=(a.nivel==='ok'?'[OK] ':a.nivel==='aviso'?'[AVISO] ':'[REVISAR] ')+a.txt;doc.splitTextToSize(T(t),W-2*M).forEach(function(l){need(5);doc.setFont('helvetica',a.nivel==='ok'?'normal':'bold');doc.setFontSize(8.8);doc.text(l,M,y);y+=4.4})});
   h2('Hoja de perforación y carga');row(['Anillo','Taladro','Ángulo','Long. m','Taco m','Carga m','kg','Salida ms'],[18,20,20,22,20,22,20,22],true);E.LH.hojaSimba(R).forEach(function(x){row(['A'+x.anillo,x.id,f1(x.ang),f2(x.len),f2(x.taco),f2(x.carg),f1(x.kg),f0(x.ms)],[18,20,20,22,20,22,20,22])});
   h2('Costos');R.costo.items.forEach(function(i){row([i[1],f1(i[2])+' '+i[3],f2(i[4]),f2(i[5])+' USD'],[80,35,25,40])});row(['Total del disparo','','',f2(R.costo.total)+' USD'],[80,35,25,40],true);
-  y+=4;y=pdfFirmas(doc,y,M,W,need);pdfPie(doc,M,W,'Estimaciones con métodos públicos (Langefors, Mathews, Clark y Pakalnis, distancia escalada). Calibrar con datos de la mina. Structiar Voladura Pro.',MT.cod);
+  y+=4;y=pdfFirmas(doc,y,M,W,need);pdfPie(doc,M,W,'Estimaciones con métodos públicos (Langefors, Mathews, Clark y Pakalnis, distancia escalada). Calibrar con datos de la mina. Structiar Per&Vol.',MT.cod);
   doc.save('Tajo-'+T(D.nombre||'diseno').replace(/[^\w\-]+/g,'-').slice(0,40)+'.pdf');toast('Reporte descargado')}
 /* Hoja estándar de perforación y voladura (A3 apaisado, 3 hojas): 1) plano acotado, perfil, arranque, carguío por grupo,
    tablas de perforación, barrenos, explosivos y accesorios, indicadores y cajetín; 2) secuencia de iniciación con el número
@@ -989,7 +989,7 @@ async function pdfEstandar(){if(LHm())return pdfLH();toast('Preparando la hoja e
       doc.setFillColor(cc[0],cc[1],cc[2]);doc.setDrawColor(30,30,30);doc.setLineWidth(0.12);doc.circle(X(h.x),Y(h.y),o.r||1.05,'FD');if(o.lbl){var l=o.lbl(h);if(l)tx(l,X(h.x)+(h.x>=R.cx?1.6:-1.6),Y(h.y)-1.4,{s:o.ls||6.6,b:true,a:h.x>=R.cx?'left':'right',c:[20,20,20]})}});
     return {k:k,den:den,X:X,Y:Y,ox:ox,oy:oy}}
   function cajetin(nHoja,titulo,escala){var y=PH-M-24,x=M,w=PW-2*M;doc.setDrawColor(INK[0],INK[1],INK[2]);doc.setLineWidth(0.4);doc.rect(x,y,w,24);
-    doc.setFillColor(14,34,51);doc.rect(x,y,62,24,'F');tx('STRUCTIAR',x+4,y+9,{b:true,s:12,c:[255,255,255]});tx('Voladura Pro',x+4,y+14.5,{s:8.5,c:[53,198,190]});tx((S.mina&&S.mina.nombre)||'',x+4,y+20,{s:7,c:[200,215,222]});
+    doc.setFillColor(14,34,51);doc.rect(x,y,62,24,'F');tx('STRUCTIAR',x+4,y+9,{b:true,s:12,c:[255,255,255]});tx('Per&Vol',x+4,y+14.5,{s:8.5,c:[53,198,190]});tx((S.mina&&S.mina.nombre)||'',x+4,y+20,{s:7,c:[200,215,222]});
     tx('ESTÁNDAR DE PERFORACIÓN Y VOLADURA EN DESARROLLO',x+66,y+5.5,{b:true,s:9});tx(titulo,x+66,y+10.5,{s:8});
     var cols=[['Elaboró',dc.elab],['Revisó',dc.rev],['Aprobó',dc.aprob]],cw=36;cols.forEach(function(cl,i){var cx0=x+66+i*cw;doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.2);doc.rect(cx0,y+13,cw,11);tx(cl[0]+':',cx0+1.5,y+16.2,{s:6.5,c:MUTE});tx(cl[1]||'',cx0+1.5,y+20,{s:7.5,b:true});tx('Firma:',cx0+1.5,y+23,{s:5.8,c:MUTE})});
     var gx=x+66+3*cw+4,cel=[['Estado',estTxt],['Código',MT.cod],['Revisión',MT.rev?String(MT.rev):'sin guardar'],['Fecha',MT.fecha],['Escala',escala||'-'],['Hoja',nHoja+' de 3']],cw2=(x+w-gx)/3;
@@ -1105,12 +1105,12 @@ async function pdfEstandar(){if(LHm())return pdfLH();toast('Preparando la hoja e
   R.alertas.slice().sort(function(a,b){var o={error:0,aviso:1,ok:2};return o[a.nivel]-o[b.nivel]}).forEach(function(a){if(qy>dy2+dh2-3)return;var col=a.nivel==='error'?[190,40,40]:a.nivel==='aviso'?[190,120,20]:[30,130,80],tg=a.nivel==='error'?'REVISAR':a.nivel==='aviso'?'AVISO':'OK';
     tx(tg,qx+2,qy,{b:true,s:6.6,c:col});doc.splitTextToSize(T(a.txt+(a.nivel!=='ok'&&a.acc?' Acción: '+a.acc:'')),qw-22).slice(0,2).forEach(function(l,k){if(qy+k*3.3<=dy2+dh2-2)tx(l,qx+18,qy+k*3.3,{s:6.6})});qy+=a.txt.length+(a.acc||'').length>qw*1.9?7:3.9});
   cajetin(3,'Hoja 3 · Análisis','-');
-  doc.setProperties({title:'Estándar de perforación y voladura '+T(D.nombre||''),creator:'Structiar Voladura Pro'});
+  doc.setProperties({title:'Estándar de perforación y voladura '+T(D.nombre||''),creator:'Structiar Per&Vol'});
   doc.save('Estandar-'+T(D.nombre||'diseno').replace(/[^\w\-]+/g,'-').slice(0,40)+'.pdf');toast('Hoja estándar descargada')}
 async function pdf(){if(LHm())return pdfLH();toast('Preparando el reporte…');var J;try{J=await loadJsPDF()}catch(e){toast('No se pudo cargar el generador de PDF');return}
   if(S.tab!=='diseno'){S.tab='diseno';renderAll()}var png=await svgPng($('#svgS'),1400,true);
   var doc=new J({unit:'mm',format:'a4'}),W=210,M=14,y=0;
-  function head(){doc.setFillColor(14,34,51);doc.rect(0,0,W,20,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('STRUCTIAR',M,12);doc.setTextColor(53,198,190);doc.text('· Voladura Pro',M+30,12);doc.setFontSize(8.5);doc.setTextColor(200,215,222);doc.setFont('helvetica','normal');doc.text(T((S.mina&&S.mina.nombre)||''),W-M,12,{align:'right'});y=28;doc.setTextColor(15,30,43)}
+  function head(){doc.setFillColor(14,34,51);doc.rect(0,0,W,20,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('STRUCTIAR',M,12);doc.setTextColor(53,198,190);doc.text('· Per&Vol',M+30,12);doc.setFontSize(8.5);doc.setTextColor(200,215,222);doc.setFont('helvetica','normal');doc.text(T((S.mina&&S.mina.nombre)||''),W-M,12,{align:'right'});y=28;doc.setTextColor(15,30,43)}
   function need(h){if(y+h>280){doc.addPage();head()}}
   function row(cols,ws,b){need(6);var x=M;doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(8.8);cols.forEach(function(c,i){doc.text(T(c).slice(0,Math.floor(ws[i]/1.6)),x,y);x+=ws[i]});y+=5}
   function h2(t){y+=2.5;need(12);doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.text(T(t),M,y);y+=1.8;doc.setDrawColor(14,140,134);doc.line(M,y,W-M,y);y+=5}
@@ -1129,7 +1129,7 @@ async function pdf(){if(LHm())return pdfLH();toast('Preparando el reporte…');v
   h2('Carguío por barreno');var wb=[16,36,20,20,16,22,24,22];row(['N.','Grupo','x m','y m','Detonador','Salida ms','Columna m','kg'],wb,true);
   R.holes.forEach(function(h){row([h.id,h.g||h.t,f2(h.x),f2(h.y),h.p?E.numLbl(R.serie,h.p):'-',h.ms==null?'-':f0(h.ms),h.t==='alivio'?'vacío':f2(h.col||0),h.t==='alivio'?'-':f2(h.kg||0)],wb)});
   y+=4;y=pdfFirmas(doc,y,M,W,need);
-  pdfPie(doc,M,W,'Estimaciones de ingeniería con métodos públicos (Holmberg, Langefors, Holmberg-Persson, Kuz-Ram). Calibrar con datos de la mina. Structiar Voladura Pro.',MT.cod);
+  pdfPie(doc,M,W,'Estimaciones de ingeniería con métodos públicos (Holmberg, Langefors, Holmberg-Persson, Kuz-Ram). Calibrar con datos de la mina. Structiar Per&Vol.',MT.cod);
   var name='Voladura-'+T(D.nombre||'diseno').replace(/[^\w\-]+/g,'-').slice(0,40)+'.pdf';doc.save(name);toast('Reporte descargado')}
 function csv(){if(LHm())return csvLH();var rows=[['id','tipo','grupo','x_m','y_m','periodo','salida_ms','kg','columna_m','cara_libre']];R.holes.forEach(function(h){rows.push([h.id,h.t,h.g,h.x.toFixed(3),h.y.toFixed(3),h.p||'',h.ms==null?'':h.ms,(h.kg||0).toFixed(2),(h.col||0).toFixed(2),h.libre===false?'no':'si'])});
   var txt='﻿'+rows.map(function(r){return r.map(function(c){c=String(c);if(/^[=+\-@]/.test(c)&&!/^-?\d/.test(c))c="'"+c;return /[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(';')}).join('\n');

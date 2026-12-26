@@ -1,4 +1,4 @@
-# Modelo de bloques → estaciones de veta (Voladura Pro)
+# Modelo de bloques → estaciones de veta (Per&Vol)
 
 Convierte el modelo de bloques de la mina en las **estaciones de veta** del tajo: ancho, buzamiento, desplazamiento
 y ley cada pocos metros a lo largo del rumbo. En Pro (barrenación larga → paso 1 → *Veta variable a lo largo del tajo*)

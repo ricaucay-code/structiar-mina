@@ -1,4 +1,4 @@
-/* Structiar Voladura Pro · motor de cálculo (desarrollo de labores subterráneas)
+/* Structiar Per&Vol · motor de cálculo (desarrollo de labores subterráneas)
    Métodos públicos: Holmberg (corte paralelo y avance), Langefors (burden), Holmberg–Persson (daño),
    Kuz-Ram (fragmentación), ley de distancia escalada (vibración). Unidades SI: m, mm, kg, s. */
 (function(root){'use strict';

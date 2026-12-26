@@ -1,4 +1,4 @@
-/* Structiar Voladura Pro · fase 3 (implementación propia)
+/* Structiar Per&Vol · fase 3 (implementación propia)
    1) Mapa de PPV en la sección: suma por elementos de carga (Holmberg–Persson), indicador relativo hasta calibrar.
    2) Esquemas de iniciación: pirotécnico, híbrido (electrónico en cuele y contorno) y electrónico total,
       con Monte Carlo de la dispersión de cada detonador.

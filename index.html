@@ -1,9 +1,9 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin"><script src="app/marco.js?v=20261223s"></script><title>Structiar Mina · Gestión de mina para pequeña y mediana minería</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Structiar Mina: control de intervalo corto, planificación Kanban y perforación y voladura para pequeña y mediana minería subterránea. Prueba gratis de 30 días para las primeras 10 minas.">
+<meta name="description" content="Structiar Mina: planificación, gestión y trazabilidad, perforación y voladura y ventilación para pequeña y mediana minería subterránea. Prueba gratis de 30 días para las primeras 10 minas.">
 <link rel="icon" href="app/icons/favicon.png"><link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png"><meta name="theme-color" content="#0E2233">
-<meta property="og:title" content="Structiar Mina · Gestión de mina"><meta property="og:description" content="Control de turno, plan y voladura para pequeña y mediana minería. Prueba gratis de 30 días para las primeras 10 minas."><meta property="og:image" content="https://ricaucay-code.github.io/structiar-mina/img/og.jpg"><meta property="og:url" content="https://ricaucay-code.github.io/structiar-mina/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="Structiar Mina · Gestión de mina"><meta property="og:description" content="Planificación, gestión, perforación y voladura y ventilación para pequeña y mediana minería. Prueba gratis de 30 días para las primeras 10 minas."><meta property="og:image" content="https://ricaucay-code.github.io/structiar-mina/img/og.jpg"><meta property="og:url" content="https://ricaucay-code.github.io/structiar-mina/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
@@ -113,7 +113,9 @@ section{padding:64px 0}
 .conv svg{flex:none;color:var(--teal);margin-top:2px}
 
 /* pro */
-.vent img{display:block;width:100%;height:auto;margin-top:24px;border-radius:12px;border:1px solid var(--line)}.vent .vent-nota{margin:12px 0 0;font-size:14px;color:var(--muted)}.vent .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.mods4{display:grid;gap:18px;margin-top:28px}@media (min-width:760px){.mods4{grid-template-columns:1fr 1fr}}
+.mod{padding:0;overflow:hidden;display:flex;flex-direction:column}.mod img{display:block;width:100%;height:auto;border-bottom:1px solid var(--line)}.mod-t{padding:22px 24px 24px;display:flex;flex-direction:column;flex:1}.mod h3{font-size:27px}.mod p{color:var(--ink-2)}
+.mod ul{margin:0 0 18px;padding:0;list-style:none;color:var(--ink-2)}.mod li{padding:8px 0 8px 22px;border-top:1px solid var(--line);position:relative}.mod li::before{content:"";position:absolute;left:2px;top:19px;width:10px;height:2px;background:var(--teal)}.mod-a{margin-top:auto;font-weight:600;padding:6px 0}.mods-n{margin:16px 0 0;font-size:14px;color:var(--ink-2);max-width:85ch}
 .pro{background:var(--navy);color:var(--on-navy)}
 .pro .lede{color:var(--on-navy-2)}
 .pro .eyebrow{color:var(--teal)}
@@ -223,15 +225,15 @@ footer a{color:var(--on-navy)}
   <div class="wrap">
     <div>
       <span class="eyebrow">Gestión de mina subterránea · Minería 4.0</span>
-      <h1>Tu turno, tus frentes y tus disparos. <em>En un solo lugar, al minuto.</em></h1>
-      <p class="lede">Structiar Mina junta tres herramientas que hoy viven en cuadernos y chats: control de intervalo corto, planificación de tareas por frente y registro de perforación y voladura. Supervisores, perforistas y gerencia ven los mismos datos, aunque no haya señal en interior mina.</p>
+      <h1>Planifica, controla y mejora tu mina. <em>Todo en un solo lugar.</em></h1>
+      <p class="lede">Structiar Mina une la planificación, la gestión y trazabilidad del turno, la perforación y voladura y la ventilación. Supervisores, perforistas y gerencia trabajan con los mismos datos, y el registro del turno sigue aunque no haya señal en interior mina.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="app/">
           Empieza tu prueba de 30 días
         </a>
-        <a class="btn btn-ghost" href="app/pro/">Probar Voladura Pro sin cuenta</a>
+        <a class="btn btn-ghost" href="#modulos">Ver los cuatro módulos</a>
       </div>
-      <p class="fine">Sin tarjeta. Creas tu cuenta en un minuto. Lanzamiento: las primeras 10 minas tienen 30 días con todo, Pro incluido. La demo de diseño de perforación y voladura abre al instante, sin registrarte.</p>
+      <p class="fine">Sin tarjeta. Creas tu cuenta en un minuto. Lanzamiento: las primeras 10 minas tienen 30 días con todo incluido. Las demos de Per&amp;Vol y Ventilación abren sin registrarte.</p>
     </div>
     <div class="panel" role="img" aria-label="Ejemplo ilustrativo de la vista de control de turno: plan contra real por intervalo y minutos perdidos por causa">
       <div class="panel-h"><span>Turno · plan vs real</span><span class="live">En vivo</span></div>
@@ -269,31 +271,47 @@ footer a{color:var(--on-navy)}
   </div>
 </section>
 
-<section class="tools" id="herramientas">
+<section class="tools" id="modulos">
   <div class="wrap">
-    <span class="eyebrow">Tres herramientas, un solo sistema</span>
-    <h2>Lo que pasa en el turno, lo que toca hacer y lo que se disparó.</h2>
-    <p class="lede">Cada herramienta sirve sola. Juntas te dan la película completa de la mina.</p>
-    <div class="grid3">
-      <article class="card tool">
-        <span class="num">01</span><span class="tag">Control SIC</span>
-        <h3>Control operativo de intervalo corto</h3>
-        <p>Short interval control aplicado a tu mina: compara plan y real del turno por intervalos y actúa antes de que termine la guardia.</p>
-        <ul><li>Plan vs real del turno por intervalo</li><li>Minutos perdidos por causa, con Pareto</li><li>Disponibilidad de equipos</li></ul>
+    <span class="eyebrow">Cuatro módulos, una sola mina</span>
+    <h2>Del plan del mes al disparo y al aire que lo hace posible.</h2>
+    <p class="lede">Los frentes son los mismos en la planificación, el turno y el disparo. Cada módulo sirve solo; juntos te muestran la mina completa.</p>
+    <div class="mods4">
+      <article class="card mod">
+        <img src="img/m-plan.jpg" width="1200" height="750" loading="lazy" alt="Plan del mes por frente con meta, avance real y cierre esperado">
+        <div class="mod-t"><span class="tag">1 · Planificación</span>
+        <h3>El plan del mes, por frente</h3>
+        <p>Fijas la meta de metros y el sistema calcula el ritmo necesario y el cierre esperado.</p>
+        <ul><li>Meta, avance real y cierre esperado</li><li>Programa semanal y su cumplimiento</li><li>Tareas por frente en un tablero común</li></ul>
+        <a class="mod-a" href="app/">Abrir la app</a></div>
       </article>
-      <article class="card tool">
-        <span class="num">02</span><span class="tag">Plan Kanban</span>
-        <h3>Planificación de tareas y procesos por frente</h3>
-        <p>Un tablero por frente con lo pendiente, lo que está en marcha y lo cerrado. El jefe de guardia asigna y el equipo actualiza.</p>
-        <ul><li>Tareas y procesos por frente</li><li>Estado visible para todos</li><li>Lo que se queda, pasa al siguiente turno</li></ul>
+      <article class="card mod">
+        <img src="img/m-gestion.jpg" width="1200" height="750" loading="lazy" alt="Tablero del turno con avance, extracción, disparos y alertas">
+        <div class="mod-t"><span class="tag">2 · Gestión y trazabilidad</span>
+        <h3>El turno, con nombre y hora</h3>
+        <p>Comparas plan y real por intervalos y corriges antes de que termine la guardia.</p>
+        <ul><li>Minutos perdidos por causa y equipos disponibles</li><li>Cada registro guarda quién lo hizo y cuándo</li><li>Parte de turno en PDF y datos en Excel (CSV)</li></ul>
+        <a class="mod-a" href="app/">Abrir la app</a></div>
       </article>
-      <article class="card tool">
-        <span class="num">03</span><span class="tag">Voladura</span>
+      <article class="card mod">
+        <img src="img/m-pervol.jpg" width="1200" height="750" loading="lazy" alt="Diseño de malla de perforación con indicadores del disparo">
+        <div class="mod-t"><span class="tag">3 · Per&amp;Vol</span>
         <h3>Perforación y voladura</h3>
-        <p>Registra un disparo en un minuto desde el frente. El sistema calcula los indicadores por ti.</p>
-        <ul><li>Eficiencia del disparo</li><li>Volumen y toneladas</li><li>Factor de carga</li></ul>
+        <p>Diseñas la malla, registras el disparo en un minuto y compruebas si cumplió.</p>
+        <ul><li>Malla para galerías, rampas y taladros largos</li><li>Eficiencia, volumen, toneladas y factor de carga</li><li>Informe QAQC de ocho criterios</li></ul>
+        <a class="mod-a" href="app/pro/">Probar Per&amp;Vol sin cuenta</a></div>
+      </article>
+      <article class="card mod" id="ventilacion">
+        <img src="img/m-ventilacion.jpg" width="1200" height="750" loading="lazy" alt="Modelo 3D de una mina con su red de ventilación">
+        <div class="mod-t"><span class="tag">4 · Ventilación (beta)</span>
+        <h3>El aire que cada labor necesita</h3>
+        <p>Calculas el requerimiento, simulas la red en 3D y la comparas con tus mediciones.</p>
+        <ul><li>Labores importadas desde un DXF</li><li>Ventiladores, puertas, gases y humo</li><li>Aire necesario según avanza la mina</li></ul>
+        <a class="mod-a" href="app/vent/">Recorrer la mina en 3D sin cuenta</a></div>
       </article>
     </div>
+    <p class="mods-n">Pantallas con datos de ejemplo. La mina de Ventilación usa datos públicos de Lisheen, Irlanda; sus equipos, personas y mediciones son supuestos. Este módulo es gratis mientras dure la beta y apoya el diseño, no lo reemplaza: un ingeniero responsable revisa los resultados y el ingreso se autoriza midiendo en la mina.</p>
+    <p class="mods-n"><a href="Structiar_Mina_brochure.pdf" target="_blank" rel="noopener">Ver el brochure de la plataforma (PDF)</a></p>
     <div class="conv">
       <div><svg width="22" height="22" aria-hidden="true"><use href="#ok"/></svg><span><strong>Multiusuario en tiempo real.</strong> Supervisores, perforistas y gerencia trabajan sobre los mismos datos.</span></div>
       <div><svg width="22" height="22" aria-hidden="true"><use href="#ok"/></svg><span><strong>Funciona sin señal.</strong> Registras en interior mina y se envía solo al volver la conexión.</span></div>
@@ -305,7 +323,7 @@ footer a{color:var(--on-navy)}
 
 <section class="pro" id="pro">
   <div class="wrap">
-    <span class="eyebrow">Módulo Pro · Perforación y voladura</span>
+    <span class="eyebrow">Per&amp;Vol a fondo</span>
     <h2>Diseña la malla, dispara y demuestra que se hizo bien.</h2>
     <p class="lede">Para minas y contratistas que quieren pasar del registro al control técnico del disparo.</p>
     <div class="pro-grid">
@@ -327,18 +345,6 @@ footer a{color:var(--on-navy)}
         <div class="exp"><span>Exporta a PDF</span><span>Exporta a CSV</span></div>
       </div>
     </div>
-  </div>
-</section>
-
-<section class="vent" id="ventilacion">
-  <div class="wrap">
-    <span class="eyebrow">Nuevo · Ventilación en beta abierta</span>
-    <h2>Diseña la ventilación de tu mina y contrólala cada día.</h2>
-    <p class="lede">Importa tus labores desde un DXF, calcula el aire que necesitan y simula ventiladores y gases en 3D, con la mina tal como estaba en cada fecha.</p>
-    <a href="app/vent/"><img src="img/ventilacion.jpg" width="1600" height="1000" loading="lazy" alt="Modelo 3D de una mina con galerías, relleno, red de ventilación y línea de tiempo"></a>
-    <p class="vent-nota">Mina de ejemplo con datos públicos de Lisheen, Irlanda. Equipos, personas y mediciones son supuestos.</p>
-    <div class="cta-row"><a class="btn btn-primary" href="app/vent/">Recorrer la mina en 3D, sin cuenta</a><a class="btn btn-ghost" href="Structiar_Mina_brochure.pdf" target="_blank" rel="noopener">Ver el brochure (PDF)</a></div>
-    <p class="vent-nota">Gratis mientras dure la beta. Apoya el diseño, no lo reemplaza: un ingeniero responsable revisa los resultados y el ingreso se autoriza midiendo en la mina.</p>
   </div>
 </section>
 
@@ -373,7 +379,7 @@ footer a{color:var(--on-navy)}
     <div class="steps">
       <div class="step"><b>1</b><h3>Creas tu cuenta</h3><p>Correo y contraseña. Sin tarjeta. Funciona en el navegador y se puede instalar en el celular.</p></div>
       <div class="step"><b>2</b><h3>Creas tu mina e invitas a tu equipo</h3><p>Tu espacio privado arranca limpio. Tu equipo entra con un código de tu mina.</p></div>
-      <div class="step"><b>3</b><h3>30 días con todo</h3><p>Control SIC, Kanban, turno, equipos y voladura. Incluye el módulo Pro (diseño de malla y QAQC). Oferta para las primeras 10 minas.</p></div>
+      <div class="step"><b>3</b><h3>30 días con todo</h3><p>Los cuatro módulos. Incluye el diseño de malla y el QAQC de Per&amp;Vol. Oferta para las primeras 10 minas.</p></div>
       <div class="step"><b>4</b><h3>Eliges plan y pagas por PayPal</h3><p>Al terminar decides: Básico o Pro. El pago es mensual por PayPal.</p></div>
     </div>
     <div class="cta-row">
@@ -386,7 +392,7 @@ footer a{color:var(--on-navy)}
   <div class="wrap">
     <span class="eyebrow">Precios</span>
     <h2>Un precio por mina. Sin sorpresas.</h2>
-    <p class="lede">Usuarios ilimitados en cada mina. Pagas mes a mes y cancelas cuando quieras.</p>
+    <p class="lede">Ventilación es gratis mientras dure la beta. Usuarios ilimitados en cada mina. Pagas mes a mes y cancelas cuando quieras.</p>
     <div class="plans">
       <div class="plan">
         <h3>Plan Básico</h3>
@@ -402,10 +408,10 @@ footer a{color:var(--on-navy)}
         <a class="btn btn-ghost" href="https://www.paypal.com/ncp/payment/L5LX6U2R3ABVC" target="_blank" rel="noopener">Pagar Básico con PayPal</a>
       </div>
       <div class="plan hl">
-        <span class="pill">Recomendado para voladura</span>
+        <span class="pill">Con diseño y QAQC</span>
         <h3>Plan Pro</h3>
         <div class="price">USD 99 <small>/ mes por mina</small></div>
-        <p class="sub">Todo el Básico + USD 70/mes por el módulo Pro.</p>
+        <p class="sub">Todo el Básico + USD 70/mes por el diseño y el QAQC de Per&amp;Vol.</p>
         <ul>
           <li>Todo lo del Plan Básico</li>
           <li>Motor de cálculo de malla (Holmberg, burden, contorno por clase de roca)</li>
@@ -416,7 +422,7 @@ footer a{color:var(--on-navy)}
         <a class="btn btn-primary" href="https://www.paypal.com/ncp/payment/PMLENB2CS2SC2" target="_blank" rel="noopener">Pagar Pro con PayPal</a>
       </div>
     </div>
-    <p class="price-note">¿Primero quieres probar? Las primeras 10 minas tienen 30 días de prueba con el módulo Pro incluido. <a href="app/">Crea tu cuenta</a> o, si ya tienes acceso, <a href="app/">entra a la app</a>.</p>
+    <p class="price-note">¿Primero quieres probar? Las primeras 10 minas tienen 30 días de prueba con todo incluido. <a href="app/">Crea tu cuenta</a> o, si ya tienes acceso, <a href="app/">entra a la app</a>.</p>
   </div>
 </section>
 

@@ -26,7 +26,7 @@ function evaluar(g,fr){g=g||{};fr=fr||{};var Q=qBarton(g),rmrMed=n(g.rmr),q=Q?Q.
   if(B>span)r.alertas.push('El ancho de '+B.toFixed(1)+' m supera el claro máximo sin sostener ('+span.toFixed(1)+' m): necesita sostenimiento sistemático.');
   /* en tajos las cajas se evalúan con Mathews (N′ y radio hidráulico) en Barrenación larga, no con el claro de Barton */
   if(g.perm!=='temp'&&Hh>0&&span<Hh)r.alertas.push('La altura de los hastiales ('+Hh.toFixed(1)+' m) supera el claro estable: revisa su sostenimiento.');
-  if(g.perm==='temp'&&Np!=null)r.alertas.push('Tajo: la estabilidad de las cajas y la dilución se calculan con N′ = '+Np.toFixed(1)+' en Voladura Pro · Barrenación larga.');
+  if(g.perm==='temp'&&Np!=null)r.alertas.push('Tajo: la estabilidad de las cajas y la dilución se calculan con N′ = '+Np.toFixed(1)+' en Per&Vol · Barrenación larga.');
   return r}
 var API={evaluar:evaluar,qBarton:qBarton,rmrDeQ:rmrDeQ,qDeRmr:qDeRmr,clase:clase,claseNombre:claseNombre};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else{root.SVE=root.SVE||{};root.SVE.GM=API}

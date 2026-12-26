@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Modelo de bloques -> estaciones de veta para Structiar Voladura Pro (barrenación larga).
+"""Modelo de bloques -> estaciones de veta para Structiar Per&Vol (barrenación larga).
 
 Lee un modelo de bloques regular en CSV (centroides) u OMF v1 (Open Mining Format: Leapfrog, Vulcan, Datamine...),
 recorta el tajo definido por su galería inferior (punto de inicio, azimut del rumbo, largo, cota del piso

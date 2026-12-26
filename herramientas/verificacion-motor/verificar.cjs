@@ -1,4 +1,4 @@
-/* Verificación independiente del motor de cálculo de Structiar Voladura Pro.
+/* Verificación independiente del motor de cálculo de Structiar Per&Vol.
    Cada fórmula se reprograma aquí desde su fuente (sin usar el código del motor) y se compara con lo que entrega el motor.
    Uso: node herramientas/verificacion-motor/verificar.cjs [--json salida.json]
    Fuentes: López Jimeno et al., Manual de perforación y voladura de rocas (Holmberg 1982; Langefors y Kihlström 1963);
@@ -115,7 +115,7 @@ for(let i=0;i<120;i++){const d=L.defaultsLH();d.veta.w=+U(1,12).toFixed(1);d.vet
   const an=R.A,carg=an.holes.filter(h=>h.kg>0),K=an.kg/(R.Z.area*R.d.perf.B),Q=an.kg/carg.length;if(carg.length&&!(+(R.d.frag||{}).A>0))cmp('X50 anillo',R.frag.X50,ref.x50(R.frag.A,K,Q,R.prod.rws||100),1e-9)}
 
 /* ---------- resumen ---------- */
-let tc=0,to=0;console.log('\nVerificación independiente del motor · Structiar Voladura Pro\n');
+let tc=0,to=0;console.log('\nVerificación independiente del motor · Structiar Per&Vol\n');
 R_.grupos.forEach(x=>{tc+=x.casos;to+=x.ok;console.log((x.fallas.length?'✗':'✓')+' '+x.nombre+' — '+x.ok+'/'+x.casos+(x.maxErr?'  (error relativo máx. '+x.maxErr.toExponential(1)+')':''));
   x.fallas.slice(0,4).forEach(f=>console.log('    · '+f.desc+'  '+JSON.stringify(f.info!==undefined?f.info:{motor:f.motor,ref:f.ref})))});
 console.log('\nTotal: '+to+' de '+tc+' comprobaciones correctas');R_.total={casos:tc,ok:to,fecha:new Date().toISOString().slice(0,10)};

@@ -1,6 +1,6 @@
 # Verificación independiente del motor de cálculo
 
-`verificar.cjs` vuelve a programar desde la bibliografía cada fórmula que usa Structiar Voladura Pro. No reutiliza el código del motor. Después compara su resultado con lo que entrega el motor en miles de casos al azar y en barridos sistemáticos.
+`verificar.cjs` vuelve a programar desde la bibliografía cada fórmula que usa Structiar Per&Vol. No reutiliza el código del motor. Después compara su resultado con lo que entrega el motor en miles de casos al azar y en barridos sistemáticos.
 
 ```
 node herramientas/verificacion-motor/verificar.cjs              # resumen en consola

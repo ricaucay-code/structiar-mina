@@ -188,7 +188,7 @@ async function init(){
   if(!s){var raw=cget('sb-'+REF+'-auth-token');if(raw&&raw.user&&cget('sm-ctx-'+raw.user.id))s={user:raw.user}}
   if(s){uid=s.user.id;email=s.user.email||'';afterAuth()}else{renderAuth();show(true)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-/* diseños de Voladura Pro (colección «disenos»): la app y Pro leen y guardan el MISMO diseño por frente */
+/* diseños de Per&Vol (colección «disenos»): la app y Pro leen y guardan el MISMO diseño por frente */
 window.__disLoad=async function(){if(!sb||!window.__mina)return null;var r=await sb.from('docs').select('id,data').eq('mina_id',window.__mina.id).eq('coll','disenos').limit(500);if(r.error)throw r.error;var o={};(r.data||[]).forEach(function(x){o[x.id]=Object.assign({},x.data,{id:x.id})});return o};
 window.__disSave=async function(id,doc){if(!sb||!window.__mina)throw {message:'sin mina'};var r=await sb.from('docs').upsert({mina_id:window.__mina.id,coll:'disenos',id:id,data:doc});if(r.error)throw r.error;return true};
 window.__uid=function(){return uid};

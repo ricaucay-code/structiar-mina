@@ -1,4 +1,4 @@
-/* Structiar Voladura Pro · onda elemental (signature hole)
+/* Structiar Per&Vol · onda elemental (signature hole)
    Superposición lineal de la señal de un taladro para predecir la vibración de una secuencia
    y elegir el retardo que evita la interferencia constructiva. Método público (superposición
    lineal de señales, p. ej. Anderson; Blair), implementación propia de Structiar.
