@@ -2111,4 +2111,8 @@ window.addEventListener('hashchange',fromHash);
 ui.view=((location.hash||'').replace('#',''))||'control';
 render(false);boot();
 setInterval(function(){schedule()},60000);
+/* ordenador: los módulos con los números, en el orden del menú */
+if(window.ESC){var irA=function(i){return function(){if(!$('#auth').hidden)return;var a=document.querySelectorAll('#sNav a')[i];if(a)a.click()}};
+  window.ESC.inicia({id:'app',atajos:Array.prototype.slice.call(document.querySelectorAll('#sNav a'),0,9).map(function(a,i){return [String(i+1),a.textContent.trim(),irA(i)]}).concat([['f','Pantalla completa, útil para la pantalla de la sala',function(){window.ESC.completa()}]])});
+  $('#bAtajos').addEventListener('click',function(){window.ESC.ayuda()})}
 })();

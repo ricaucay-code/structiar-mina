@@ -151,12 +151,15 @@ main{padding-block:20px 12px;max-width:1240px;margin:0 auto}
   aside.side .foot{margin-top:auto;display:grid;gap:8px;font-size:12.5px;color:var(--band-mute)}
   main{padding-block:28px 40px}
 }
+/* ordenador: el tablero usa todo el ancho de la pantalla */
+@media (min-width:1400px){main,main.wrap{max-width:2100px;padding-inline:clamp(24px,2.2vw,44px)}main .vhead p{max-width:110ch}#cFocos .alerts,#planMes .alerts{grid-template-columns:repeat(auto-fit,minmax(420px,1fr));align-items:stretch}}
+.completa aside.side{display:none!important}.completa .app{grid-template-columns:minmax(0,1fr)!important}
 .who{display:flex;align-items:center;gap:8px;color:var(--band-ink);font-size:13px}
 .who img{width:26px;height:26px;border-radius:50%}
 .sync{display:flex;align-items:center;gap:7px}
 .sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--band-mute);flex:none}
 .sync.live::before{background:#3DD68C;box-shadow:0 0 0 3px rgba(61,214,140,.18)}
-.sync.off::before{background:#E3A63B}.netbar{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:10px 14px;border-radius:var(--r);background:rgba(227,166,59,.14);border:1px solid rgba(227,166,59,.5);font-size:14px;line-height:1.35}.netbar::before{content:"";width:10px;height:10px;border-radius:50%;background:#E3A63B;flex:none}.netbar.send::before{background:var(--accent)}.netbar b{font-weight:600}.netbar[hidden]{display:none}
+.sync.off::before{background:#E3A63B}.netbar[hidden]{display:none!important}.netbar{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:10px 14px;border-radius:var(--r);background:rgba(227,166,59,.14);border:1px solid rgba(227,166,59,.5);font-size:14px;line-height:1.35}.netbar::before{content:"";width:10px;height:10px;border-radius:50%;background:#E3A63B;flex:none}.netbar.send::before{background:var(--accent)}.netbar b{font-weight:600}
 
 /* ---- piezas ---- */
 section.view[hidden]{display:none!important}
@@ -361,7 +364,7 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
     <div class="logo"><img src="icons/icon-192.png" alt="" width="36" height="36" style="float:left;margin:-4px 10px 0 0;border-radius:8px">STRUCT<b>IAR</b><small>Gestión de mina</small></div>
     <div class="mina" id="sMina"></div>
     <nav id="sNav"></nav>
-    <div class="foot"><button type="button" class="fbk" data-fx="fbOpen">Danos tu opinión</button><div class="who" id="sWho"></div><div class="sync" id="sSync"></div></div>
+    <div class="foot"><button type="button" class="fbk solo-pc" id="bAtajos">Atajos de teclado</button><button type="button" class="fbk" data-fx="fbOpen">Danos tu opinión</button><div class="who" id="sWho"></div><div class="sync" id="sSync"></div></div>
   </aside>
   <div>
     <header class="mband"><div class="wrap"><div class="logo">STRUCT<b>IAR</b><small id="mMina">Gestión de mina</small></div><span class="chip" id="mChip"></span><button type="button" class="fbk" data-fx="fbOpen" aria-label="Danos tu opinión">Opinión</button></div></header>
@@ -573,8 +576,8 @@ details.calc pre{white-space:pre-wrap;font:12px/1.65 var(--f-mono);background:va
   <div class="card" id="authCard"></div>
 </div></div>
 <script src="normas.js?v=20261222b"></script><script src="focos.js?v=20261222d"></script><script src="plan.js?v=20261223a"></script><script src="pro/engine.js?v=20261223c"></script><script src="pro/engine-calib.js?v=20261212f"></script><script src="pro/engine-opt.js?v=20261212f"></script><script src="pro/engine-ciclo.js?v=20261223b"></script><script src="pro/engine-geomec.js?v=20261212f"></script><script src="pro/engine-seq.js?v=20261222g"></script><script src="vendor/supabase-2.121.0.js"></script>
-<script src="sesion.js?v=20261225n"></script>
+<script src="sesion.js?v=20261225n"></script><script src="escritorio.js?v=20261225a"></script>
 
-<script src="app.js?v=20261223t"></script>
+<script src="app.js?v=20261225a"></script>
 <script src="update.js?v=20261207a"></script>
 </body></html>

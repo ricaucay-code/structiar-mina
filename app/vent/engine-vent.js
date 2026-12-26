@@ -86,6 +86,8 @@ function resolver(net,op){op=op||{};var N=net.nodos||[],B=(net.ramas||[]).filter
   var sueltas=[];if(isla.length){var mala=br.filter(function(r){return (r.fijo||r.f)&&(!vis[r.a]||!vis[r.z])})[0];
     if(mala)return {ok:false,err:['El ventilador «'+(mala.b.n||mala.b.id)+'» no tiene retorno a superficie. Conecta el tramo o cambia el ventilador a curva.']};
     br=br.filter(function(r){if(vis[r.a])return true;sueltas.push(r);return false});usado=N.map(function(n,k){return usado[k]&&vis[k]});if(!br.length)return {ok:false,err:['Ningún tramo llega a superficie']}}
+  /* anillos y fondos de saco unidos al resto por un solo punto: sin ventilador ni otra temperatura no circula aire; llevan cero y no entran al sistema */
+  var quietas=br.some(function(r){return r.fijo})?[]:br.some(function(r){return r.f||Math.abs(r.rho-rhoE)>1e-12})?colgadas(br,N):br.slice();if(quietas.length){var qt=new Set(quietas);br=br.filter(function(r){return !qt.has(r)});usado=N.map(function(){return false});br.forEach(function(r){usado[r.a]=usado[r.z]=true})}
   var lib=[],col={};N.forEach(function(n,k){if(!n.sup&&usado[k]){col[k]=lib.length;lib.push(k)}});
   var H=N.map(function(){return 0}),L=br.filter(function(r){return !r.fijo});L.forEach(function(r,k){r.q=(k%2?1:1.1)});
   var it=0,conv=false,m=lib.length;
@@ -101,15 +103,26 @@ function resolver(net,op){op=op||{};var N=net.nodos||[],B=(net.ramas||[]).filter
     rel=1;if(it>0){var fi=function(u){var s=0;L.forEach(function(r){var x=u*r.dq,q=r.q,z=q+x,K=r.R+(r.f&&!r.f.seg?r.f.p0/(r.f.qm*r.f.qm):0),dg=q>=0&&z>=0?(2*q+x)*x:q<=0&&z<=0?-(2*q+x)*x:z*Math.abs(z)-q*Math.abs(q);s+=(K*dg+(r.f&&r.f.seg?pVent(r.f,q)-pVent(r.f,z):0)-r.D*r.dq)*r.dq});return s};if(fi(1)>0){var lo=0,hi=1;for(i=0;i<30;i++){rel=(lo+hi)/2;if(fi(rel)>0)hi=rel;else lo=rel}}}
     L.forEach(function(r){r.q+=rel*r.dq});if(dm<1e-7*Math.max(1,qm)){conv=true;break}}
   if(!conv)return {ok:false,err:['El cálculo no convergió: revisa resistencias y ventiladores'],it:it};
+  /* donde no circula aire la presión sale directa: la del punto de unión más el tiro y la presión a caudal cero */
+  if(quietas.length){var hv=N.map(function(n,k){return !!n.sup||usado[k]}),qa=N.map(function(){return []});quietas.forEach(function(r){qa[r.a].push([r,1]);qa[r.z].push([r,-1])});var co=[];hv.forEach(function(v,k){if(v&&qa[k].length)co.push(k)});while(co.length){var u=co.pop();qa[u].forEach(function(e){var r=e[0],w=e[1]>0?r.z:r.a;if(hv[w])return;hv[w]=true;H[w]=H[u]+e[1]*(r.nat+(r.f?pVent(r.f,0):0));co.push(w)})}}
   var out={ok:true,it:it+1,ramas:{},nodos:{},err:[],entra:0,sale:0};
   br.forEach(function(r){var dp=r.R*r.q*Math.abs(r.q),A=area(r.b),pf=r.f?pVent(r.f,r.q):r.fijo?dp-r.nat-(H[r.a]-H[r.z]):0;
     out.ramas[r.b.id]={q:r.q,qmin:r.q*LMIN,v:A>0?Math.abs(r.q)/A*LMIN:0,R:r.R,dp:dp,nat:r.nat,A:A,fan:pf,rho:r.rho};
     var sa=N[r.a].sup,sb=N[r.z].sup;if(sa&&!sb){if(r.q>=0)out.entra+=r.q;else out.sale-=r.q}else if(sb&&!sa){if(r.q>=0)out.sale+=r.q;else out.entra-=r.q}});
+  quietas.forEach(function(r){out.ramas[r.b.id]={q:0,qmin:0,v:0,R:r.R,dp:0,nat:r.nat,A:area(r.b),fan:r.f?pVent(r.f,0):0,rho:r.rho}});
   sueltas.forEach(function(r){out.ramas[r.b.id]={q:0,qmin:0,v:0,R:r.R,dp:0,nat:0,A:area(r.b),fan:0,rho:r.rho,suelta:true}});out.sueltas=sueltas.length;
   N.forEach(function(n,k){out.nodos[n.id]={h:H[k]}});
   /* residuo de masa y energía, para mostrar que la solución cierra */
   var res=N.map(function(){return 0});br.forEach(function(r){res[r.a]-=r.q;res[r.z]+=r.q});out.resQ=N.reduce(function(s,n,k){return n.sup?s:Math.max(s,Math.abs(res[k]))},0);
   out.resP=L.reduce(function(s,r){return Math.max(s,Math.abs(H[r.a]-H[r.z]+r.nat+(r.f?pVent(r.f,r.q):0)-r.R*r.q*Math.abs(r.q)))},0);
+  return out}
+/* bloques de la red (Tarjan) con todas las bocas unidas en un solo nodo: devuelve los tramos de los bloques que no tocan superficie y no tienen quien mueva el aire */
+function colgadas(br,N){var n=N.length,ad=[],i;for(i=0;i<=n;i++)ad.push([]);function v(k){return N[k].sup?n:k}br.forEach(function(r,k){var a=v(r.a),z=v(r.z);if(a===z)return;ad[a].push([z,k]);ad[z].push([a,k])});
+  var num=new Int32Array(n+1),low=new Int32Array(n+1),ac=new Uint8Array(n+1),c=0,pila=[],out=[],st=[[n,-1,0]];num[n]=low[n]=++c;
+  while(st.length){var t=st[st.length-1],u=t[0];if(t[2]<ad[u].length){var e=ad[u][t[2]++],w=e[0];if(e[1]===t[1])continue;if(!num[w]){pila.push(e[1]);num[w]=low[w]=++c;st.push([w,e[1],0])}else if(num[w]<num[u]){pila.push(e[1]);low[u]=Math.min(low[u],num[w])}}
+    else{st.pop();if(!st.length)break;var p=st[st.length-1][0];low[p]=Math.min(low[p],low[u]);if(low[u]>=num[p]){var bl=[],k;do{k=pila.pop();bl.push(br[k])}while(k!==t[1]);
+      /* un puente no lleva aire; un anillo solo si tiene ventilador u otra temperatura. Lo que une un anillo así con la superficie se conserva */
+      if(ac[u]||(bl.length>1&&bl.some(function(r){return r.f||Math.abs(r.rho-bl[0].rho)>1e-12})))ac[p]=1;else if(bl.length===1||p!==n)out=out.concat(bl)}else if(ac[u])ac[p]=1}}
   return out}
 /* sistema simétrico disperso: eliminación con orden de grado mínimo. M: arreglo de Map(col→valor), con diagonal */
 function resolverSim(M,y){var n=y.length,hecho=new Uint8Array(n),ord=[],i,cub=[];
