@@ -276,5 +276,36 @@ async function empaca(P){var j=JSON.stringify({nodos:P.nodos,ramas:P.ramas,labor
 async function desempaca(d){if(!d||!d.gz)return d;var t=atob(d.gz),b=new Uint8Array(t.length);for(var i=0;i<t.length;i++)b[i]=t.charCodeAt(i);
   var rd=new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(),dec=new TextDecoder(),s='';for(;;){var x=await rd.read();if(x.done)break;s+=dec.decode(x.value,{stream:true});if(s.length>8e6)throw new Error('red demasiado grande')}
   var o=Object.assign({},d,JSON.parse(s+dec.decode()));delete o.gz;return o}
-root.VENT={empaca:empaca,desempaca:desempaca,velMin:velMin,tendencia:tendencia,gases:gases,fuenteDisparo:fuenteDisparo,energia:energia,diamEcon:diamEcon,leerDXF:leerDXF,ejesARed:ejesARed,generar:generar,afin:afin,puntosDe:puntosDe,hayPts:hayPts,NORMAS:NORMAS,ESCALARES:ESCALARES,criterios:criterios,porPersona:porPersona,factorMadera:factorMadera,densidad:densidad,area:area,perim:perim,hpEf:hpEf,reqLabor:reqLabor,reqMina:reqMina,KS:KS,kDe:kDe,resistencia:resistencia,curvaDe:curvaDe,pVent:pVent,resolver:resolver,calidad:calidad,DUCTOS:DUCTOS,DIAM:DIAM,ducto:ducto,elegirDucto:elegirDucto,motor:motor,sistemaAux:sistemaAux,sistemaMain:sistemaMain,reingreso:reingreso,evalua:evalua,CFM:CFM};
+/* ---------- aforos desde archivo ----------
+   Lee un CSV (Excel, instrumento o la propia descarga de la app). est: estaciones {k,n,A}; hoy: AAAA-MM-DD.
+   Devuelve filas listas para revisar y, aparte, lo que no se pudo usar con su motivo. */
+function llano(s){return String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ')}
+function celdas(txt,sep){var R=[],r=[],c='',q=false;for(var i=0;i<txt.length;i++){var x=txt[i];if(q){if(x==='"'){if(txt[i+1]==='"'){c+='"';i++}else q=false}else c+=x}else if(x==='"')q=true;else if(x===sep){r.push(c);c=''}else if(x==='\n'){r.push(c);R.push(r);r=[];c=''}else if(x!=='\r')c+=x}
+  if(c||r.length){r.push(c);R.push(r)}return R}
+function cifra(s){s=String(s==null?'':s).trim().replace(/^'/,'').replace(/[\s\u00a0]/g,'');if(!s||s==='-'||s==='—')return null;var a=s.lastIndexOf(','),b=s.lastIndexOf('.');if(a>=0&&b>=0)s=a>b?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else s=s.replace(',','.');return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)?+s:NaN}
+function diaDe(s){s=String(s||'').trim().split(/[ T]/)[0];var m=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s),y,o,d;if(m){y=+m[1];o=+m[2];d=+m[3]}else{m=/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/.exec(s);if(!m)return null;y=+m[3];o=+m[2];d=+m[1]}
+  var t=new Date(Date.UTC(y,o-1,d));if(t.getUTCMonth()!==o-1||t.getUTCDate()!==d)return null;return t.toISOString().slice(0,10)}
+var COLS=[['fecha',/^(fecha|date|dia)/],['turno',/^(turno|guardia|shift)/],['est',/^(estacion|station|punto|via|labor)/],['q',/^(caudal|flow|q\b)/],['v',/^(velocidad|vel\b|velocity|v\b)/],['A',/^(seccion|area)/],['o2',/^(o2|oxigeno)/],['co2',/^co2/],['co',/^(co\b|co_|monoxido)/],['no2',/^no2/],['h2s',/^h2s/],['temp',/^(temp|bulbo seco)/],['bh',/^bulbo.?humedo/],['dpm',/^(hollin|dpm)/],['vent',/^ventilador/],['acc',/^accion/],['quien',/^(midio|quien|responsable|medido por)/],['anul',/^anulado/],['id',/^id$/]];
+function leerAforos(txt,est,hoy){var r={filas:[],mal:[],vacias:0,anuladas:0,err:''};txt=String(txt||'').replace(/^\ufeff/,'').replace(/\r\n?/g,'\n');var l1='',ls=txt.split('\n');for(var i=0;i<ls.length&&!l1;i++)l1=ls[i].trim();
+  var sep=[';','\t',','].map(function(s){return [s,l1.split(s).length]}).sort(function(a,b){return b[1]-a[1]})[0];if(!l1||sep[1]<2){r.err='El archivo no tiene columnas separadas';return r}
+  var T=celdas(txt,sep[0]).filter(function(x){return x.some(function(c){return c.trim()})}),H=T.shift().map(llano),ix={};COLS.forEach(function(c){H.forEach(function(h,j){if(ix[c[0]]==null&&c[1].test(h.replace(/^co_ppm/,'co ')))ix[c[0]]=j})});
+  if(ix.fecha==null||ix.est==null){r.err='Faltan las columnas fecha y estación';return r}if(ix.v==null&&ix.q==null&&ix.co==null&&ix.o2==null&&ix.no2==null){r.err='No hay ninguna columna de medición';return r}
+  if(T.length>3000){r.err='El archivo pasa de 3000 filas: divídelo';return r}
+  var hu=function(k){return ix[k]==null?'':H[ix[k]].replace(/³/g,'3').replace(/[\s_\/().\[\]-]+/g,'')},uv=/ms$/.test(hu('v'))?60:/(ftmin|fpm|piemin)/.test(hu('v'))?.3048:1,uq=/m3s$/.test(hu('q'))?60:/(cfm|ft3min)/.test(hu('q'))?1/CFM:1;r.unidad={v:uv,q:uq};
+  /* «1.200» en un archivo en español puede ser 1,2 o 1200: no se adivina */
+  var mil=sep[0]===';'?/^[1-9]\d{0,2}\.\d{3}$/:sep[0]===','?/^[1-9]\d{0,2},\d{3}$/:/^[1-9]\d{0,2}[.,]\d{3}$/;
+  var N={};est.forEach(function(e){var k=llano(e.n);N[k]=N[k]?'rep':e});
+  T.forEach(function(c,j){var g=function(k){return ix[k]==null?'':String(c[ix[k]]==null?'':c[ix[k]]).trim().replace(/^'(?=[=+\-@])/,'')},no=function(t){r.mal.push({f:j+2,n:g('est'),t:t})},o={},mala='',ambi='';
+    if(g('anul')){r.anuladas++;return}['q','v','A','o2','co','no2','co2','h2s','temp','bh','dpm'].forEach(function(k){var x=cifra(g(k));if(x!==x||(x!=null&&x<0&&k!=='temp'&&k!=='bh'))mala=mala||g(k);if(mil.test(g(k)))ambi=ambi||g(k);o[k]=x==null||x!==x?'':x});
+    if(mala){no('«'+mala.slice(0,20)+'» no es un número válido');return}if(ambi){no('«'+ambi+'» puede leerse de dos formas: escríbelo sin separador de miles');return}
+    if(['q','v','o2','co','no2','co2','h2s','temp','bh','dpm'].every(function(k){return o[k]===''})){r.vacias++;return}
+    var e=N[llano(g('est'))];if(!e){no('esa estación no está en el modelo');return}if(e==='rep'){no('hay varias estaciones con ese nombre');return}
+    o.fecha=diaDe(g('fecha'));if(!o.fecha){no('fecha no válida; usa día/mes/año');return}if(o.fecha>hoy){no('la fecha es futura');return}
+    if(!(o.A>0))o.A=+(+e.A).toFixed(2);if(o.v!=='')o.v=+(o.v*uv).toFixed(3);else if(o.q!==''&&o.A>0)o.v=+(o.q*uq/o.A).toFixed(3);delete o.q;
+    if(o.v!==''&&o.v>1800){no('la velocidad pasa de 30 m/s: revisa la unidad');return}if(o.o2!==''&&o.o2>25){no('el oxígeno pasa de 25 %');return}
+    o.est=e.k;o.estN=e.n;o.turno=/^(n|2)/.test(llano(g('turno')))?'Noche':'Día';o.acc=g('acc').slice(0,200);o.quien=g('quien').slice(0,60);var ve=llano(g('vent'));if(ve)o.vent=/^(off|apag|no)/.test(ve)?'off':'on';if(g('id'))o.idA=g('id');r.filas.push(o)});
+  r.filas.sort(function(a,b){return a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.turno===b.turno?0:a.turno==='Día'?-1:1});return r}
+/* qué tan bien representa el modelo a la mina: pares {q: medido, m: modelo} */
+function ajuste(f){if(!f.length)return null;var s=0,a=0,d=0,x=0;f.forEach(function(p){var e=(p.q-p.m)/p.m*100;s+=e;a+=Math.abs(e);if(Math.abs(e)<=15)d++;x=Math.max(x,Math.abs(e))});return {n:f.length,medio:a/f.length,sesgo:s/f.length,dentro:d,max:x}}
+root.VENT={leerAforos:leerAforos,ajuste:ajuste,empaca:empaca,desempaca:desempaca,velMin:velMin,tendencia:tendencia,gases:gases,fuenteDisparo:fuenteDisparo,energia:energia,diamEcon:diamEcon,leerDXF:leerDXF,ejesARed:ejesARed,generar:generar,afin:afin,puntosDe:puntosDe,hayPts:hayPts,NORMAS:NORMAS,ESCALARES:ESCALARES,criterios:criterios,porPersona:porPersona,factorMadera:factorMadera,densidad:densidad,area:area,perim:perim,hpEf:hpEf,reqLabor:reqLabor,reqMina:reqMina,KS:KS,kDe:kDe,resistencia:resistencia,curvaDe:curvaDe,pVent:pVent,resolver:resolver,calidad:calidad,DUCTOS:DUCTOS,DIAM:DIAM,ducto:ducto,elegirDucto:elegirDucto,motor:motor,sistemaAux:sistemaAux,sistemaMain:sistemaMain,reingreso:reingreso,evalua:evalua,CFM:CFM};
 })(typeof window!=='undefined'?window:globalThis);
