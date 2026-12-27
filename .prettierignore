@@ -1,0 +1,6 @@
+app/vendor/
+app/vent/ejemplo-mina.json
+herramientas/three/
+package-lock.json
+*.md
+ciencia/**/*.json

@@ -1,0 +1,76 @@
+# Comprueba cada cambio. Con la publicación por GitHub Actions activada (Settings › Pages › Source), el sitio
+# solo se actualiza si todo pasa; mientras siga en "Deploy from a branch", este flujo avisa pero no bloquea.
+name: Comprobar y publicar
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comprobar-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  codigo:
+    name: Formato, código y cálculos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: npm run formato:comprobar
+      - run: npm run codigo
+      - run: npm run calculos
+
+  pantallas:
+    name: Pantallas en ordenador, tableta y teléfono
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run pantallas
+
+  publicar:
+    name: Publicar el sitio
+    needs: [codigo, pantallas]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - id: modo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tipo=$(gh api repos/${{ github.repository }}/pages --jq .build_type)" >> "$GITHUB_OUTPUT"
+      - if: steps.modo.outputs.tipo == 'workflow'
+        uses: actions/checkout@v4
+      - if: steps.modo.outputs.tipo == 'workflow'
+        run: rm -rf .git .github pruebas herramientas supabase package.json package-lock.json
+      - if: steps.modo.outputs.tipo == 'workflow'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - if: steps.modo.outputs.tipo == 'workflow'
+        uses: actions/deploy-pages@v4
