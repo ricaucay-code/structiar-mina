@@ -63,6 +63,16 @@ const cerca = (a, b, t) => Math.abs(a - b) <= t;
   ok(q + 'aire resuelto', s.ok && cerca(Math.abs(s.ramas[b.id].q), 60, 0.01), s.err);
 });
 
+/* volumen de un cruce: dos labores de 4 × 4 que se cruzan ocupan 4 m menos que su suma; en T, 2 m menos */
+const nodo = (id, x, y) => ({ id, x, y, z: 0 });
+const tramo = (id, a, b) => ({ id, a, b, w: 4, h: 4 });
+const N5 = [nodo('o', 0, 0), nodo('e', 50, 0), nodo('w', -50, 0), nodo('n', 0, 50), nodo('s', 0, -50)];
+const suma = o => Object.values(o).reduce((s, x) => s + x, 0);
+const brazos = ['e', 'w', 'n', 's'].map(k => tramo(k, 'o', k));
+ok('cruce en X', cerca(suma(X.solapes(N5, brazos)), 4, 1e-9));
+ok('cruce en T', cerca(suma(X.solapes(N5, brazos.slice(0, 3))), 2, 1e-9));
+ok('codo: sin descuento', suma(X.solapes(N5, brazos.slice(1, 3))) === 0);
+
 const cp = X.leer(M.dxf(M.camaras()));
 ok('cámaras: método', cp.D.metodo.id === 'cp', cp.D.metodo);
 ok('cámaras: sin tajos de subnivel', !cp.D.tajos.length);

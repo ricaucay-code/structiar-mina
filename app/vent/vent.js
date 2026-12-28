@@ -4001,13 +4001,14 @@
   }
   /* metros y volumen por tipo, con las secciones que hoy tiene la red */
   function pDiseno() {
-    var t = {};
+    var t = {},
+      so = window.DISENO.solapes(P.nodos, P.ramas);
     P.ramas.forEach(function (b) {
       if (!TIPO[b.tipo]) return;
       var x = (t[b.tipo] = t[b.tipo] || [0, 0]),
         l = largo(b);
       x[0] += l;
-      x[1] += l * E.area(b);
+      x[1] += Math.max(0, l - so[b.id]) * E.area(b);
     });
     var k = Object.keys(TIPO).filter(function (x) {
       return t[x];

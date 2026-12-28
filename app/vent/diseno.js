@@ -23,7 +23,7 @@
       acceso: [5, 5],
       crucero: [5, 5],
       slot: [5, 5],
-      nicho: [4.5, 4.5],
+      nicho: [5, 5],
       chimenea: [3, 3]
     },
     mediana: {
@@ -894,6 +894,50 @@
     return { nodos: nodos, ramas: ramas };
   }
 
+  /* metros de cada tramo que ya excavó otra labor en el cruce: la que llega entra media sección en la que pasa.
+     Sin este descuento, metros × sección infla el volumen. */
+  function solapes(nodos, ramas) {
+    var P = {},
+      en = {},
+      r = {};
+    nodos.forEach(function (n) {
+      P[n.id] = [+n.x || 0, +n.y || 0, +n.z || 0];
+    });
+    ramas.forEach(function (b) {
+      r[b.id] = 0;
+      [b.a, b.b].forEach(function (k) {
+        (en[k] = en[k] || []).push(b);
+      });
+    });
+    Object.keys(en).forEach(function (k) {
+      var g = en[k];
+      if (g.length < 3) return;
+      var u = g.map(function (b) {
+          var o = P[b.a === k ? b.b : b.a],
+            l = dist(o, P[k]) || 1;
+          return [(o[0] - P[k][0]) / l, (o[1] - P[k][1]) / l, (o[2] - P[k][2]) / l];
+        }),
+        mejor = [-2];
+      /* pasa de largo la pareja más alineada y, a igualdad, la más ancha */
+      for (var i = 0; i < g.length; i++)
+        for (var j = i + 1; j < g.length; j++) {
+          var c = -coseno(u[i], u[j]) + 0.01 * Math.min(+g[i].w || 0, +g[j].w || 0);
+          if (c > mejor[0]) mejor = [c, i, j];
+        }
+      var pasa = u[mejor[1]],
+        w = Math.max(+g[mejor[1]].w || 0, +g[mejor[2]].w || 0) / 2;
+      g.forEach(function (b, i) {
+        if (i === mejor[1] || i === mejor[2]) return;
+        var cs = coseno(u[i], pasa);
+        r[b.id] += w / Math.max(0.5, Math.sqrt(Math.max(0, 1 - cs * cs)));
+      });
+    });
+    return r;
+  }
+  function coseno(a, b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  }
+
   /* todo en una llamada, para el hilo de cálculo */
   function leer(txt) {
     var R = red(root.VENT.segmentosDXF(txt));
@@ -909,6 +953,7 @@
     reconocer: reconocer,
     bocas: bocas,
     aRed: aRed,
+    solapes: solapes,
     leer: leer
   };
   if (typeof module !== 'undefined') module.exports = root.DISENO;
