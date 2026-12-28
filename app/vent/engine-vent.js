@@ -1241,20 +1241,24 @@
 
   /* ---------- importar ejes DXF (LINE, LWPOLYLINE, POLYLINE) ---------- */
   function leerDXF(txt, tol) {
-    tol = +tol || 0.5;
+    return ejesARed(segmentosDXF(txt), +tol || 0.5);
+  }
+  /* cada segmento: [inicio, fin, capa, número de línea a la que pertenece] */
+  function segmentosDXF(txt) {
     var ls = String(txt).split(/\r\n|\r|\n/),
       seg = [],
       i = 0,
       sec = false,
       e = null,
-      pl = null;
+      pl = null,
+      eje = 0;
     function pt(x, y, z) {
       return [+x || 0, +y || 0, +z || 0];
     }
     function fin() {
       if (!e) return;
       if (e.t === 'LINE' && e[10] != null && e[11] != null)
-        seg.push([pt(e[10], e[20], e[30]), pt(e[11], e[21], e[31]), e.l]);
+        seg.push([pt(e[10], e[20], e[30]), pt(e[11], e[21], e[31]), e.l, eje++]);
       else if (e.t === 'LWPOLYLINE')
         poli(
           e.p.map(function (p) {
@@ -1272,8 +1276,9 @@
       e = null;
     }
     function poli(p, c, l) {
-      for (var k = 1; k < p.length; k++) seg.push([p[k - 1], p[k], l]);
-      if (c && p.length > 2) seg.push([p[p.length - 1], p[0], l]);
+      for (var k = 1; k < p.length; k++) seg.push([p[k - 1], p[k], l, eje]);
+      if (c && p.length > 2) seg.push([p[p.length - 1], p[0], l, eje]);
+      eje++;
     }
     for (; i + 1 < ls.length; i += 2) {
       var c = parseInt(ls[i], 10),
@@ -1295,7 +1300,7 @@
       }
     }
     fin();
-    return ejesARed(seg, tol);
+    return seg;
   }
   /* segmentos → nodos y ramas: une extremos a menos de tol, parte un tramo donde otro lo toca y funde los vértices intermedios de un mismo eje */
   function ejesARed(seg, tol) {
@@ -1486,9 +1491,86 @@
   }
 
   /* Redes grandes: la base admite 60 kB por registro. A partir de 25 kB los nodos y ramas viajan comprimidos en `gz`; nombre, fecha y criterios quedan a la vista. */
+  function columnas(F) {
+    var C = {};
+    F.forEach(function (f, i) {
+      Object.keys(f).forEach(function (k) {
+        if (f[k] === undefined) return;
+        /* v: valores seguidos; i: a qué filas pertenecen, solo si no están en todas */
+        var c = (C[k] = C[k] || { v: [], i: [] });
+        c.v.push(f[k]);
+        c.i.push(i);
+      });
+    });
+    Object.keys(C).forEach(function (k) {
+      if (C[k].i.length === F.length) delete C[k].i;
+      C[k] = breve(C[k]);
+    });
+    return { n: F.length, c: C };
+  }
+  /* números y textos acabados en número (N12, Crucero 4) se guardan como diferencia con el anterior; si algo no
+     vuelve idéntico, la columna viaja tal cual */
+  function breve(c) {
+    var num = c.v.every(function (x) {
+        return typeof x === 'number' && isFinite(x) && Math.abs(x) < 1e9;
+      }),
+      txt =
+        !num &&
+        c.v.every(function (x) {
+          return typeof x === 'string' && /[0-9]$/.test(x);
+        }),
+      r = { d: [] },
+      ant = 0;
+    if (!num && !txt) return c;
+    if (c.i) r.i = c.i;
+    if (num)
+      r.e = c.v.every(function (x) {
+        return x === Math.round(x * 10) / 10;
+      })
+        ? 10
+        : 100;
+    else r.t = [];
+    c.v.forEach(function (x) {
+      var m = txt && /^(.*?)([0-9]+)$/.exec(x),
+        n = num ? Math.round(x * r.e) : +m[2];
+      if (txt) r.t.push(m[1]);
+      r.d.push(n - ant);
+      ant = n;
+    });
+    return extensa(r).v.every(function (x, i) {
+      return x === c.v[i];
+    })
+      ? r
+      : c;
+  }
+  function extensa(c) {
+    if (!c.d) return c;
+    var n = 0;
+    return {
+      i: c.i,
+      v: c.d.map(function (d, i) {
+        n += d;
+        return c.t ? c.t[i] + n : n / c.e;
+      })
+    };
+  }
+  function filas(T) {
+    var F = [];
+    for (var i = 0; i < T.n; i++) F.push({});
+    Object.keys(T.c).forEach(function (k) {
+      var c = extensa(T.c[k]);
+      c.v.forEach(function (v, j) {
+        F[c.i ? c.i[j] : j][k] = v;
+      });
+    });
+    return F;
+  }
   async function empaca(P) {
     var j = JSON.stringify({ nodos: P.nodos, ramas: P.ramas, labores: P.labores });
     if (j.length < 25000 || typeof CompressionStream === 'undefined') return P;
+    /* las muy grandes van por columnas: los mismos datos ocupan menos de la mitad */
+    if (j.length > 300000)
+      j = JSON.stringify({ nodosC: columnas(P.nodos), ramasC: columnas(P.ramas), labores: P.labores });
     var b = new Uint8Array(
         await new Response(new Blob([j]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
       ),
@@ -1515,6 +1597,10 @@
       if (s.length > 8e6) throw new Error('red demasiado grande');
     }
     var o = Object.assign({}, d, JSON.parse(s + dec.decode()));
+    if (o.nodosC) o.nodos = filas(o.nodosC);
+    if (o.ramasC) o.ramas = filas(o.ramasC);
+    delete o.nodosC;
+    delete o.ramasC;
     delete o.gz;
     return o;
   }
@@ -1786,6 +1872,7 @@
     energia: energia,
     diamEcon: diamEcon,
     leerDXF: leerDXF,
+    segmentosDXF: segmentosDXF,
     ejesARed: ejesARed,
     generar: generar,
     afin: afin,

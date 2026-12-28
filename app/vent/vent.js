@@ -707,6 +707,7 @@
   }
   function colorR(b) {
     if (S.color === 'eta') return ET.EST[etapaR(b)][1];
+    if (S.color === 'tipo') return CTIPO[b.tipo] || '#4B6070';
     var x = sol && sol.ok && sol.ramas[b.id];
     if (!x) return '#4B6070';
     if (S.color === 'gas') return S.gas ? colorGas(gasDe(b)) : '#4B6070';
@@ -747,6 +748,22 @@
             })
           )
         : 'Elige una fecha para ver las etapas';
+    else if (c === 'tipo')
+      h = P.ramas.some(function (b) {
+        return CTIPO[b.tipo];
+      })
+        ? i(
+            Object.keys(TIPO)
+              .filter(function (k) {
+                return P.ramas.some(function (b) {
+                  return b.tipo === k;
+                });
+              })
+              .map(function (k) {
+                return [CTIPO[k], TIPO[k]];
+              })
+          )
+        : 'Importa los ejes de un diseño (DXF) para ver el tipo de cada labor';
     else if (c === 'aire')
       h = i([
         ['#35B5B0', 'Fresco'],
@@ -810,7 +827,7 @@
   function etiqueta(b) {
     var x = sol && sol.ok && sol.ramas[b.id];
     if (!x) return '';
-    if (S.color === 'eta') return '';
+    if (S.color === 'eta' || S.color === 'tipo') return '';
     if (S.color === 'gas' && S.gas) return fx(gasDe(b)) + ' ppm';
     if (S.color === 'v') return fx(x.v) + ' m/min';
     if (S.color === 'dp') return fx(Math.abs(x.dp)) + ' Pa';
@@ -952,7 +969,8 @@
       lista(hallazgos(), 7) +
       '<div class="row"><button class="btn" data-a="equil">Equilibrar y dimensionar</button><button class="btn g" data-a="addlab">Agregar labor</button></div><p class="note">Equilibrar reparte el aire entre las labores, calcula la presión del ventilador principal y dónde poner reguladores.</p></div><div class="panel"><h2>Datos de la mina</h2>' +
       fMina() +
-      '</div>'
+      '</div>' +
+      pDiseno()
     );
   }
   function fMina() {
@@ -3500,6 +3518,10 @@
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
+    if (t.dataset.k === 'flota' && t.closest('#dis')) {
+      flotaDis(t.value);
+      return;
+    }
     if (t.id === 'cmod') {
       S.color = t.value;
       pinta();
@@ -3602,6 +3624,10 @@
       pinta();
       toast('Medición guardada: ' + { ok: 'conforme', aviso: 'atención', error: 'para actuar' }[r.niv]);
     }
+    if (e.target.id === 'dis') {
+      cargaDis();
+      return;
+    }
     if (e.target.id === 'nf') {
       var d = {};
       $$('#nf [data-k]').forEach(function (i) {
@@ -3684,7 +3710,7 @@
   }
   function archivoM() {
     dlg(
-      '<h2>Archivo</h2><div class="row"><button class="btn" data-a="exp">Descargar copia</button><button class="btn g" data-a="imp">Abrir copia</button><button class="btn g" data-a="dxf">Importar ejes (DXF)</button><button class="btn g" data-a="topo">Topografía 3D (DXF)</button><button class="btn g" data-a="ej">Ver el ejemplo</button></div><p class="note" style="margin-top:12px">Ejes: el DXF trae el centro de las labores como líneas, y con él se arma la red. Topografía: trae el contorno levantado de labores y pilares, y se ve como galerías sólidas. Los dos en metros.</p><div class="row"><button class="btn g" data-a="cerrar">Cerrar</button></div>'
+      '<h2>Archivo</h2><div class="row"><button class="btn" data-a="exp">Descargar copia</button><button class="btn g" data-a="imp">Abrir copia</button><button class="btn g" data-a="dxf">Importar ejes (DXF)</button><button class="btn g" data-a="topo">Topografía 3D (DXF)</button><button class="btn g" data-a="ej">Ver el ejemplo</button></div><p class="note" style="margin-top:12px">Ejes: el DXF trae el centro de las labores como líneas; reconozco rampas, niveles, tajos y método, y armo la red. Topografía: trae el contorno levantado de labores y pilares, y se ve como galerías sólidas. Los dos en metros.</p><div class="row"><button class="btn g" data-a="cerrar">Cerrar</button></div>'
     );
   }
   var tF = '';
@@ -3739,37 +3765,15 @@
             toast('Es un DXF binario: guárdalo como DXF de texto');
             return;
           }
-          var d = E.leerDXF(r.result, 1);
-          if (!d.ramas.length) {
-            toast('No encontré líneas ni polilíneas en el DXF');
-            return;
-          }
-          if (d.ramas.length > 4000) {
-            toast(
-              'Trae ' +
-                fx(d.ramas.length) +
-                ' tramos y el máximo es 4000. Si es el contorno de las labores, usa Topografía 3D; si no, exporta solo los ejes principales.'
-            );
-            return;
-          }
-          sale();
-          foto();
-          var a = P;
-          P = nuevo();
-          ['nombre', 'pais', 'base', 'msnm', 'tExt', 'tInt', 'kwh', 'horas', 'eta', 'crit'].forEach(function (k) {
-            P[k] = a[k];
-          });
-          if (a.ejemplo) P.nombre = '';
-          P.nodos = d.nodos;
-          P.ramas = d.ramas.map(function (b) {
-            return Object.assign(b, { forma: 'arco', w: 3.5, h: 3.5, sup: 'tip' });
-          });
-          S.sel = null;
-          esc0 = { off: {}, s: {}, cerr: {} };
-          S.tab = 'modelo';
-          cambia();
-          V.vista('3d', true);
-          toast(fx(d.ramas.length) + ' tramos importados. Ahora marca las bocas en superficie.');
+          window.CALC.corre(LIBD, 'DISENO.leer', [r.result])
+            .then(function (d) {
+              $('#toast').hidden = true;
+              if (d) revDis(d, f.name);
+              else toast('No encontré líneas ni polilíneas en el DXF');
+            })
+            .catch(function () {
+              toast('No se pudo leer el archivo');
+            });
         } else {
           var o = JSON.parse(r.result),
             p = o.P || o;
@@ -3816,6 +3820,222 @@
       }
     };
     r.readAsText(f);
+  }
+  /* ---------- diseño importado: lo que se entendió, para revisar antes de cargarlo ---------- */
+  var LIBD = ['normas.js', 'vent/engine-vent.js', 'vent/diseno.js'],
+    TIPO = window.DISENO.TIPOS,
+    CTIPO = {
+      rampa: '#F08A3C',
+      galeria: '#4FA3C7',
+      acceso: '#8FB7C9',
+      crucero: '#42BDAD',
+      slot: '#D77BD1',
+      nicho: '#B08968',
+      chimenea: '#E5533D'
+    },
+    MAXR = 4000,
+    dis = null;
+  function revDis(d, nombre) {
+    dis = d;
+    d.nombre = nombre.replace(/\.dxf$/i, '').slice(0, 80);
+    d.flota = 'mediana';
+    var ts = Object.keys(TIPO).filter(function (t) {
+        return d.D.tipos[t].n;
+      }),
+      km = ts.reduce(function (s, t) {
+        return s + d.D.tipos[t].m;
+      }, 0),
+      m = d.D.metodo,
+      nv = d.D.niveles.length,
+      hu = d.R.huecos.length,
+      pa = d.D.partes.length,
+      gde = d.R.S.length > 1500;
+    dlg(
+      '<h2>Esto entendí del diseño</h2><p><b>' +
+        esc(m.n) +
+        '</b></p><p class="note">' +
+        esc(m.por.join('. ')) +
+        '.</p><p>' +
+        fx(km / 1000, 1) +
+        ' km de labores' +
+        (nv ? ' en ' + nv + (nv > 1 ? ' niveles' : ' nivel') : '') +
+        '. ' +
+        (pa > 1 ? 'Quedan ' + pa + ' partes sin conectar entre sí. ' : 'Todo queda conectado. ') +
+        (hu ? 'Cerré ' + hu + (hu > 1 ? ' huecos pequeños' : ' hueco pequeño') + ' del dibujo.' : '') +
+        '</p><form id="dis">' +
+        '<div class="fg">' +
+        selc(
+          'Tamaño de equipos',
+          'flota',
+          d.flota,
+          Object.keys(window.DISENO.SECCIONES).map(function (k) {
+            return [k, window.DISENO.SECCIONES[k].n];
+          })
+        ) +
+        '</div><div class="tw"><table><thead><tr><th>Labor</th><th class="r">Metros</th><th>Ancho × alto, m</th><th>Cargar</th></tr></thead><tbody>' +
+        ts
+          .map(function (t) {
+            var x = d.D.tipos[t],
+              c = window.DISENO.SECCIONES[d.flota][t],
+              ci = t === 'chimenea';
+            return (
+              '<tr data-t0="' +
+              t +
+              '"><td><i class="ct" style="background:' +
+              CTIPO[t] +
+              '"></i>' +
+              TIPO[t] +
+              ' (' +
+              fx(x.n) +
+              ')</td><td class="r">' +
+              fx(x.m) +
+              '</td><td class="dsec"><input data-w inputmode="decimal" aria-label="' +
+              (ci ? 'Diámetro' : 'Ancho') +
+              ' de ' +
+              TIPO[t].toLowerCase() +
+              '" value="' +
+              sv(c[0]) +
+              '">' +
+              (ci
+                ? ' de diámetro'
+                : ' × <input data-h inputmode="decimal" aria-label="Alto de ' +
+                  TIPO[t].toLowerCase() +
+                  '" value="' +
+                  sv(c[1]) +
+                  '">') +
+              '</td><td><input type="checkbox" data-si aria-label="Cargar ' +
+              TIPO[t].toLowerCase() +
+              '"' +
+              (gde && (t === 'slot' || t === 'nicho') ? '' : ' checked') +
+              '></td></tr>'
+            );
+          })
+          .join('') +
+        '</tbody></table></div>' +
+        (gde
+          ? '<p class="note">Slots y nichos no conducen aire de paso: en un diseño grande van sin marcar.</p>'
+          : '') +
+        (d.bocas.length
+          ? '<h3>¿Cuáles salen a superficie?</h3><p class="note">Son los extremos libres de rampas y galerías largas. El dibujo no lo dice: márcalo tú, o hazlo después.</p><div class="dboc">' +
+            d.bocas
+              .slice(0, 8)
+              .map(function (b) {
+                return (
+                  '<label><input type="checkbox" data-boca="' +
+                  b.nodo +
+                  '"> ' +
+                  (b.t === 'rampa' ? 'Rampa' : 'Galería') +
+                  ', cota ' +
+                  fx(b.z) +
+                  ' m</label>'
+                );
+              })
+              .join('') +
+            '</div>'
+          : '') +
+        '<p class="err" id="disE" role="alert"></p><div class="row"><button class="btn">Cargar el diseño</button><button type="button" class="btn g" data-a="cerrar">Cancelar</button></div><p class="note">Reemplaza el modelo actual; puedes volver con Deshacer. Es una lectura de la geometría: revísala antes de usarla.</p></form>'
+    );
+  }
+  function flotaDis(k) {
+    $$('#dis [data-t0]').forEach(function (f) {
+      var c = window.DISENO.SECCIONES[k][f.dataset.t0],
+        h = f.querySelector('[data-h]');
+      f.querySelector('[data-w]').value = sv(c[0]);
+      if (h) h.value = sv(c[1]);
+    });
+  }
+  function cargaDis() {
+    var sec = {},
+      sin = {},
+      mal = '';
+    $$('#dis [data-t0]').forEach(function (f) {
+      var t = f.dataset.t0,
+        w = num(f.querySelector('[data-w]').value),
+        i = f.querySelector('[data-h]'),
+        h = i ? num(i.value) : w;
+      if (!f.querySelector('[data-si]').checked) sin[t] = 1;
+      else if (!(w >= 0.5 && w <= 30 && h >= 0.5 && h <= 30))
+        mal = 'Revisa la sección de ' + TIPO[t].toLowerCase() + '.';
+      sec[t] = [w, h];
+    });
+    var r = mal
+      ? null
+      : window.DISENO.aRed(dis.R, dis.D, {
+          sec: sec,
+          sin: sin,
+          bocas: $$('#dis [data-boca]:checked').map(function (x) {
+            return +x.dataset.boca;
+          })
+        });
+    if (r && !r.ramas.length) mal = 'Marca al menos un tipo de labor.';
+    if (r && r.ramas.length > MAXR)
+      mal = 'Son ' + fx(r.ramas.length) + ' tramos y el máximo es ' + fx(MAXR) + '. Quita slots o nichos.';
+    if (mal) {
+      $('#disE').textContent = mal;
+      return;
+    }
+    sale();
+    foto();
+    var a = P,
+      D = dis.D;
+    P = nuevo();
+    ['nombre', 'pais', 'base', 'msnm', 'tExt', 'tInt', 'kwh', 'horas', 'eta', 'crit'].forEach(function (k) {
+      P[k] = a[k];
+    });
+    P.nombre = a.ejemplo ? dis.nombre : a.nombre || dis.nombre;
+    P.nodos = r.nodos;
+    P.ramas = r.ramas;
+    P.diseno = { metodo: D.metodo.n, por: D.metodo.por, niveles: D.niveles.length };
+    var bocas = r.nodos.some(function (n) {
+      return n.sup;
+    });
+    dis = null;
+    S.sel = null;
+    esc0 = { off: {}, s: {}, cerr: {} };
+    S.tab = 'modelo';
+    S.color = 'tipo';
+    cerrar();
+    cambia();
+    V.vista('3d', true);
+    toast(fx(r.ramas.length) + ' tramos cargados.' + (bocas ? '' : ' Ahora marca las bocas en superficie.'));
+  }
+  /* metros y volumen por tipo, con las secciones que hoy tiene la red */
+  function pDiseno() {
+    var t = {};
+    P.ramas.forEach(function (b) {
+      if (!TIPO[b.tipo]) return;
+      var x = (t[b.tipo] = t[b.tipo] || [0, 0]),
+        l = largo(b);
+      x[0] += l;
+      x[1] += l * E.area(b);
+    });
+    var k = Object.keys(TIPO).filter(function (x) {
+      return t[x];
+    });
+    if (!k.length) return '';
+    return (
+      '<div class="panel"><h2>Diseño importado</h2>' +
+      (P.diseno
+        ? '<p><b>' + esc(P.diseno.metodo) + '</b></p><p class="note">' + esc((P.diseno.por || []).join('. ')) + '.</p>'
+        : '') +
+      '<div class="tw"><table><thead><tr><th>Labor</th><th class="r">Metros</th><th class="r">Excavación, m³</th></tr></thead><tbody>' +
+      k
+        .map(function (x) {
+          return (
+            '<tr><td><i class="ct" style="background:' +
+            CTIPO[x] +
+            '"></i>' +
+            TIPO[x] +
+            '</td><td class="r">' +
+            fx(t[x][0]) +
+            '</td><td class="r">' +
+            fx(t[x][1]) +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      '</tbody></table></div></div>'
+    );
   }
   function nuevaLab(r) {
     foto();

@@ -701,6 +701,28 @@
       .tw {
         overflow-x: auto;
       }
+      .ct {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 7px;
+      }
+      .dsec {
+        white-space: nowrap;
+      }
+      .dsec input {
+        width: 58px;
+        text-align: right;
+      }
+      .dboc {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+      }
+      .err:empty {
+        display: none;
+      }
       table {
         border-collapse: collapse;
         width: 100%;
@@ -1156,6 +1178,7 @@
               ><select id="cmod" aria-label="Colorear por">
                 <option value="aire">Color: aire fresco o usado</option>
                 <option value="eta">Color: etapa de la mina</option>
+                <option value="tipo">Color: tipo de labor</option>
                 <option value="q">Color: caudal</option>
                 <option value="v">Color: velocidad</option>
                 <option value="dp">Color: caída de presión</option>
@@ -1263,7 +1286,8 @@
     <script src="../vendor/supabase-2.121.0.js"></script>
     <script src="../pro/config.js?v=5e3352a1"></script>
     <script src="../normas.js?v=e06d405e"></script>
-    <script src="engine-vent.js?v=4151ec41"></script>
+    <script src="engine-vent.js?v=d1386aa9"></script>
+    <script src="diseno.js?v=ebe566cb"></script>
     <script src="etapas.js?v=49e58ade"></script>
     <script src="visor.js?v=2bd81053"></script>
     <script src="../vendor/earcut-3.3.0.js"></script>
@@ -1271,7 +1295,7 @@
     <script src="../calc.js?v=37ba9b55"></script>
     <script src="../motor3d.js?v=886cf08f"></script>
     <script src="../escritorio.js?v=2486e29b"></script>
-    <script src="vent.js?v=7d2d67a9"></script>
+    <script src="vent.js?v=04541000"></script>
     <script src="../update.js?v=11be695a"></script>
   </body>
 </html>
