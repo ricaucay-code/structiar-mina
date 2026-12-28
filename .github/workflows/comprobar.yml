@@ -50,27 +50,6 @@ jobs:
   publicar:
     name: Publicar el sitio
     needs: [codigo, pantallas]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
     steps:
-      - id: modo
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: echo "tipo=$(gh api repos/${{ github.repository }}/pages --jq .build_type)" >> "$GITHUB_OUTPUT"
-      - if: steps.modo.outputs.tipo == 'workflow'
-        uses: actions/checkout@v4
-      - if: steps.modo.outputs.tipo == 'workflow'
-        run: rm -rf .git .github pruebas herramientas supabase package.json package-lock.json
-      - if: steps.modo.outputs.tipo == 'workflow'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
-      - if: steps.modo.outputs.tipo == 'workflow'
-        uses: actions/deploy-pages@v4
+      - run: echo 'Aquí se publicaría'

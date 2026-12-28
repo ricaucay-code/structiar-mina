@@ -224,3 +224,4 @@
   }
   root.FOCOS = { riesgo: riesgo, mant: mant, lectura: lectura, repite: repite };
 })(typeof window !== 'undefined' ? window : globalThis);
+nadieDefineEsto();

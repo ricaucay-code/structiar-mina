@@ -1,10 +1,10 @@
-const C = 'structiar-8984265b';
+const C = 'structiar-2d3286d4';
 const SHELL = [
   './',
   'marco.js?v=2e3210bc',
   'config.js?v=2765d2bc',
   'normas.js?v=e06d405e',
-  'focos.js?v=297ce648',
+  'focos.js?v=c244cf45',
   'plan.js?v=33ddb87b',
   'pro/engine.js?v=a0dc0b8a',
   'pro/engine-calib.js?v=39718b5c',
