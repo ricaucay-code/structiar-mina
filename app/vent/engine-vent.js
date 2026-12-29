@@ -1566,11 +1566,16 @@
     return F;
   }
   async function empaca(P) {
-    var j = JSON.stringify({ nodos: P.nodos, ramas: P.ramas, labores: P.labores });
+    var j = JSON.stringify({ nodos: P.nodos, ramas: P.ramas, labores: P.labores, tajos: P.tajos });
     if (j.length < 25000 || typeof CompressionStream === 'undefined') return P;
     /* las muy grandes van por columnas: los mismos datos ocupan menos de la mitad */
     if (j.length > 300000)
-      j = JSON.stringify({ nodosC: columnas(P.nodos), ramasC: columnas(P.ramas), labores: P.labores });
+      j = JSON.stringify({
+        nodosC: columnas(P.nodos),
+        ramasC: columnas(P.ramas),
+        labores: P.labores,
+        tajosC: P.tajos && P.tajos.length ? columnas(P.tajos) : undefined
+      });
     var b = new Uint8Array(
         await new Response(new Blob([j]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
       ),
@@ -1580,6 +1585,7 @@
     delete o.nodos;
     delete o.ramas;
     delete o.labores;
+    delete o.tajos;
     return o;
   }
   async function desempaca(d) {
@@ -1599,6 +1605,8 @@
     var o = Object.assign({}, d, JSON.parse(s + dec.decode()));
     if (o.nodosC) o.nodos = filas(o.nodosC);
     if (o.ramasC) o.ramas = filas(o.ramasC);
+    if (o.tajosC) o.tajos = filas(o.tajosC);
+    delete o.tajosC;
     delete o.nodosC;
     delete o.ramasC;
     delete o.gz;

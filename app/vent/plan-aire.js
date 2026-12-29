@@ -81,26 +81,47 @@
         tajo: t.id
       });
     });
-    /* los camiones no entran al tajo: trabajan en el aire de paso del nivel */
-    Object.keys(zc).forEach(function (z) {
-      var t = L.filter(function (l) {
-        return l.zona === z;
-      })[0];
-      if (zc[z])
-        L.push({
-          n: 'Acarreo ' + z,
-          zona: z,
-          en: t.en,
-          w: o.sec[0],
-          h: o.sec[1],
-          pers: zc[z],
-          exp: 'no',
-          paso: true,
-          eq: [eq(F.cam, zc[z], 85, 60)]
+    /* los camiones no entran al tajo: trabajan en el aire de paso, mitad cargando en el acceso del nivel y mitad en la
+       rampa. Los dos grupos cuentan en el aire del nivel, que es el que baja o sube por esa rampa */
+    var enR = {};
+    net.ramas.forEach(function (b) {
+      if (b.tipo === 'rampa')
+        [b.a, b.b].forEach(function (k) {
+          (enR[k] = enR[k] || []).push(b);
         });
+    });
+    Object.keys(zc).forEach(function (z) {
+      if (!zc[z]) return;
+      var t = L.filter(function (l) {
+          return l.zona === z;
+        })[0],
+        /* acceso del nivel: el tramo que toca la rampa */
+        ac = net.ramas.filter(function (b) {
+          return b.zona === z && !esCh(b) && b.tipo !== 'rampa' && !b.col && (enR[b.a] || enR[b.b]);
+        })[0],
+        ra = ac && (enR[ac.a] || enR[ac.b])[0],
+        k = ra ? Math.ceil(zc[z] / 2) : zc[z];
+      function grupo(n, en, q) {
+        if (q)
+          L.push({
+            n: n,
+            zona: z,
+            en: en,
+            w: B[en[0]].w,
+            h: B[en[0]].h,
+            pers: q,
+            exp: 'no',
+            paso: true,
+            eq: [eq(F.cam, q, 85, 60)]
+          });
+      }
+      grupo('Carga ' + z, ac ? [ac.id] : t.en, k);
+      if (ra) grupo('Acarreo por rampa, ' + z, [ra.id], zc[z] - k);
     });
     var usa = {},
       frs = 0;
+    /* los tramos seguidos de una misma rampa o crucero son un solo frente que avanza */
+    var gr = [];
     m.ramas
       .map(function (id) {
         return B[id];
@@ -108,10 +129,29 @@
       .filter(function (b) {
         return b && !esCh(b);
       })
-      .sort(function (a, b) {
-        return +b.L - +a.L;
-      })
       .forEach(function (b) {
+        var g = { t: b.tipo, r: [b], k: {} };
+        g.k[b.a] = g.k[b.b] = 1;
+        if (b.tipo === 'rampa' || b.tipo === 'crucero')
+          gr = gr.filter(function (x) {
+            if (x.t !== b.tipo || !(x.k[b.a] || x.k[b.b])) return true;
+            g.r = x.r.concat(g.r);
+            Object.assign(g.k, x.k);
+            return false;
+          });
+        gr.push(g);
+      });
+    gr.map(function (g) {
+      g.L = g.r.reduce(function (s, b) {
+        return s + (+b.L || 0);
+      }, 0);
+      return g;
+    })
+      .sort(function (a, b) {
+        return b.L - a.L;
+      })
+      .forEach(function (g) {
+        var b = g.r[0];
         if (frs >= Math.min(m.fr, o.maxFr || 12)) return;
         var k = b.zona || b.n;
         /* dos frentes por nivel como mucho: el mismo jumbo los atiende en secuencia */
@@ -120,7 +160,9 @@
         L.push({
           n: 'Frente ' + b.n,
           zona: b.zona || '',
-          en: [b.id],
+          en: g.r.map(function (x) {
+            return x.id;
+          }),
           w: b.w,
           h: b.h,
           pers: 4,
@@ -252,6 +294,14 @@
       CH = net.ramas.filter(esCh).map(function (r) {
         return { x: (R.N[r.a].x + R.N[r.b].x) / 2, y: (R.N[r.a].y + R.N[r.b].y) / 2, L: largo(r, R.N) };
       });
+    /* cada chimenea dibujada atrae solo a la posición que le queda más cerca: ingreso y retorno no caen en el mismo sitio */
+    var US = [0.03, 0.27, 0.5, 0.73, 0.97],
+      ext = percentil(s, 1) - percentil(s, 0);
+    function suya(d, v) {
+      return US.every(function (u) {
+        return Math.abs(percentil(s, u) - d) >= Math.abs(v - d) - 1e-9;
+      });
+    }
     function en(u) {
       var v = percentil(s, u),
         q = P.filter(function (k, i) {
@@ -268,7 +318,8 @@
         dm = 0;
       /* si hay chimeneas dibujadas cerca, el eje pasa por donde se acumulan más metros */
       CH.forEach(function (h) {
-        if (Math.abs((h.x - cx) * ux + (h.y - cy) * uy - v) > 0.18 * (percentil(s, 1) - percentil(s, 0))) return;
+        var d = (h.x - cx) * ux + (h.y - cy) * uy;
+        if (Math.abs(d - v) > 0.18 * ext || !suya(d, v)) return;
         var l = CH.reduce(function (x, i) {
           return x + (plano(h, i) < 40 ? i.L : 0);
         }, 0);
@@ -293,7 +344,7 @@
      De abajo arriba por los niveles indicados y hasta superficie. En cada nivel queda un tramo de conexión aparte,
      que es donde va el regulador o la puerta. */
   function columna(W, R, eje, niveles, zSup, tipo, num) {
-    var C = { tipo: tipo, num: num, tramos: [], con: {}, pasos: [] },
+    var C = { tipo: tipo, num: num, tramos: [], con: {}, pasos: [], pie: {} },
       ref = { x: eje.x, y: eje.y },
       prev = null,
       nom = tipo === 'ret' ? 'retorno' : 'ingreso';
@@ -318,9 +369,9 @@
       return m;
     }
     /* une el nudo de la columna con el nivel; si la chimenea dibujada nace en el propio nivel, basta un tramo corto */
-    function conecta(q, k, en) {
+    function conecta(q, k, en, lim) {
       if (C.con[q.n]) return;
-      var c = en && R.ok[en.id] ? [0, en] : cercano(q, k, 180);
+      var c = en && R.ok[en.id] ? [0, en] : cercano(q, k, lim || 180);
       if (!c) return;
       C.con[q.n] = ramaN({
         n: (tipo === 'ret' ? 'Retorno ' : 'Ingreso ') + num + ' · ' + q.n,
@@ -376,6 +427,7 @@
           );
         }
       }
+      C.pie[q.n] = k;
       conecta(q, k, ch ? ch.lo : prev && prev.en);
       var t, b;
       if (ch) {
@@ -416,6 +468,13 @@
       prev = t;
     });
     C.tope = C.tramos[C.tramos.length - 1].b;
+    C.lejos = function (q) {
+      var c = cercano(q, C.pie[q.n], 600);
+      return c ? c[0] : 1 / 0;
+    };
+    C.une = function (q) {
+      conecta(q, C.pie[q.n], null, 600);
+    };
     return C;
   }
 
@@ -470,6 +529,22 @@
         b.tapa = true;
         tap++;
       }
+    });
+    /* un nivel corto puede quedar lejos de todos los ejes: se une con una galería al que tenga más cerca */
+    nivs.forEach(function (z) {
+      if (
+        !q[z.n] ||
+        ret.some(function (k) {
+          return k.con[z.n];
+        })
+      )
+        return;
+      ret
+        .slice()
+        .sort(function (a, b) {
+          return a.lejos(z) - b.lejos(z);
+        })[0]
+        .une(z);
     });
     /* caudal de retorno por nivel y eje: fijo donde trabaja gente, puerta cerrada donde no */
     var fijos = [];

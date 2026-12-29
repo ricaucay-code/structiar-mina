@@ -588,8 +588,120 @@
     r.U = U;
     return r;
   }
+  /* sólidos del diseño (CUERPO.arma): cada vértice lleva sus meses, así que niveles superpuestos en planta
+     tienen cada uno su fecha. tMh: x mes, y zona, z pintar por etapa; tTj: 0 sin tajos, 1 tajos según su etapa, 2 tajos con su color propio */
+  function etapa(mt, U, tajo, linea) {
+    mt.onBeforeCompile = function (s) {
+      Object.assign(s.uniforms, U);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', 'attribute vec4 aT;varying vec4 vT;\n#include <common>')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=aT;');
+      var c =
+        'if(tMh.y>.5&&abs(vT.w-tMh.y)>.5)discard;' +
+        (tajo ? 'if(tTj<.5)discard;' : '') +
+        'if(tMh.x>=0.&&vT.x>.5&&vT.x>tMh.x+.01)discard;';
+      if (linea !== 2)
+        c +=
+          (tajo ? 'if(tMh.x>=0.&&tTj<1.5){' : 'if(tMh.x>=0.){') +
+          (tajo
+            ? linea
+              ? 'if(vT.z>.5&&vT.z<=tMh.x)diffuseColor.rgb=vec3(.05,.04,.07);'
+              : 'if(vT.z>.5&&vT.z<=tMh.x)diffuseColor.rgb=vec3(.12,.095,.155);else if(vT.y>.5&&vT.y<=tMh.x)diffuseColor.rgb=vec3(.38,.26,.62);else diffuseColor.rgb=vec3(.86,.50,.10);'
+            : 'if(vT.z>.5&&vT.z<=tMh.x)diffuseColor.rgb=vec3(.12,.095,.155);else if(tMh.z>.5){diffuseColor.rgb=vec3(.08,.36,.57);if(vT.x>.5&&tMh.x-vT.x<3.)diffuseColor.rgb=vec3(.86,.25,.04);}') +
+          '}';
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', 'varying vec4 vT;uniform vec4 tMh;uniform float tTj;\n#include <common>')
+        .replace(
+          linea === 2 ? '#include <clipping_planes_fragment>' : '#include <color_fragment>',
+          (linea === 2 ? '#include <clipping_planes_fragment>' : '#include <color_fragment>') + '\n' + c
+        );
+    };
+    mt.customProgramCacheKey = function () {
+      return 'et' + (tajo ? 1 : 0) + (linea || 0);
+    };
+    return mt;
+  }
+  function cuerpos(m) {
+    var U = {
+        tMt: { value: null },
+        tMh: { value: { x: -1, y: 0, z: 0, w: 0 } },
+        tTj: { value: 1 }
+      },
+      r = [],
+      G = null,
+      B = null;
+    function geo(q, normal) {
+      var g = new T.BufferGeometry();
+      g.setAttribute('position', new T.BufferAttribute(q.v, 3));
+      if (normal) g.setAttribute('normal', new T.BufferAttribute(q.n, 3));
+      g.setAttribute('color', new T.BufferAttribute(new Float32Array(q.v.length).fill(0.5), 3));
+      g.setAttribute('aT', new T.BufferAttribute(q.t, 4));
+      return g;
+    }
+    function pieza(q, tajo) {
+      var x = new T.Mesh(
+        geo(q, true),
+        etapa(
+          new T.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.92,
+            metalness: 0,
+            side: T.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: 1,
+            polygonOffsetUnits: 1
+          }),
+          U,
+          tajo,
+          0
+        )
+      );
+      x.receiveShadow = true;
+      x.customDepthMaterial = etapa(new T.MeshDepthMaterial({ side: T.DoubleSide }), U, tajo, 2);
+      r.push(x);
+      return x;
+    }
+    G = pieza(m.galerias, false);
+    if (m.tajos.v.length) {
+      B = pieza(m.tajos, true);
+      var l = new T.LineSegments(
+        geo(m.aristas, false),
+        etapa(new T.LineBasicMaterial({ vertexColors: true }), U, true, 1)
+      );
+      l.geometry.attributes.color.array.fill(0.02);
+      r.push(l);
+    }
+    function tinta(x, q, f) {
+      var c = x.geometry.attributes.color,
+        a = c.array,
+        M = {};
+      for (var i = 0; i < q.d.length; i++) {
+        var k = q.d[i],
+          w = M[k];
+        if (!w) {
+          var h = parseInt(String(f(k) || '#4B6070').slice(1), 16);
+          w = M[k] = [lin(((h >> 16) & 255) / 255), lin(((h >> 8) & 255) / 255), lin((h & 255) / 255)];
+        }
+        a[i * 3] = w[0];
+        a[i * 3 + 1] = w[1];
+        a[i * 3 + 2] = w[2];
+      }
+      c.needsUpdate = true;
+    }
+    r.U = U;
+    /* fr y ft: índice de tramo o tajo → '#RRGGBB' */
+    r.tinta = function (fr, ft) {
+      tinta(G, m.galerias, fr);
+      if (B) tinta(B, m.tajos, ft);
+    };
+    r.verTajos = function (si, propio) {
+      U.tTj.value = si ? (propio ? 2 : 1) : 0;
+    };
+    return r;
+  }
   window.M3D = {
     cargar: cargar,
+    cuerpos: cuerpos,
     crear: function (cv) {
       return T ? crear(cv) : null;
     },

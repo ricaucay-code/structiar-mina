@@ -443,6 +443,27 @@
       .tb button:disabled {
         opacity: 0.4;
       }
+      .gmp {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin: 4px 0 10px;
+      }
+      .gmp .gt {
+        font: 500 9.5px var(--f-b);
+        fill: var(--muted, currentColor);
+      }
+      .panel details {
+        margin: 8px 0;
+      }
+      .panel summary {
+        cursor: pointer;
+        font-weight: 600;
+        padding: 6px 0;
+      }
+      tr.on td {
+        font-weight: 600;
+      }
       .tb select option {
         color: #111;
         background: #fff;
@@ -662,6 +683,16 @@
         display: grid;
         grid-template-columns: auto 1fr;
         gap: 9px;
+      }
+      .al li > .tag {
+        align-self: start;
+      }
+      .al.fr input {
+        flex: none;
+      }
+      .al.fr li {
+        grid-template-columns: 1fr auto;
+        align-items: center;
       }
       .al li:first-child {
         border-top: 0;
@@ -1184,8 +1215,10 @@
                 <option value="dp">Color: caída de presión</option>
                 <option value="kw">Color: potencia</option>
                 <option value="ctl">Color: control de hoy</option>
-                <option value="gas">Color: gas simulado</option></select
-              ><button data-a="sol" id="bSol" hidden>Galerías</button><button data-a="ejes" id="bEj" hidden>Red</button>
+                <option value="gas">Color: gas simulado</option>
+                <option value="real">Color: diseño contra real</option></select
+              ><button data-a="sol" id="bSol" hidden>Galerías</button><button data-a="ejes" id="bEj" hidden>Red</button
+              ><button data-a="tajos3d" id="bTj" hidden>Tajos</button>
             </div>
             <div class="tb b">
               <button data-v="3d" aria-label="Vista 3D" title="Vista 3D (1)">
@@ -1286,16 +1319,22 @@
     <script src="../vendor/supabase-2.121.0.js"></script>
     <script src="../pro/config.js?v=5e3352a1"></script>
     <script src="../normas.js?v=e06d405e"></script>
-    <script src="engine-vent.js?v=d1386aa9"></script>
-    <script src="diseno.js?v=663136a2"></script>
+    <script src="engine-vent.js?v=1591974f"></script>
+    <script src="diseno.js?v=f5353980"></script>
+    <script src="plan-mina.js?v=8395149a"></script>
+    <script src="plan-aire.js?v=8909b671"></script>
+    <script src="compara.js?v=ad6c5511"></script>
+    <script src="cuerpo.js?v=3da29e02"></script>
+    <script src="modelo.js?v=40ad84a8"></script>
+    <script src="minado.js?v=0daa8bbd"></script>
     <script src="etapas.js?v=49e58ade"></script>
-    <script src="visor.js?v=2bd81053"></script>
+    <script src="visor.js?v=51e13762"></script>
     <script src="../vendor/earcut-3.3.0.js"></script>
     <script src="solido.js?v=514e3e53"></script>
     <script src="../calc.js?v=37ba9b55"></script>
-    <script src="../motor3d.js?v=886cf08f"></script>
+    <script src="../motor3d.js?v=c44b2817"></script>
     <script src="../escritorio.js?v=2486e29b"></script>
-    <script src="vent.js?v=4fc97fa6"></script>
+    <script src="vent.js?v=6082d2f6"></script>
     <script src="../update.js?v=11be695a"></script>
   </body>
 </html>

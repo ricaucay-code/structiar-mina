@@ -449,12 +449,22 @@
             q = pr(m[b.b]);
           return { b: b, p: p, q: q, d: p.d + q.d };
         })
+        /* solo lo que cae en pantalla: al acercarse a una mina grande vuelven las flechas y los números */
+        .filter(function (o) {
+          return (
+            Math.max(o.p.x, o.q.x) > -30 &&
+            Math.min(o.p.x, o.q.x) < W + 30 &&
+            Math.max(o.p.y, o.q.y) > -30 &&
+            Math.min(o.p.y, o.q.y) < Hh + 30
+          );
+        })
         .sort(function (a, b) {
           return b.d - a.d;
         });
       x.lineCap = 'round';
       hayAnim = false;
       var mucho = B.length > 700,
+        solo = !!(H.soloMarcas && H.soloMarcas()),
         px =
           B.map(function (o) {
             return Math.hypot(o.q.x - o.p.x, o.q.y - o.p.y);
@@ -514,14 +524,16 @@
           ln(o.p, o.q);
           x.globalAlpha = 1;
         }
-        x.strokeStyle = '#050c12';
-        x.lineWidth = w + 2.5;
-        ln(o.p, o.q);
-        x.strokeStyle = c;
-        x.lineWidth = w;
-        if (b.cerr) x.setLineDash([3, 9]);
-        ln(o.p, o.q);
-        x.setLineDash([]);
+        if (!solo) {
+          x.strokeStyle = '#050c12';
+          x.lineWidth = w + 2.5;
+          ln(o.p, o.q);
+          x.strokeStyle = c;
+          x.lineWidth = w;
+          if (b.cerr) x.setLineDash([3, 9]);
+          ln(o.p, o.q);
+          x.setLineDash([]);
+        }
         var q = H.q(b),
           L = Math.hypot(o.q.x - o.p.x, o.q.y - o.p.y);
         if (Math.abs(q.v) > 0.5 && L > 14 && !mucho) {
@@ -588,10 +600,11 @@
         x.stroke();
         rotL.push([l.n, q.x, q.y - 12, '#F4E3B8', on]);
       });
-      if (!mucho || C.s > 1)
+      if (!mucho || C.s > 1 || solo)
         R.nodos.forEach(function (n) {
-          var p = pr(n),
-            on = sel && sel.t === 'n' && sel.id === n.id;
+          var on = sel && sel.t === 'n' && sel.id === n.id;
+          if (solo && !n.sup && !on) return;
+          var p = pr(n);
           if (n.sup) {
             x.fillStyle = on ? '#fff' : '#EAF2F6';
             x.beginPath();

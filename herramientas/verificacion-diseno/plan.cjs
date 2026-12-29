@@ -136,6 +136,13 @@ function mina(c, flota) {
     q + 'cada labor toma de un tramo con aire',
     v.mejor.labores.every(l => l.rama && (l.justo || Math.abs(s.ramas[l.rama].q) > 0.5) && inR[l.rama])
   );
+  const cabezas = net.nodos.filter(k => k.sup && k.n.includes('de aire'));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  ok(
+    q + 'ingreso y retorno no salen en el mismo sitio',
+    cabezas.every(a => cabezas.every(b => a.n.slice(0, 6) === b.n.slice(0, 6) || dist(a, b) > 40)),
+    cabezas.map(k => [k.n, k.x, k.y])
+  );
   ok(q + 'ventilador en la salida de cada retorno', net.ramas.filter(b => b.fan).length === v.mejor.ret);
   ok(
     q + 'aire que entra = aire que sale = requerido',
@@ -143,6 +150,27 @@ function mina(c, flota) {
     [s.entra, v.mejor.Q]
   );
 });
+
+/* ---------- mina modelo: el recorrido completo ---------- */
+{
+  const MM = require('../../app/vent/modelo.js').arma();
+  const re = MM.real.res;
+  ok('modelo: ocho niveles y sus tajos', MM.diseno.niveles === 8 && MM.tajos.length > 150, MM.tajos.length);
+  ok(
+    'modelo: lo excavado se mide',
+    re.total.av > 20 && re.total.av < 45 && re.sobre[1] > 5 && re.tajos.hechos === 5,
+    re
+  );
+  ok('modelo: mallas cerradas', MM.real.st.malas === 0);
+  const a = indice(MM.ramas);
+  MM.real.ramas.forEach(x => (a[x.id].av = x.av));
+  const p = PM.mejor(MM, MM.tajos, {});
+  ok('modelo: programa completo', p.ok && !p.pendientes && !p.sinAcceso.length, p.total);
+  const falta = MM.ramas.reduce((s, b) => s + (b.av >= 0.98 ? 0 : b.L * (1 - (b.av || 0))), 0);
+  ok('modelo: solo programa lo que falta', cerca(p.total.m, falta, 0.01 * falta), [p.total.m, falta]);
+  const v = PA.ventilar(MM, MM.tajos, p, { cr: V.criterios('PE', {}, 'int'), msnm: 3000, tExt: 12, tInt: 18 });
+  ok('modelo: circuito de aire', v.ok && v.mejor.ok, v.err);
+}
 
 /* ---------- accesos que faltan ---------- */
 {

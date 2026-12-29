@@ -208,15 +208,22 @@
       return ET.existe(l, S.fecha);
     });
   }
+  /* busca por identificador; recuerda la posición para no recorrer miles de tramos en cada consulta */
+  var DON = {};
+  function busca(L, id) {
+    var i = DON[id];
+    if (i != null && L[i] && L[i].id === id) return L[i];
+    for (i = 0; i < L.length; i++)
+      if (L[i].id === id) {
+        DON[id] = i;
+        return L[i];
+      }
+  }
   function rama(id) {
-    return P.ramas.filter(function (b) {
-      return b.id === id;
-    })[0];
+    return busca(P.ramas, id);
   }
   function nodo(id) {
-    return P.nodos.filter(function (b) {
-      return b.id === id;
-    })[0];
+    return busca(P.nodos, id);
   }
   function labor(id) {
     return P.labores.filter(function (b) {
@@ -281,7 +288,8 @@
       rec: rec,
       sis: sis,
       re: re,
-      vent: sis.sis !== 'difusion' && !!d,
+      /* un camión trabaja en el aire de paso: no lleva ducto ni ventilador auxiliar */
+      vent: !l.paso && sis.sis !== 'difusion' && !!d,
       qr: b ? Math.abs(b.qmin) : null,
       rama: b
     };
@@ -301,7 +309,8 @@
       : { ok: false, err: ['Dibuja la red o crea una con «Nueva red»'] };
     var con = {};
     P.labores.forEach(function (l) {
-      if (viv(l) && l.rama) con[l.rama] = 1;
+      /* un equipo de paso no dispara: el aire se diluye en el mismo tramo y sigue contando como fresco */
+      if (viv(l) && l.rama && !l.paso) con[l.rama] = 1;
     });
     cal = sol.ok ? E.calidad(P, sol, con) : {};
     LD = {};
@@ -383,9 +392,11 @@
         },
         sg = sol.ramas[l.rama].q >= 0 ? 1 : -1,
         an = P.labores.filter(function (k) {
-          return k !== l && viv(k) && k.rama === l.rama && (fp(k) - fp(l)) * sg < 0;
+          return k !== l && !k.paso && viv(k) && k.rama === l.rama && (fp(k) - fp(l)) * sg < 0;
         });
-      if (cal[l.rama]) add('aviso', l.n + ': recibe aire que ya pasó por otra labor', s);
+      if (l.paso) {
+        /* el aviso que importa es el de su tramo */
+      } else if (cal[l.rama]) add('aviso', l.n + ': recibe aire que ya pasó por otra labor', s);
       else if (an.length)
         add(
           'aviso',
@@ -396,10 +407,12 @@
           s
         );
       if (d.vent && d.d.alta) add('aviso', l.n + ': el ducto pide ' + fx(d.d.dp) + ' Pa; usa mayor diámetro', s);
-      if (!d.d && d.sis.sis !== 'difusion')
+      if (!d.d && !l.paso && d.sis.sis !== 'difusion')
         add('aviso', l.n + ': ningún ducto normal cabe en la sección; revisa el caudal o usa dos líneas', s);
-      if (d.r.excede) add('aviso', l.n + ': la velocidad necesaria pasa del máximo de ' + cr.vmax + ' m/min', s);
+      if (d.r.excede && !l.paso)
+        add('aviso', l.n + ': la velocidad necesaria pasa del máximo de ' + cr.vmax + ' m/min', s);
     });
+    var ve = [];
     P.ramas.forEach(function (b) {
       var x = sol.ramas[b.id];
       if (!x) return;
@@ -417,11 +430,35 @@
           add('aviso', b.n + ': el punto de trabajo queda más allá del último dato del catálogo', s);
         else if (x.fan > a.p0 * 0.9) add('aviso', b.n + ': el ventilador opera cerca del bombeo', s);
       }
-      if (b.sup !== 'rb' && b.forma !== 'circ' && x.v > cr.vmax)
-        add('aviso', b.n + ': velocidad de ' + fx(x.v) + ' m/min, máximo ' + cr.vmax, s);
+      if (b.sup !== 'rb' && b.forma !== 'circ' && x.v > cr.vmax) ve.push({ b: b, v: x.v, s: s });
       if (b.forma === 'circ' && x.v > 1200) add('aviso', b.n + ': más de 20 m/s en la chimenea; revisa el diámetro', s);
       if (hayL && x.v < cr.vmin) add('aviso', b.n + ': velocidad de ' + fx(x.v, 1) + ' m/min, mínimo ' + cr.vmin, s);
     });
+    ve.sort(function (a, b) {
+      return b.v - a.v;
+    });
+    if (ve.length > 5)
+      add(
+        'aviso',
+        ve.length +
+          ' tramos (' +
+          fx(
+            ve.reduce(function (m, k) {
+              return m + (+k.b.L || 0);
+            }, 0)
+          ) +
+          ' m) pasan de ' +
+          cr.vmax +
+          ' m/min. El más alto, ' +
+          ve[0].b.n +
+          ' con ' +
+          fx(ve[0].v),
+        ve[0].s
+      );
+    else
+      ve.forEach(function (k) {
+        add('aviso', k.b.n + ': velocidad de ' + fx(k.v) + ' m/min, máximo ' + cr.vmax, k.s);
+      });
     ET.revisa(P, S.fecha).forEach(function (x) {
       add(x.n, x.t, x.s);
     });
@@ -610,7 +647,8 @@
     esc0 = { off: {}, s: {}, cerr: {} };
     if (!conTopo) armaTopo(null);
   }
-  function carga(si) {
+  function carga(si, t) {
+    $('#carga').textContent = t || 'Cargando la mina de ejemplo…';
     $('#carga').hidden = !si;
   }
   function demo() {
@@ -708,6 +746,7 @@
   function colorR(b) {
     if (S.color === 'eta') return ET.EST[etapaR(b)][1];
     if (S.color === 'tipo') return CTIPO[b.tipo] || '#4B6070';
+    if (S.color === 'real') return MI.color(b);
     var x = sol && sol.ok && sol.ramas[b.id];
     if (!x) return '#4B6070';
     if (S.color === 'gas') return S.gas ? colorGas(gasDe(b)) : '#4B6070';
@@ -764,6 +803,10 @@
               })
           )
         : 'Importa los ejes de un diseño (DXF) para ver el tipo de cada labor';
+    else if (c === 'real')
+      h = P.real
+        ? i(MI.leyenda.concat(cu && cuT && P.tajos.length ? [['#8C6FC4', 'Tajo extraído']] : []))
+        : 'Elige los sólidos levantados en «Plan de mina» para comparar';
     else if (c === 'aire')
       h = i([
         ['#35B5B0', 'Fresco'],
@@ -822,13 +865,32 @@
           '</div>';
       h = redV ? '<div>' + h + '</div><div style="margin-top:7px">' + t + '</div>' : t;
     }
+    if (cu && cuV && cuT && c !== 'real' && P.tajos && P.tajos.length)
+      h +=
+        '<div style="margin-top:5px">' +
+        i(
+          S.fecha
+            ? [
+                ['#EEBC59', 'Tajo en extracción'],
+                ['#A68BCE', 'Extraído'],
+                ['#61576E', 'Rellenado']
+              ]
+            : [
+                ['#D9B36A', 'Tajo primario'],
+                ['#B9823F', 'Tajo secundario']
+              ]
+        ) +
+        '</div>';
     $('#leg').innerHTML = h;
   }
   function etiqueta(b) {
     var x = sol && sol.ok && sol.ramas[b.id];
     if (!x) return '';
     if (S.color === 'eta' || S.color === 'tipo') return '';
+    if (S.color === 'real') return b.rw ? fx(b.rw, 1) + ' × ' + fx(b.rh, 1) : '';
     if (S.color === 'gas' && S.gas) return fx(gasDe(b)) + ' ppm';
+    /* en una mina grande, los tramos sin aire no llevan número: taparían a los que sí tienen */
+    if (P.ramas.length > 150 && Math.abs(x.qmin) < 1) return '';
     if (S.color === 'v') return fx(x.v) + ' m/min';
     if (S.color === 'dp') return fx(Math.abs(x.dp)) + ' Pa';
     if (S.color === 'kw') return fx(kwR(x), 1) + ' kW';
@@ -1323,20 +1385,24 @@
         d.vent ? fx(d.d.hp, d.d.hp % 1 ? 1 : 0) + ' HP' + (d.d.n > 1 ? ' × ' + d.d.n : '') : ''
       ) +
       '</div>';
-    h +=
-      '<p><b>' +
-      NSIS[d.sis.sis] +
-      '.</b> ' +
-      d.sis.por[d.sis.sis]
-        .filter(function (w) {
-          return w[0] > 0;
-        })
-        .map(function (w) {
-          return esc(w[1]);
-        })
-        .join('. ') +
-      '.</p>';
-    if (d.sis.sis !== 'difusion')
+    if (l.paso)
+      h +=
+        '<p><b>En aire de paso.</b> El equipo trabaja en un tramo por donde ya circula el aire de la mina: no lleva ducto ni ventilador auxiliar. Ese tramo debe llevar al menos lo que pide.</p>';
+    else
+      h +=
+        '<p><b>' +
+        NSIS[d.sis.sis] +
+        '.</b> ' +
+        d.sis.por[d.sis.sis]
+          .filter(function (w) {
+            return w[0] > 0;
+          })
+          .map(function (w) {
+            return esc(w[1]);
+          })
+          .join('. ') +
+        '.</p>';
+    if (!l.paso && d.sis.sis !== 'difusion')
       h +=
         '<p class="note">Salida del ducto a no más de ' +
         fx(d.sis.sis === 'aspirante' ? d.sis.dAsp : d.sis.dImp, 1) +
@@ -3293,6 +3359,7 @@
   /* ---------- pintar ---------- */
   var TABS = [
     ['modelo', 'Modelo'],
+    ['plan', 'Plan de mina'],
     ['eta', 'Etapas'],
     ['req', 'Requerimiento'],
     ['sim', 'Simular'],
@@ -3302,12 +3369,22 @@
   function lateral() {
     var s = $('#side'),
       y = s.scrollTop;
-    s.innerHTML = S.tab === 'sim' ? vSim() : S.tab === 'ctl' ? vCtl() : S.tab === 'eta' ? vEta() : pModelo();
+    s.innerHTML =
+      S.tab === 'sim'
+        ? vSim()
+        : S.tab === 'ctl'
+          ? vCtl()
+          : S.tab === 'eta'
+            ? vEta()
+            : S.tab === 'plan'
+              ? MI.vista()
+              : pModelo();
     s.scrollTop = y;
   }
   function ligero() {
     maximo();
     leyenda();
+    cuerpo();
     V.pinta();
     $('#bUn').disabled = !hist.length;
     $('#bRe').disabled = !fut.length;
@@ -3353,7 +3430,11 @@
     var b = '';
     if (P.demo)
       b =
-        '<div class="ban"><span><b>Mina de ejemplo: Lisheen, Irlanda (datos públicos).</b> Equipos, personas y mediciones son supuestos. Mueve la línea de tiempo o toca una labor; aquí nada se guarda.</span>' +
+        '<div class="ban"><span>' +
+        (P.modelo
+          ? '<b>Mina modelo inventada: tajeo por subniveles.</b> Diseño, avance real, plan y circuito de aire se calculan en tu equipo. Cambia lo que quieras; aquí nada se guarda.'
+          : '<b>Mina de ejemplo: Lisheen, Irlanda (datos públicos).</b> Equipos, personas y mediciones son supuestos. Mueve la línea de tiempo o toca una labor; aquí nada se guarda.') +
+        '</span>' +
         (leerLocal() || S.nube
           ? '<button class="btn sm" data-a="volverred">Volver a mi red</button>'
           : '<button class="btn sm" data-a="nueva">Crear mi red</button>') +
@@ -3538,8 +3619,14 @@
       return;
     }
     if (t.id === 'file') {
-      archivo(t.files[0]);
+      var fs = Array.prototype.slice.call(t.files);
       t.value = '';
+      t.multiple = false;
+      if (alElegir) {
+        var fe = alElegir;
+        alElegir = null;
+        fe(fs);
+      } else archivo(fs[0]);
       return;
     }
     if (t.closest('#fm')) {
@@ -3710,13 +3797,16 @@
   }
   function archivoM() {
     dlg(
-      '<h2>Archivo</h2><div class="row"><button class="btn" data-a="exp">Descargar copia</button><button class="btn g" data-a="imp">Abrir copia</button><button class="btn g" data-a="dxf">Importar ejes (DXF)</button><button class="btn g" data-a="topo">Topografía 3D (DXF)</button><button class="btn g" data-a="ej">Ver el ejemplo</button></div><p class="note" style="margin-top:12px">Ejes: el DXF trae el centro de las labores como líneas; reconozco rampas, niveles, tajos y método, y armo la red. Topografía: trae el contorno levantado de labores y pilares, y se ve como galerías sólidas. Los dos en metros.</p><div class="row"><button class="btn g" data-a="cerrar">Cerrar</button></div>'
+      '<h2>Archivo</h2><div class="row"><button class="btn" data-a="exp">Descargar copia</button><button class="btn g" data-a="imp">Abrir copia</button><button class="btn g" data-a="dxf">Importar ejes (DXF)</button><button class="btn g" data-a="topo">Topografía 3D (DXF)</button><button class="btn g" data-a="ej">Ver el ejemplo</button><button class="btn g" data-a="modelo">Mina modelo por subniveles</button></div><p class="note" style="margin-top:12px">Ejes: el DXF trae el centro de las labores como líneas; reconozco rampas, niveles, tajos y método, y armo la red. Topografía: trae el contorno levantado de labores y pilares, y se ve como galerías sólidas. Los dos en metros.</p><div class="row"><button class="btn g" data-a="cerrar">Cerrar</button></div>'
     );
   }
-  var tF = '';
+  var tF = '',
+    alElegir = null;
   function pedir(t) {
     tF = t;
+    alElegir = null;
     var f = $('#file');
+    f.multiple = false;
     f.accept =
       t === 'aforo' ? '.csv,.txt,text/csv,text/plain' : t === 'dxf' || t === 'topo' ? '.dxf' : '.json,application/json';
     cerrar();
@@ -3912,6 +4002,12 @@
           })
           .join('') +
         '</tbody></table></div>' +
+        (d.D.tajos.length
+          ? '<div class="fg">' +
+            inp('Largo de cada tajo', 'panel', 30, 'm') +
+            inp('Pilar entre tajos', 'pilar', 0, 'm') +
+            '</div><p class="note">Parto cada crucero en tajos de ese largo, desde el fondo hacia el acceso.</p>'
+          : '') +
         (gde
           ? '<p class="note">Slots y nichos no conducen aire de paso: en un diseño grande van sin marcar.</p>'
           : '') +
@@ -3958,6 +4054,11 @@
         mal = 'Revisa la sección de ' + TIPO[t].toLowerCase() + '.';
       sec[t] = [w, h];
     });
+    var pa = $('#dis [data-k=panel]'),
+      pn = pa ? num(pa.value) : 30,
+      pi = pa ? num($('#dis [data-k=pilar]').value) || 0 : 0;
+    if (!mal && !(pn >= 5 && pn <= 200)) mal = 'El largo de cada tajo debe estar entre 5 y 200 m.';
+    if (!mal && !(pi >= 0 && pi <= 50)) mal = 'El pilar entre tajos debe estar entre 0 y 50 m.';
     var r = mal
       ? null
       : window.DISENO.aRed(dis.R, dis.D, {
@@ -3986,6 +4087,7 @@
     P.nodos = r.nodos;
     P.ramas = r.ramas;
     P.diseno = { metodo: D.metodo.n, por: D.metodo.por, niveles: D.niveles.length };
+    P.tajos = window.PLANMINA.tajos(D, r, { panel: pn, pilar: pi });
     var bocas = r.nodos.some(function (n) {
       return n.sup;
     });
@@ -3997,7 +4099,12 @@
     cerrar();
     cambia();
     V.vista('3d', true);
-    toast(fx(r.ramas.length) + ' tramos cargados.' + (bocas ? '' : ' Ahora marca las bocas en superficie.'));
+    miraTajos();
+    toast(
+      fx(r.ramas.length) +
+        ' tramos cargados.' +
+        (bocas ? ' Sigue en «Plan de mina».' : ' Ahora marca las bocas en superficie.')
+    );
   }
   /* metros y volumen por tipo, con las secciones que hoy tiene la red */
   function pDiseno() {
@@ -4037,6 +4144,25 @@
         .join('') +
       '</tbody></table></div></div>'
     );
+  }
+  /* un acceso muy largo dejaría los tajos diminutos: se encuadra donde se va a minar */
+  function miraTajos() {
+    if (!P.tajos || !P.tajos.length) return;
+    V.encuadra(
+      P.tajos.concat(
+        P.tajos.map(function (t) {
+          return { x: t.x, y: t.y, z: t.z + t.h };
+        })
+      ),
+      { yaw: -0.6, pit: 0.62, ya: true }
+    );
+  }
+  /* un tajo sin alguno de sus cruceros deja de existir */
+  function sinTajos() {
+    if (!P.tajos) return;
+    P.tajos = P.tajos.filter(function (t) {
+      return t.r.concat(t.r2).every(rama);
+    });
   }
   function nuevaLab(r) {
     foto();
@@ -4135,6 +4261,7 @@
         P.ramas = P.ramas.filter(function (b) {
           return b.id !== s.id;
         });
+        sinTajos();
       } else if (s.t === 'l')
         P.labores = P.labores.filter(function (b) {
           return b.id !== s.id;
@@ -4146,6 +4273,7 @@
         P.nodos = P.nodos.filter(function (n) {
           return n.id !== s.id;
         });
+        sinTajos();
       }
       S.sel = null;
       cambia();
@@ -4325,6 +4453,99 @@
     }
   });
 
+  var MI = window.MINADO({
+    P: function () {
+      return P;
+    },
+    S: S,
+    cr: function () {
+      return cr;
+    },
+    $: $,
+    $$: $$,
+    fx: fx,
+    esc: esc,
+    sv: sv,
+    num: num,
+    kp: kp,
+    tag: tag,
+    uid: uid,
+    hoy: hoy,
+    area: E.area,
+    rama: rama,
+    dlg: dlg,
+    cerrar: cerrar,
+    toast: toast,
+    foto: foto,
+    cambia: cambia,
+    escribe: escribe,
+    lateral: function () {
+      if (S.tab === 'plan') lateral();
+    },
+    pinta: pinta,
+    fechas: rehaceCampo,
+    ir: function (f) {
+      irFecha(f);
+    },
+    baja: bajarF,
+    elige: function (tipo, varios, f) {
+      pedir('solidos');
+      var i = $('#file');
+      i.accept = tipo;
+      i.multiple = varios;
+      alElegir = f;
+    },
+    frentes: agregaFrentes
+  });
+  Object.assign(ACC, MI.acc);
+  /* agrega a Planificación los frentes que faltan; nunca cambia uno que ya existe */
+  async function agregaFrentes(L) {
+    if (!sb || !S.mina || !escribe()) throw new Error('sin permiso');
+    var r = await sb.from('docs').select('id,data').eq('mina_id', S.mina.id).eq('coll', 'frentes');
+    if (r.error) throw r.error;
+    var ya = {},
+      de = {},
+      N = [],
+      rep = 0;
+    (r.data || []).forEach(function (d) {
+      ya[
+        String((d.data && d.data.nombre) || '')
+          .trim()
+          .toLowerCase()
+      ] = d.id;
+    });
+    L.forEach(function (f) {
+      var k = f.nombre.trim().toLowerCase();
+      if (ya[k]) {
+        de[f.clave] = ya[k];
+        rep++;
+      } else {
+        de[f.clave] = uid('f');
+        N.push(f);
+      }
+    });
+    var filas = N.map(function (f) {
+      var d = {
+        id: de[f.clave],
+        nombre: f.nombre.slice(0, 60),
+        tipo: f.tipo,
+        ancho: +(+f.ancho).toFixed(2),
+        alto: +(+f.alto).toFixed(2),
+        activo: true,
+        prior: null,
+        dens: f.dens || null,
+        ts: Date.now()
+      };
+      if (f.seq) d.seq = Object.assign({}, f.seq, { antes: (f.seq.antes && de[f.seq.antes]) || null });
+      return { mina_id: S.mina.id, coll: 'frentes', id: d.id, data: d };
+    });
+    if (filas.length) {
+      var x = await sb.from('docs').insert(filas);
+      if (x.error) throw x.error;
+    }
+    return { n: filas.length, ya: rep };
+  }
+
   /* ---------- arranque ---------- */
   /* topografía 3D: vive en el equipo; el modelo solo guarda su nombre y ajustes */
   var SO = window.SOLIDO,
@@ -4347,6 +4568,108 @@
     leyenda();
     V.pinta();
   }
+  /* ---------- sólidos del diseño ----------
+     Sin topografía cargada, el diseño se ve con su sección real y sus tajos. Se rehace solo si cambia la geometría o las
+     fechas; al cambiar de color solo se repinta. */
+  var cu = null,
+    cuV = 1,
+    cuT = true,
+    cuK = '',
+    cuC = '',
+    cuN = 0;
+  function cuClave() {
+    var h = 0,
+      s = 0;
+    P.ramas.forEach(function (b, i) {
+      s += (i + 1) * ((+b.w || 0) * 3 + (+b.h || 0) * 7) + (ET.num(b.ini) || 0) * (i % 97) + (ET.num(b.fin) || 0);
+    });
+    P.nodos.forEach(function (n, i) {
+      h += (i + 1) * ((+n.x || 0) + 2 * (+n.y || 0) + 3 * (+n.z || 0));
+    });
+    (P.tajos || []).forEach(function (t, i) {
+      s += (i + 1) * ((ET.num(t.ini) || 0) + (t.hecho ? 7 : 0)) + (ET.num(t.fin) || 0);
+    });
+    return [P.ramas.length, P.nodos.length, (P.tajos || []).length, h, s].join();
+  }
+  function conCuerpo() {
+    return !mall && !!P.diseno && P.ramas.length > 0;
+  }
+  function cuMes(f) {
+    var g = ET.rango(P),
+      n = ET.num(f);
+    return g && n != null ? n - g[0] + 1 : 0;
+  }
+  function cuerpo() {
+    if (!conCuerpo()) {
+      if (cu) {
+        cu = null;
+        cuK = '';
+        cuN++;
+        if (GL && !mall) GL.pon(null);
+        botTopo();
+      }
+      return;
+    }
+    var k = cuClave();
+    if (cu && k === cuK) {
+      pintaCuerpo();
+      return;
+    }
+    var n = ++cuN;
+    cuK = k;
+    M3.cargar()
+      .then(function () {
+        if (n !== cuN || !conCuerpo()) return;
+        if (!GL) GL = M3.crear($('#gl'));
+        if (!GL) return;
+        var zs = [],
+          m0 = ET.rango(P);
+        P.ramas.forEach(function (b) {
+          if (b.zona && zs.indexOf(b.zona) < 0) zs.push(b.zona);
+        });
+        var m = window.CUERPO.arma(
+          P,
+          function (f) {
+            var x = m0 && ET.num(f);
+            return x == null || !m0 ? 0 : x - m0[0] + 1;
+          },
+          zs
+        );
+        if (!m) return;
+        var o = M3.cuerpos(m);
+        /* primera vez que se ve este diseño: los ejes se ocultan para no tapar los sólidos */
+        if (!cu) redV = false;
+        cu = { m: m, o: o, zonas: zs };
+        GL.pon(o, m.caja, { radio: 9 });
+        cuC = '';
+        pintaCuerpo();
+        botTopo();
+        V.pinta();
+      })
+      .catch(function () {});
+  }
+  function pintaCuerpo() {
+    if (!cu || !GL) return;
+    cu.o.verTajos(cuT, S.color === 'real');
+    var R = P.ramas.map(colorR),
+      T = (P.tajos || []).map(function (t) {
+        return MI.colorT(t, S.color);
+      }),
+      k = R.join('') + T.join('');
+    if (k !== cuC) {
+      cuC = k;
+      cu.o.tinta(
+        function (i) {
+          return R[i];
+        },
+        function (i) {
+          return T[i];
+        }
+      );
+    }
+    GL.fecha(S.fecha ? cuMes(S.fecha) : -1, S.zona ? cu.zonas.indexOf(S.zona) + 1 : 0, S.color === 'eta');
+    GL.refresca();
+  }
   function armaTopo(q, o) {
     var n = ++nT;
     if (!q) {
@@ -4354,7 +4677,10 @@
       mall = null;
       rehaceCampo();
       if (GL) GL.pon(null);
+      cu = null;
+      cuK = '';
       muestra();
+      cuerpo();
       return Promise.resolve(false);
     }
     return Promise.all([window.CALC.corre(LIBT, 'SOLIDO.malla', [q, o]), M3.cargar()]).then(function (r) {
@@ -4362,6 +4688,7 @@
       if (n !== nT || !m) return false;
       topo = { g: q, o: o };
       mall = m;
+      cu = null;
       campo = ET.abreCampo(o.t) || ET.campoDe(P, m.caja);
       if (!GL) GL = M3.crear($('#gl'));
       if (GL)
@@ -4373,12 +4700,77 @@
     });
   }
   function botTopo() {
-    var h = !!(GL && mall);
+    var h = !!(GL && (mall || cu)),
+      v = cu ? cuV : solV;
     $('#bSol').hidden = $('#bEj').hidden = !h;
-    $('#bSol').textContent = 'Galerías: ' + ['no', 'sólidas', 'transparentes'][solV];
-    $('#bSol').classList.toggle('on', solV > 0);
+    $('#bSol').textContent = 'Galerías: ' + ['no', 'sólidas', 'transparentes'][v];
+    $('#bSol').classList.toggle('on', v > 0);
     $('#bEj').classList.toggle('on', redV);
+    $('#bTj').hidden = !(h && cu && P.tajos && P.tajos.length && cuV);
+    $('#bTj').classList.toggle('on', cuT);
   }
+  /* mina modelo: se genera en el equipo y vive en memoria, igual que la de ejemplo; se abre ya planificada y ventilada */
+  function modelo() {
+    var P0 = P;
+    cerrar();
+    carga(true, 'Creando la mina modelo…');
+    return window.CALC.corre(
+      ['normas.js', 'vent/engine-vent.js', 'vent/diseno.js', 'vent/plan-mina.js', 'vent/compara.js', 'vent/modelo.js'],
+      'MODELO.arma',
+      []
+    )
+      .then(function (m) {
+        if (P !== P0) return;
+        if (!P.ejemplo) guardar(true);
+        if (!P.demo) AR = A;
+        P = Object.assign(nuevo(), {
+          demo: true,
+          ejemplo: true,
+          modelo: true,
+          nombre: 'Mina modelo por subniveles',
+          msnm: 3000,
+          tExt: 12,
+          tInt: 18,
+          nodos: m.nodos,
+          ramas: m.ramas,
+          tajos: m.tajos,
+          diseno: m.diseno,
+          plan: { ini: hoy().slice(0, 7), o: {}, flota: 'mediana' }
+        });
+        A = [];
+        hist = [];
+        fut = [];
+        S.sel = S.gas = S.zona = S.vida = S.fecha = null;
+        esc0 = { off: {}, s: {}, cerr: {} };
+        armaTopo(null);
+        MI.aplica(m.real);
+        S.tab = 'plan';
+        calcular();
+        V.vista('3d', true);
+        return MI.programa(true)
+          .then(function (r) {
+            return r && MI.busca({ flota: 'mediana' }, true);
+          })
+          .then(function () {
+            S.color = 'tipo';
+            pinta();
+            V.encuadra(P.nodos, { yaw: -0.6, pit: 0.62, ya: true });
+            carga(false);
+          });
+      })
+      .catch(function (e) {
+        console.error(e);
+        carga(false);
+        toast('No se pudo abrir la mina modelo');
+      });
+  }
+  ACC.modelo = modelo;
+  ACC.tajos3d = function () {
+    cuT = !cuT;
+    pintaCuerpo();
+    botTopo();
+    V.pinta();
+  };
   function ponTopo(g, o) {
     if (!g.polis.length && !g.caras.length) {
       toast('El DXF no trae contornos cerrados ni caras 3D');
@@ -4456,7 +4848,10 @@
     V.fit();
   };
   ACC.sol = function () {
-    solV = (solV + 1) % 3;
+    if (cu) {
+      cuV = (cuV + 1) % 3;
+      if (!cuV) redV = true;
+    } else solV = (solV + 1) % 3;
     botTopo();
     leyenda();
     V.pinta();
@@ -4577,6 +4972,7 @@
     tCal = performance.now() - t;
     if (rapido) {
       maximo();
+      pintaCuerpo();
       V.pinta();
       barra();
     } else pinta();
@@ -5357,7 +5753,7 @@
           'g',
           'Galerías: sólidas, transparentes u ocultas',
           function () {
-            if (GL && mall) ACC.sol();
+            if (GL && (mall || cu)) ACC.sol();
           }
         ],
         ['p', 'Mostrar u ocultar el panel de datos', ACC.lado],
@@ -5402,14 +5798,19 @@
     V = window.VISOR($('#cv'), {
       fondo: function (C, w, h, d) {
         if (!GL) return false;
-        GL.pinta(C, w, h, d, solV === 0 ? 0 : solV === 2 ? 0.38 : 1);
+        var v = cu ? cuV : solV;
+        GL.pinta(C, w, h, d, v === 0 ? 0 : v === 2 ? 0.38 : 1);
         return true;
       },
       caja: function () {
-        return mall && GL ? mall.caja : null;
+        return !GL ? null : mall ? mall.caja : cu ? cu.m.caja : null;
       },
       lienzo: function () {
-        return GL && mall && solV ? GL.foto() : null;
+        return GL && ((mall && solV) || (cu && cuV)) ? GL.foto() : null;
+      },
+      /* con los sólidos a la vista, los ejes no se dibujan pero se siguen pudiendo tocar */
+      soloMarcas: function () {
+        return !!(cu && cuV && !redV);
       },
       red: function () {
         return mall && !redV ? VACIA : redVista();
@@ -5525,9 +5926,15 @@
       }
     });
   }
+  /* mayor caudal de la red: se busca una vez por solución, no por cada tramo dibujado */
+  var qmS = null,
+    qmV = 0;
   function qmx() {
+    if (qmS === sol) return qmV;
     var m = 0;
     for (var k in sol.ramas) m = Math.max(m, Math.abs(sol.ramas[k].qmin));
+    qmS = sol;
+    qmV = m;
     return m;
   }
   function alto() {
@@ -5572,12 +5979,19 @@
       clearTimeout(gT);
     }
     await bajar();
-    if (!(P.ejemplo && (await demo()))) {
+    /* ?ir=modelo abre la mina modelo; ?ir=plan, el plan de mina de la red propia */
+    var ir = (location.search.match(/[?&]ir=(plan|modelo)\b/) || [])[1];
+    if (ir === 'plan' && !P.ejemplo) S.tab = 'plan';
+    if (ir === 'modelo') await modelo();
+    else if (!(P.ejemplo && (await demo()))) {
       carga(false);
       S.fecha = ET.RE.test(P.corte || '') ? P.corte : null;
+      /* un diseño que aún no tiene ventiladores no tiene aire que mostrar */
+      if (P.diseno && !ventiladores().length) S.color = 'tipo';
       calcular();
       pinta();
       V.vista('3d', true);
+      miraTajos();
       SO.traer(ktopo())
         .then(function (k) {
           if (k && !topo && !nT)

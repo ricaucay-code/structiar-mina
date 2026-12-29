@@ -1,4 +1,4 @@
-const C = 'structiar-8984265b';
+const C = 'structiar-083827a1';
 const SHELL = [
   './',
   'marco.js?v=2e3210bc',
@@ -11,7 +11,7 @@ const SHELL = [
   'pro/engine-opt.js?v=862353a8',
   'pro/engine-ciclo.js?v=ef57b6eb',
   'pro/engine-geomec.js?v=1d1d5296',
-  'pro/engine-seq.js?v=7fd4b8ad',
+  'pro/engine-seq.js?v=34675a2e',
   'vendor/supabase-2.121.0.js',
   'sesion.js?v=a54b5d7d',
   'escritorio.js?v=2486e29b',
@@ -22,7 +22,7 @@ const SHELL = [
   'modulos/ejemplo.js?v=f20cce33',
   'modulos/marco.js?v=e6aaca94',
   'modulos/tablero.js?v=b59e4398',
-  'modulos/planificacion.js?v=28af7850',
+  'modulos/planificacion.js?v=ce821567',
   'modulos/gerencia.js?v=6d137de0',
   'modulos/turno.js?v=5f5db658',
   'modulos/pervol-registro.js?v=e0ac2bf9',

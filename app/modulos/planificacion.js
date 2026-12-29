@@ -725,6 +725,7 @@
       elos: num(q.elos) || null,
       np: f.geo && f.geo.res && f.geo.res.Np ? num(f.geo.res.Np) : null,
       dilp: num(q.dilp) || null,
+      forma: num(q.forma) || null,
       corte: PLANC.corte(num(q.costo) > 0 ? Object.assign(seqCap(), { costo: num(q.costo) }) : seqCap()) || 0,
       densMin: densFr(f),
       densEst: num(q.densEst) || d,
@@ -752,7 +753,7 @@
     if (!tj.length) {
       box.innerHTML =
         h +
-        '<p class="empty">Aún no hay tajos. En la pestaña Mina agrega frentes de tipo <b>Tajo</b> con su ancho de veta y altura entre niveles: con eso ya puedes armar una secuencia, aunque tu mina nunca haya tenido una.</p>';
+        '<p class="empty">Aún no hay tajos. En la pestaña Mina agrega frentes de tipo <b>Tajo</b> con su ancho de veta y altura entre niveles: con eso ya puedes armar una secuencia, aunque tu mina nunca haya tenido una.</p><p>¿Tienes el diseño en DXF? <a href="vent/?ir=plan">Tráelo al plan de mina</a>: reconozco los tajos, propongo el orden y los traigo aquí con sus medidas.</p>';
       return;
     }
     function ci(k, l, u) {

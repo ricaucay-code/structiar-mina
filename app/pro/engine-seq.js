@@ -15,7 +15,8 @@
   }
   /* geometría: ancho = potencia real de la veta; alto = altura vertical entre niveles. La pared mide L × H/sen(manteo),
    así que mineral, sobreexcavación y relleno se calculan con esa altura inclinada (con la vertical se quedaban cortos en 1/sen(manteo)). */
-  /* t: {id,nombre,ancho,alto,largo,manteo,ley,densMin,densEst,elos (manual, m),dilp (dilución medida, % del total extraído; manda sobre el ELOS),np (N′),tpm (t por m perforado),relleno ('si'|'no'),antes (id)} */
+  /* t: {id,nombre,ancho,alto,largo,manteo,ley,densMin,densEst,elos (manual, m),dilp (dilución medida, % del total extraído; manda sobre el ELOS),np (N′),tpm (t por m perforado),relleno ('si'|'no'),antes (id),
+     forma (parte de la caja ancho × alto × largo que se extrae, 0 a 1; sin dato, toda)} */
   function tajoCalc(t) {
     var w = n(t.ancho, 2),
       H = n(t.alto, 15),
@@ -31,7 +32,8 @@
         elosM != null ? elosM : np != null ? clamp((0.73 * Math.pow(HR, 0.93)) / Math.pow(np, 1.06), 0.05, 4) : 0.5,
       eF = elosM != null ? elosM : eH * 0.6,
       area = L * Hinc,
-      tonMin = w * Hinc * L * dm,
+      fo = +t.forma > 0 && +t.forma <= 1 ? +t.forma : 1,
+      tonMin = w * Hinc * L * dm * fo,
       dp = +t.dilp > 0 && +t.dilp < 90 ? +t.dilp / 100 : null,
       tonEst = dp != null ? (tonMin * dp) / (1 - dp) : (eH + eF) * area * de,
       tonTot = tonMin + tonEst,

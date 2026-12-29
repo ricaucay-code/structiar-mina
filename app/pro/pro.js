@@ -1549,6 +1549,20 @@
   function esTajo(f) {
     return /tajo|tajeo|c[aá]mara|stope|caser[oó]n/i.test(String((f && f.tipo) || ''));
   }
+  /* medidas del tajo que ya están en su ficha: ancho, altura entre niveles y, si vienen del plan de mina, largo, manteo y
+     sección de los cruceros de perforación */
+  function tajoDe(f) {
+    if (!D.veta || !D.bloque) return;
+    var q = f.seq || {};
+    if (+f.ancho) D.veta.w = +f.ancho;
+    if (+f.alto >= 6) D.bloque.H = +f.alto;
+    if (+q.largo >= 2) D.bloque.largo = +q.largo;
+    if (+q.manteo >= 20) D.veta.dip = Math.min(90, +q.manteo);
+    if (+q.gw >= 1.5 && +q.gh >= 1.5) {
+      D.galInf = Object.assign({}, D.galInf, { W: +q.gw, H: +q.gh });
+      D.galSup = Object.assign({}, D.galSup, { W: +q.gw, H: +q.gh });
+    }
+  }
   function updSummaries() {
     if (R && R.d)
       ['malla', 'perf'].forEach(function (g) {
@@ -7600,10 +7614,7 @@
           if (+f.ancho) D.geom.W = +f.ancho;
           if (+f.alto) D.geom.H = +f.alto;
         }
-        if (D.veta && D.bloque) {
-          if (+f.ancho) D.veta.w = +f.ancho;
-          if (+f.alto >= 6) D.bloque.H = +f.alto;
-        }
+        tajoDe(f);
         if (!D.nombre) D.nombre = f.nombre;
         if (geoAplicar(f))
           toast(
@@ -8620,6 +8631,19 @@
       );
       return;
     }
+    if (esTajo(f)) {
+      D = E.LH.defaultsLH();
+      D.frente = id;
+      D.nombre = f.nombre || '';
+      tajoDe(f);
+      geoAplicar(f);
+      S.id = null;
+      S.tab = 'diseno';
+      renderSteps();
+      changed(true);
+      toast('Diseño de taladros largos para ' + f.nombre + ', con las medidas del tajo');
+      return;
+    }
     D = E.defaults();
     D.frente = id;
     D.nombre = f.nombre || '';
@@ -8646,12 +8670,23 @@
       if (+c.barra) D.geom.L = Math.round((+c.barra * 0.3048 - 0.12) * 100) / 100;
       if (c.exp) D.exp.id = c.exp;
       D.doc.equipo = c.eq === 'jumbo' ? 'Jumbo electrohidráulico' : 'Perforadora manual (jackleg)';
+    } else if (D.geom.W * D.geom.H >= 14) {
+      /* sección de jumbo y sin equipo en Ajustes: parte con barra de 12 a 13 pies, no con la perforadora manual */
+      D.malla.d = 45;
+      D.corte.dAliv = 102;
+      D.geom.L = 3.7;
+      D.doc.equipo = 'Jumbo electrohidráulico';
     }
     S.id = null;
     S.tab = 'diseno';
     renderSteps();
     changed(true);
-    toast('Nuevo diseño para ' + f.nombre + ' con la sección del frente' + (c ? ' y el equipo de Ajustes' : ''));
+    toast(
+      'Nuevo diseño para ' +
+        f.nombre +
+        ' con la sección del frente' +
+        (c ? ' y el equipo de Ajustes' : D.geom.L > 3 ? ' y equipo de jumbo: ajústalo al tuyo' : '')
+    );
   }
   async function cargar() {
     var m = S.mina.id;

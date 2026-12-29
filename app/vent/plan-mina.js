@@ -722,7 +722,6 @@
         ancho: t.w,
         alto: t.h,
         dens: plan.o.dens,
-        gal: [c.w, c.h],
         seq: {
           largo: t.L,
           manteo: 90,
@@ -730,6 +729,8 @@
           dilp: plan.o.dil,
           forma: red1((plan.o.forma * plan.o.recup) / 1e4, 4),
           densEst: plan.o.densEst,
+          gw: c.w,
+          gh: c.h,
           antes: an ? 'tajo:' + IT[an].n : null
         },
         ton: x.ton,
