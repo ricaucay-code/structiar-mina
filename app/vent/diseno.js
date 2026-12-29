@@ -476,8 +476,20 @@
           az = +k;
       });
       if (az < 0) break;
+      /* el histograma va por grados enteros; el rumbo de la familia es la media de sus labores */
+      var cu = c.filter(function (l) {
+          return giro(l.az, az) <= 4;
+        }),
+        sx = 0,
+        sy = 0;
+      cu.forEach(function (l) {
+        var d = ((l.az - az + 270) % 180) - 90;
+        sx += l.L;
+        sy += l.L * d;
+      });
+      az = (az + (sx ? sy / sx : 0) + 180) % 180;
       var f = familia(
-        c.filter(function (l) {
+        cu.filter(function (l) {
           return giro(l.az, az) <= 4;
         }),
         az
@@ -682,6 +694,7 @@
       }
       T.push({
         id: x.l.id,
+        sube: arriba.l.id,
         nivel: x.l.nivel,
         p: x.p,
         a: a,
@@ -807,14 +820,56 @@
     });
   }
 
+  /* labores de un tipo descartado que son el único paso entre dos partes de la mina: esas se conservan */
+  function conectores(R, D, sin) {
+    var U = grupos(R.N.length),
+      m = {},
+      deja = {},
+      T = {};
+    R.S.forEach(function (s) {
+      if (sin[D.trazos[s.trazo].t]) (T[s.trazo] = T[s.trazo] || []).push(s);
+      else U.une(s.a, s.b);
+    });
+    R.S.forEach(function (s) {
+      if (sin[D.trazos[s.trazo].t]) return;
+      var k = U.de(s.a);
+      m[k] = (m[k] || 0) + s.L;
+    });
+    Object.keys(T).forEach(function (t) {
+      var g = {},
+        M = 0;
+      T[t].forEach(function (s) {
+        [s.a, s.b].forEach(function (k) {
+          var c = U.de(k);
+          if (m[c] >= 50) g[c] = m[c];
+        });
+      });
+      var ks = Object.keys(g);
+      if (ks.length < 2) return;
+      deja[t] = 1;
+      ks.forEach(function (k) {
+        M += g[k];
+      });
+      T[t].forEach(function (s) {
+        U.une(s.a, s.b);
+      });
+      ks.forEach(function (k) {
+        U.une(+ks[0], +k);
+      });
+      m[U.de(+ks[0])] = M;
+    });
+    return deja;
+  }
+
   /* ---------- labores reconocidas → red de la app ----------
      o.sec: secciones por tipo; o.sin: tipos que no se cargan; o.bocas: nodos en superficie. Funde los puntos intermedios
      casi rectos y conserva las curvas. */
   function aRed(R, D, o) {
     o = Object.assign({ sec: SECCIONES.mediana, sin: {}, bocas: [] }, o);
     var N = R.N,
+      deja = conectores(R, D, o.sin),
       S = R.S.filter(function (s) {
-        return !o.sin[D.trazos[s.trazo].t];
+        return !o.sin[D.trazos[s.trazo].t] || deja[s.trazo];
       }).map(function (s) {
         return { a: s.a, b: s.b, L: s.L, l: D.trazos[s.trazo], u: s.puente };
       }),
@@ -846,6 +901,7 @@
       });
     });
     var id = {},
+      tr = {},
       nodos = [],
       n = {},
       nom = {
@@ -889,9 +945,11 @@
           tipo: t
         };
       if (s.l.nivel != null) b.zona = D.niveles[s.l.nivel].n;
+      (tr[s.l.id] = tr[s.l.id] || []).push(b.id);
       return b;
     });
-    return { nodos: nodos, ramas: ramas };
+    /* tr: tramos en que quedó cada labor del dibujo */
+    return { nodos: nodos, ramas: ramas, tr: tr };
   }
 
   /* metros de cada tramo que ya excavó otra labor en el cruce: la que llega entra media sección en la que pasa.

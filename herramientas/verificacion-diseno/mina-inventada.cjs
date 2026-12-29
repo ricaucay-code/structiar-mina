@@ -99,4 +99,39 @@ function desarrollo() {
     ]
   ];
 }
-module.exports = { dxf, subniveles, camaras, desarrollo };
+/* cajas cerradas como sólidos «levantados»: eje del piso p→q, ancho w y alto h. malla: poliedro en vez de caras sueltas.
+   alReves: mira hacia dentro, como llegan muchas mallas reales */
+function solidos(cajas) {
+  const s = ['0', 'SECTION', '2', 'ENTITIES'];
+  cajas.forEach(({ p, q, w, h, malla, alReves }) => {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const n = [(-(q[1] - p[1]) / l) * (w / 2), ((q[0] - p[0]) / l) * (w / 2)];
+    const v = [];
+    [p, q].forEach(e =>
+      [-1, 1].forEach(k => [0, h].forEach(z => v.push([e[0] + k * n[0], e[1] + k * n[1], e[2] + z])))
+    );
+    let c = [
+      [0, 1, 3, 2],
+      [4, 6, 7, 5],
+      [0, 4, 5, 1],
+      [2, 3, 7, 6],
+      [0, 2, 6, 4],
+      [1, 5, 7, 3]
+    ];
+    if (alReves) c = c.map(x => x.slice().reverse());
+    if (malla) {
+      s.push('0', 'POLYLINE', '8', 'REAL', '66', '1', '70', '64');
+      v.forEach(x => s.push('0', 'VERTEX', '8', 'REAL', '10', x[0], '20', x[1], '30', x[2], '70', '192'));
+      c.forEach(x =>
+        s.push('0', 'VERTEX', '70', '128', '71', x[0] + 1, '72', x[1] + 1, '73', x[2] + 1, '74', -(x[3] + 1))
+      );
+      s.push('0', 'SEQEND');
+    } else
+      c.forEach(x => {
+        s.push('0', '3DFACE', '8', 'REAL');
+        x.forEach((i, k) => s.push('' + (10 + k), v[i][0], '' + (20 + k), v[i][1], '' + (30 + k), v[i][2]));
+      });
+  });
+  return s.concat(['0', 'ENDSEC', '0', 'EOF']).join('\r\n');
+}
+module.exports = { dxf, subniveles, camaras, desarrollo, solidos };
