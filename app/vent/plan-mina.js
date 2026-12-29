@@ -120,7 +120,18 @@
     return T;
   }
   /* o.forma: parte de la caja ancho × alto × largo que se saca de verdad (las esquinas y el arco quedan); o.recup y o.dil en % */
+  /* Métodos que se pueden programar sobre cruceros paralelos y apilados. Lo que cada uno exige está en reglas(); aquí,
+     sus datos de partida. Los límites salen de informes técnicos públicos de minas en operación o en estudio. */
+  var METODOS = {
+    ps: { n: 'Primarios y secundarios con relleno', o: {} },
+    cont: { n: 'Retirada continua con relleno', o: {} },
+    hund: { n: 'Hundimiento por subniveles', o: { recup: 80, dil: 20, cura: 0, corona: 0 } }
+  };
   var DEF = {
+    metodo: 'ps',
+    frente: 'centro',
+    corona: 5,
+    lleva: 2,
     forma: 75,
     recup: 95,
     dil: 10,
@@ -132,8 +143,12 @@
     bloque: 4,
     meses: 360
   };
+  function base(o) {
+    o = limpio(o);
+    return Object.assign({}, DEF, (METODOS[o.metodo] || METODOS.ps).o, o);
+  }
   function toneladas(t, o) {
-    o = Object.assign({}, DEF, o);
+    o = base(o);
     var min = (((t.w * t.h * t.L * n(o.forma, 75)) / 100) * n(o.dens, 2.8) * n(o.recup, 95)) / 100,
       dil = Math.min(60, Math.max(0, +o.dil || 0)) / 100;
     return { min: min, est: (min * dil) / (1 - dil), tot: min / (1 - dil), hueco: (t.w * t.h * t.L * o.forma) / 100 };
@@ -319,13 +334,41 @@
     return R;
   }
 
+  /* ---------- vecinos ----------
+     Dos tajos son vecinos si se tocan: al lado, encima, debajo, en diagonal, el panel siguiente o solo por la esquina. */
+  function rumbo(t) {
+    var a = (t.az * Math.PI) / 180;
+    return t.x * Math.cos(a) + t.y * Math.sin(a);
+  }
+  /* metros que se solapan dos tajos a lo largo del crucero; 0 o menos si uno queda después del otro */
+  function solape(a, b) {
+    return (a.L + b.L) / 2 - Math.abs(rumbo(a) - rumbo(b));
+  }
+  function relacion(a, b) {
+    var dc = Math.abs(a.col - b.col),
+      dz = b.z - a.z,
+      s = solape(a, b);
+    if (dc > 1) return '';
+    if (Math.abs(dz) < 5) return dc ? (s > 0.5 ? 'lado' : s > -3 ? 'esquina' : '') : s > -3 ? 'panel' : '';
+    /* metros que el techo del de abajo pasa del piso del de arriba: con 0 se tocan, con muchos van lado a lado */
+    var g = (dz > 0 ? a.h : b.h) - Math.abs(dz);
+    if (s <= -3 || g < -8) return '';
+    if (s <= 0.5) return 'esquina';
+    if (dc && g > 8) return 'lado';
+    return dc ? 'diagonal' : dz > 0 ? 'encima' : 'debajo';
+  }
+
   /* ---------- programa ----------
-     Avanza por cuartos de mes. Reglas: una labor empieza cuando otra llegó a uno de sus extremos (una chimenea, cuando
-     llegaron a los dos); un tajo empieza con sus dos cruceros listos, el de abajo relleno y fraguado, el panel anterior
-     relleno y, si es secundario, sus vecinos primarios rellenos. Sube desde la base de cada bloque de niveles. */
+     Avanza por cuartos de mes. Una labor empieza cuando otra llegó a uno de sus extremos (una chimenea, cuando llegaron a
+     los dos) y un tajo, con sus cruceros listos. Además, según el método:
+     ps    de abajo arriba dentro de cada bloque de niveles. Nunca dos tajos vecinos abiertos a la vez: se abre uno cuando
+           los demás están rellenos y fraguados. El secundario espera a sus dos primarios, y los primarios no suben más de
+           dos niveles por delante del secundario. Entre bloques queda un pilar corona.
+     cont  igual, pero sin secundarios: cada tajo espera al anterior de su ala.
+     hund  de arriba abajo y sin relleno: un nivel se retira cuando el de encima ya pasó por esa columna y las de al lado. */
   function programa(net, T, o) {
     var su = sugiere(net, T, o);
-    o = Object.assign({}, DEF, { ton: su.ton, dev: su.dev, ritmo: su.ritmo, rell: su.rell }, limpio(o));
+    o = Object.assign(base(o), { ton: su.ton, dev: su.dev, ritmo: su.ritmo, rell: su.rell }, limpio(o));
     var K = 4,
       N = indice(net.nodos),
       B = net.ramas.map(function (b) {
@@ -351,6 +394,7 @@
         (en[k] = en[k] || []).push(x);
       });
       if (!x.falta) {
+        x.hecha = true;
         x.fin = 0;
         lleg[x.b.a] = lleg[x.b.b] = true;
       }
@@ -393,32 +437,125 @@
           dep: []
         };
       }),
-      col = {};
-    J.sort(function (a, b) {
-      return (
-        a.q - b.q || a.i - b.i || (a.t.s === 'S') - (b.t.s === 'S') || a.t.k - b.t.k || Math.abs(a.t.col) - b.t.col
-      );
+      col = {},
+      hu = o.metodo === 'hund',
+      cx = {};
+    if (hu)
+      niv.forEach(function (z, i) {
+        ord[z] = { q: 0, i: i };
+      });
+    J.forEach(function (j) {
+      j.q = ord[j.t.zona].q;
+      j.i = ord[j.t.zona].i;
+      (cx[j.q] = cx[j.q] || []).push(j.t.col);
     });
-    function cruza(a, b) {
-      var c = Math.cos((a.az * Math.PI) / 180),
-        s = Math.sin((a.az * Math.PI) / 180);
-      return Math.abs((a.x - b.x) * c + (a.y - b.y) * s) < (a.L + b.L) / 2 - 2;
-    }
+    Object.keys(cx).forEach(function (q) {
+      cx[q] = mediana(cx[q]);
+    });
+    /* orden de preferencia: el frente sale del centro hacia los extremos (o al revés) y sube en pirámide */
+    J.forEach(function (j) {
+      var d = j.t.col - cx[j.q],
+        l = Math.abs(d);
+      j.ala = d < 0 ? 1 : -1;
+      if (o.frente === 'extremos') {
+        l = 1e3 - l;
+        j.ala = -j.ala;
+      }
+      j.d = d;
+      j.w0 = 2 * j.i + l / 2 + (j.t.k - 1) + (o.metodo === 'ps' && j.t.s === 'S' ? 3 : 0);
+    });
+    J.sort(function (a, b) {
+      return a.q - b.q || a.w0 - b.w0 || a.t.col - b.t.col;
+    });
     J.forEach(function (j) {
       (col[j.t.col] = col[j.t.col] || []).push(j);
     });
+    var pilar = Math.max(0, +o.corona || 0),
+      perdido = 0;
     J.forEach(function (j) {
       var t = j.t;
+      j.vec = [];
+      j.dep = [];
+      j.bajo2 = [];
       [t.col - 1, t.col, t.col + 1].forEach(function (c) {
         (col[c] || []).forEach(function (y) {
-          var u = y.t;
-          if (y === j) return;
-          if (c === t.col) {
-            /* panel anterior del mismo bloque, o tajo inmediatamente debajo */
-            if (u.zona === t.zona && u.k === t.k - 1 && u.r[0] === t.r[0]) j.dep.push(y);
-            else if (y.q === j.q && t.z - u.z > 5 && Math.abs(t.z - u.z - u.h) < 8 && cruza(t, u)) j.dep.push(y);
-          } else if (t.s === 'S' && u.zona === t.zona && cruza(t, u)) j.dep.push(y);
+          var u = y.t,
+            r = y === j ? '' : relacion(t, u),
+            listo = y.est === 'fin';
+          if (!r) {
+            /* los primarios esperan al secundario que quedó dos niveles más abajo */
+            if (
+              o.metodo === 'ps' &&
+              c !== t.col &&
+              t.s === 'P' &&
+              y.q === j.q &&
+              j.i - y.i === Math.max(1, Math.round(n(o.lleva, 2))) &&
+              solape(t, u) > 0.5
+            ) {
+              j.dep.push(y);
+              j.bajo2.push(u.id);
+            }
+            return;
+          }
+          if (hu) {
+            if (r === 'encima' || (r === 'diagonal' && u.z > t.z) || (r === 'panel' && u.k < t.k)) j.dep.push(y);
+            else if (r === 'lado' && u.k === t.k - 1) j.dep.push(y);
+            return;
+          }
+          j.vec.push(y);
+          if (r === 'panel' && u.k < t.k && u.r[0] === t.r[0]) j.dep.push(y);
+          else if (r === 'debajo' && y.q === j.q) j.dep.push(y);
+          else if (r === 'lado' && o.metodo === 'ps' && t.s === 'S') j.dep.push(y);
+          else if (r === 'lado' && o.metodo === 'cont' && antesQue(y, j)) j.dep.push(y);
+          /* lo de arriba ya se minó o es otro bloque: queda pilar corona y se perfora desde abajo */
+          if (r === 'encima' && (y.q !== j.q || (listo && j.est !== 'fin'))) j.corona = true;
         });
+      });
+      if (j.corona && j.est !== 'fin' && pilar) {
+        var w0 = j.w.tot,
+          f = Math.max(0.2, (t.h - pilar) / t.h);
+        ['min', 'est', 'tot', 'hueco'].forEach(function (k) {
+          j.w[k] *= f;
+        });
+        j.falta *= f;
+        j.rell *= f;
+        perdido += w0 - j.w.tot;
+      }
+      if (hu) j.rell = 0;
+    });
+    /* en retirada continua manda el orden del ala: del centro hacia fuera, o de los extremos hacia dentro */
+    function antesQue(y, j) {
+      var a = Math.abs(y.d),
+        b = Math.abs(j.d);
+      if (Math.abs(a - b) < 1e-9) return y.d < j.d;
+      return o.frente === 'extremos' ? a > b : a < b;
+    }
+    /* cruceros que necesita: con pilar corona o en hundimiento, solo el de abajo */
+    function usa(j) {
+      return hu || (j.corona && pilar) ? j.t.r : j.t.r.concat(j.t.r2);
+    }
+    /* retorno de aire: un nivel no produce hasta que su chimenea llega, sin saltos, a superficie. Se baja por los tramos
+       de chimenea desde cada cabeza en superficie; para cada nivel, los tramos que lo separan de ella */
+    var aire = {};
+    net.nodos.forEach(function (k) {
+      if (!k.sup) return;
+      var de = {},
+        c = [k.id];
+      de[k.id] = [];
+      for (var i = 0; i < c.length; i++)
+        (en[c[i]] || []).forEach(function (x) {
+          var w = x.b.a === c[i] ? x.b.b : x.b.a;
+          if (!x.ch || x.b.cerr || de[w]) return;
+          de[w] = de[c[i]].concat([x.b.id]);
+          c.push(w);
+        });
+      niv.forEach(function (z) {
+        if (aire[z]) return;
+        var m = null;
+        c.forEach(function (q) {
+          if (de[q].length && Math.abs(N[q].z - mediana(zN[z])) < 8 && (!m || de[q].length < m.length)) m = de[q];
+        });
+        if (m) aire[z] = m;
       });
     });
     /* prioridad de cada labor: la del primer tajo que la necesita. Lo demás del nivel va justo antes de su primer tajo */
@@ -427,26 +564,29 @@
       pz = {};
     J.forEach(function (j, i) {
       if (j.est === 'fin') return;
-      var mal = false;
-      j.t.r.concat(j.t.r2).forEach(function (id) {
-        var x = IB[id];
-        if (!x) return;
-        x.pr = Math.min(x.pr, i);
-        [x.b.a, x.b.b].forEach(function (k) {
-          if (C.d[k] == null) {
-            mal = true;
-            return;
-          }
-          for (var g = 0, b = C.por[k]; b && g < 1e5; g++) {
-            var y = IB[b.id];
-            if (y.pr <= i) break;
-            y.pr = i;
-            k = b.a === k ? b.b : b.a;
-            b = C.por[k];
-          }
+      var mal = false,
+        via = aire[j.t.zona] || [];
+      usa(j)
+        .concat(via)
+        .forEach(function (id) {
+          var x = IB[id];
+          if (!x) return;
+          x.pr = Math.min(x.pr, i);
+          [x.b.a, x.b.b].forEach(function (k) {
+            if (C.d[k] == null) {
+              if (!x.ch) mal = true;
+              return;
+            }
+            for (var g = 0, b = C.por[k]; b && g < 1e5; g++) {
+              var y = IB[b.id];
+              if (y.pr <= i) break;
+              y.pr = i;
+              k = b.a === k ? b.b : b.a;
+              b = C.por[k];
+            }
+          });
+          if (x.b.zona && pz[x.b.zona] == null) pz[x.b.zona] = i;
         });
-        if (x.b.zona && pz[x.b.zona] == null) pz[x.b.zona] = i;
-      });
       if (mal) {
         j.est = 'sin';
         sin.push(j.t);
@@ -567,9 +707,23 @@
           return;
         }
         if (
-          j.t.r.concat(j.t.r2).some(function (id) {
-            var y = IB[id];
-            return y && !(y.fin != null && y.fin <= f + 1e-9);
+          usa(j)
+            .concat(aire[j.t.zona] || [])
+            .some(function (id) {
+              var y = IB[id];
+              return y && !(y.fin != null && y.fin <= f + 1e-9);
+            })
+        )
+          return;
+        /* ningún vecino abierto: ni en extracción, ni esperando relleno, ni con el relleno fresco cuando toque disparar */
+        if (
+          j.vec.some(function (y) {
+            return (
+              y.est === 'prep' ||
+              y.est === 'ext' ||
+              y.est === 'rell' ||
+              (y.est === 'fin' && y.lib > f + (+o.prep || 0) + 1e-9)
+            );
           })
         )
           return;
@@ -589,7 +743,10 @@
       J.forEach(function (j) {
         if (j.est === 'prep') {
           hizo = true;
-          if (f >= j.prep - 1e-9) j.est = 'ext';
+          if (f >= j.prep - 1e-9) {
+            j.est = 'ext';
+            j.abre = f;
+          }
         }
         if (j.est !== 'ext' || ct <= 1e-6) return;
         var v = Math.min(j.falta, o.ritmo / K, ct);
@@ -605,12 +762,17 @@
           j.falta = 0;
           j.ext = f + 1 / K;
           j.est = 'rell';
+          if (hu) {
+            j.est = 'fin';
+            j.fin = j.lib = j.ext;
+            vivos--;
+          }
         }
       });
       R.taj = Math.max(R.taj, nt);
       if (!act.length && !vivos) break;
       quieto = hizo ? 0 : quieto + 1;
-      if (quieto > 2 * K) break;
+      if (quieto > (2 + (+o.cura || 0) + (+o.prep || 0)) * K) break;
     }
     while (M.length && !M[M.length - 1].m && !M[M.length - 1].ton && !M[M.length - 1].rell) M.pop();
     var ton = 0,
@@ -635,11 +797,14 @@
         return {
           id: j.t.id,
           ini: j.ini,
+          abre: j.abre == null ? null : j.abre,
           ext: j.ext,
           fin: j.fin,
           est: j.est,
           ton: j.w.tot,
           min: j.w.min,
+          bajo2: j.bajo2 || [],
+          corona: !!(j.corona && pilar && !j.t.hecho),
           antes: j.dep
             .filter(function (y) {
               return y.fin != null;
@@ -655,8 +820,10 @@
       ramas: B.filter(function (x) {
         return x.L > 0;
       }).map(function (x) {
-        return { id: x.b.id, ini: x.ini, fin: x.fin, falta: x.falta };
+        return { id: x.b.id, ini: x.ini, fin: x.fin, falta: x.falta, nueva: !x.hecha };
       }),
+      pilar: perdido,
+      aire: aire,
       total: { ton: ton, m: m, primera: pri, pico: pico, plenos: prod, vida: M.length },
       sinAcceso: sin,
       pendientes: J.filter(function (j) {
@@ -664,20 +831,99 @@
       }).length
     };
   }
-  /* cuántos niveles por bloque: prueba de 3 a 6 y se queda con el que termina antes. Menos niveles por bloque dan más
-     frentes a la vez, pero dejan más pisos que minar bajo relleno */
+  /* cuántos niveles por bloque: prueba de 3 a 6. Cada bloque de más deja otro pilar corona sin minar, así que solo se
+     parte la mina en más bloques si con eso termina al menos un 5 % antes */
   function mejor(net, T, o) {
-    if (o && +o.bloque > 0) return programa(net, T, o);
+    if ((o && (+o.bloque > 0 || o.metodo === 'hund')) || !T.length) return programa(net, T, o);
     var r = null,
       v = [];
-    for (var b = 3; b <= 6; b++) {
+    for (var b = 6; b >= 3; b--) {
       var x = programa(net, T, Object.assign({}, o, { bloque: b }));
       if (!x.ok) return x;
       v.push([b, x.total.vida]);
-      if (!r || x.total.vida < r.total.vida) r = x;
+      if (!r || x.pendientes < r.pendientes || (x.pendientes === r.pendientes && x.total.vida < 0.95 * r.total.vida))
+        r = x;
     }
     r.bloques = v;
     return r;
+  }
+
+  /* ---------- revisión ----------
+     No usa nada del programa: compara las fechas de cada par de tajos vecinos contra las reglas del método */
+  function revisa(T, plan) {
+    var o = plan.o,
+      I = indice(plan.tajos),
+      cu = +o.cura || 0,
+      hu = o.metodo === 'hund',
+      L = {},
+      col = {},
+      e = 1e-6;
+    function regla(k, n) {
+      L[k] = { id: k, n: n, pares: 0, mal: [] };
+    }
+    if (hu) {
+      regla('arriba', 'De arriba abajo: el nivel de encima ya pasó');
+      regla('retira', 'Cada crucero se retira del fondo al acceso');
+    } else {
+      regla('vecinos', 'Nunca dos tajos vecinos abiertos a la vez');
+      regla('sube', 'Nada se mina sobre un hueco sin rellenar');
+      regla('bajo', 'Bajo relleno, solo ya fraguado' + (+o.corona > 0 ? ' y con pilar corona' : ''));
+      if (o.metodo === 'ps') {
+        regla('sec', 'El secundario espera a sus dos primarios');
+        regla('lleva', 'Los primarios no se adelantan más de ' + Math.round(n(o.lleva, 2)) + ' niveles');
+      }
+      regla('retira', 'Cada crucero se retira del fondo al acceso');
+    }
+    if (plan.aire && Object.keys(plan.aire).length)
+      regla('aire', 'Cada nivel produce con su chimenea ya conectada a superficie');
+    function mira(k, bien, a, b) {
+      L[k].pares++;
+      if (!bien) L[k].mal.push([a.n, b.n]);
+    }
+    /* tiempo en que se abre y en que deja de ser un hueco; lo ya extraído al empezar se da por relleno */
+    function ab(t) {
+      var x = I[t.id];
+      if (t.hecho) return [-1, 0];
+      return !x || x.abre == null ? null : [x.abre, x.fin == null ? 1 / 0 : x.fin + (hu ? 0 : cu)];
+    }
+    T.forEach(function (t) {
+      (col[t.col] = col[t.col] || []).push(t);
+    });
+    var IR = L.aire ? indice(plan.ramas) : null;
+    T.forEach(function (a) {
+      var A = ab(a);
+      if (!A) return;
+      if (IR && !a.hecho)
+        (plan.aire[a.zona] || []).forEach(function (r) {
+          mira('aire', IR[r].fin != null && IR[r].fin <= A[0] + e, a, { n: 'su chimenea' });
+        });
+      [a.col - 1, a.col, a.col + 1].forEach(function (c) {
+        (col[c] || []).forEach(function (b) {
+          if (a === b || (a.hecho && b.hecho)) return;
+          /* un tajo sin acceso no se mina: no obliga a nada y tiene su propio aviso */
+          if (I[b.id] && I[b.id].est === 'sin') return;
+          var r = relacion(a, b),
+            B = ab(b);
+          if (L.lleva && !r && c !== a.col && a.s === 'P' && !a.hecho && b.h && I[a.id].bajo2.indexOf(b.id) >= 0)
+            mira('lleva', B && B[1] <= A[0] + e, a, b);
+          if (hu) {
+            if (r === 'encima' && !a.hecho) mira('arriba', B && B[1] <= A[0] + e, a, b);
+            if (r === 'panel' && b.k < a.k && !a.hecho) mira('retira', B && B[1] <= A[0] + e, a, b);
+            return;
+          }
+          if (r && B && a.id < b.id) mira('vecinos', A[1] <= B[0] + e || B[1] <= A[0] + e, a, b);
+          if (a.hecho) return;
+          if (r === 'debajo' && B && B[0] < A[0]) mira('sube', B[1] <= A[0] + e, a, b);
+          if (r === 'encima' && B && B[0] < A[0])
+            mira('bajo', B[1] <= A[0] + e && (!(+o.corona > 0) || I[a.id].corona), a, b);
+          if (r === 'panel' && b.k < a.k && b.r[0] === a.r[0]) mira('retira', B && B[1] <= A[0] + e, a, b);
+          if (r === 'lado' && L.sec && a.s === 'S') mira('sec', B && B[1] <= A[0] + e, a, b);
+        });
+      });
+    });
+    return Object.keys(L).map(function (k) {
+      return L[k];
+    });
   }
   function limpio(o) {
     var r = {};
@@ -774,6 +1020,10 @@
 
   root.PLANMINA = {
     DEF: DEF,
+    METODOS: METODOS,
+    base: base,
+    revisa: revisa,
+    relacion: relacion,
     tajos: tajos,
     toneladas: toneladas,
     sugiere: sugiere,

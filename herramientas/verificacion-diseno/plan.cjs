@@ -67,7 +67,7 @@ function mina(c, flota) {
   const p = PM.mejor(red, T, { flota: 'mediana' });
   ok(q + 'programa', p.ok && !p.pendientes && !p.sinAcceso.length, [p.pendientes, p.sinAcceso]);
   const rese = T.reduce((s, t) => s + PM.toneladas(t).tot, 0);
-  ok(q + 'toneladas completas', cerca(p.total.ton, rese, 1e-6 * rese), [p.total.ton, rese]);
+  ok(q + 'toneladas completas', cerca(p.total.ton + p.pilar, rese, 1e-6 * rese), [p.total.ton, p.pilar, rese]);
   const metros = red.ramas.reduce((s, b) => s + b.L, 0);
   ok(q + 'metros completos', cerca(p.total.m, metros, 1e-6 * metros), [p.total.m, metros]);
   ok(
@@ -151,6 +151,160 @@ function mina(c, flota) {
   );
 });
 
+/* ---------- reglas de la secuencia, por método ----------
+   Se comprueban aquí con la geometría de las cajas, sin usar las funciones del programa */
+function abiertosJuntos(T, p) {
+  const I = indice(p.tajos);
+  const eje = t => t.x * Math.cos((t.az * Math.PI) / 180) + t.y * Math.sin((t.az * Math.PI) / 180);
+  const lado = t => -t.x * Math.sin((t.az * Math.PI) / 180) + t.y * Math.cos((t.az * Math.PI) / 180);
+  const mal = [];
+  T.forEach((a, i) =>
+    T.slice(0, i).forEach(b => {
+      /* cajas que se tocan, aunque sea en una arista */
+      if (Math.abs(eje(a) - eje(b)) > (a.L + b.L) / 2 + 0.5 || Math.abs(lado(a) - lado(b)) > (a.w + b.w) / 2 + 0.5)
+        return;
+      if (a.z > b.z + b.h + 0.5 || b.z > a.z + a.h + 0.5) return;
+      const A = I[a.id];
+      const B = I[b.id];
+      const c = p.o.cura - 1e-9;
+      if (A.abre < B.fin + c && B.abre < A.fin + c) mal.push([a.n, b.n]);
+    })
+  );
+  return mal;
+}
+[
+  { niveles: 7, dz: 25, n: 13, paso: 15, largo: 95, giro: 0.4 },
+  { niveles: 5, dz: 20, n: 9, paso: 12, largo: 60, giro: 1.57 }
+].forEach(c => {
+  const { red, T } = mina(c);
+  [
+    { metodo: 'ps' },
+    { metodo: 'ps', frente: 'extremos' },
+    { metodo: 'ps', corona: 0, bloque: 2 },
+    { metodo: 'cont' },
+    { metodo: 'cont', frente: 'extremos', bloque: 3 },
+    { metodo: 'hund' }
+  ].forEach(o => {
+    const q = 'secuencia ' + c.niveles + ' niveles ' + JSON.stringify(o) + ': ';
+    const p = PM.mejor(red, T, o);
+    ok(q + 'termina', p.ok && !p.pendientes, p.err || p.pendientes);
+    const R = PM.revisa(T, p);
+    ok(
+      q + 'cumple sus reglas',
+      R.every(x => !x.mal.length),
+      R.map(x => [x.id, x.mal.length])
+    );
+    if (o.metodo !== 'hund')
+      ok(
+        q + 'ningún par de tajos en contacto abierto a la vez',
+        !abiertosJuntos(T, p).length,
+        abiertosJuntos(T, p).slice(0, 4)
+      );
+    else {
+      const I = indice(p.tajos);
+      ok(
+        q + 'de arriba abajo y sin relleno',
+        p.meses.every(m => !m.rell) &&
+          T.every(a => T.every(b => b.col !== a.col || b.k !== a.k || b.z <= a.z || I[b.id].fin <= I[a.id].abre + 1e-9))
+      );
+    }
+    /* la revisión no es decorativa: si se adelanta un tajo, lo dice */
+    const roto = JSON.parse(JSON.stringify(p));
+    roto.tajos.forEach(x => {
+      if (x.abre > p.total.vida / 2) x.abre = 0.5;
+    });
+    ok(
+      q + 'detecta una secuencia mala',
+      PM.revisa(T, roto).some(x => x.mal.length)
+    );
+  });
+});
+
+/* ---------- bocas: el extremo alto de la rampa, nunca el fondo ---------- */
+{
+  const d = X.leer(
+    M.dxf([
+      [
+        [0, 0, 100],
+        [300, 0, 100]
+      ],
+      [
+        [300, 0, 100],
+        [600, 0, 140]
+      ],
+      [
+        [0, 0, 100],
+        [-300, 0, 60]
+      ]
+    ])
+  );
+  ok('boca en lo alto de la rampa', d.bocas.length === 1 && Math.abs(d.bocas[0].z - 140) < 0.5, d.bocas);
+}
+
+/* ---------- labores que existen y no están en el diseño ---------- */
+[false, true].forEach(malla => {
+  const q = 'existentes ' + (malla ? 'malla' : 'caras') + ': ';
+  const U = [500000, 4000000];
+  const e = (x, y, z) => [U[0] + x, U[1] + y, z];
+  const pt = (id, x, y, z) => ({ id, n: id, x: U[0] + x, y: U[1] + y, z });
+  const caja = (p, r, w, h) => ({ p, q: r, w, h, malla });
+  const net = {
+    nodos: [pt('a', 0, 0, 100), pt('b', 200, 0, 100), pt('c', 200, 60, 100)],
+    ramas: [
+      { id: 'r1', n: 'G1', a: 'a', b: 'b', w: 4, h: 4, L: 200, forma: 'rect', tipo: 'galeria', zona: 'Nivel 100' },
+      { id: 'r2', n: 'C1', a: 'b', b: 'c', w: 4, h: 4, L: 60, forma: 'rect', tipo: 'crucero', zona: 'Nivel 100' }
+    ]
+  };
+  /* galería del diseño, rampa de 300 m al 12 % que sube desde un extremo y chimenea de 3 × 3 × 60 m a mitad de galería */
+  const S = M.solidos([
+    caja(e(0, 0, 100), e(200, 0, 100), 4, 4),
+    caja(e(2, 0, 100), e(-298, 0, 136), 4.5, 4.5),
+    caja(e(98.5, 5, 101), e(101.5, 5, 101), 3, 60)
+  ]);
+  const r = CP.corre([S], net, [], { paso: 0.25 });
+  ok(q + 'encuentra la rampa', r.ok && cerca(r.mas.m, 360, 30), r.err || r.mas.m);
+  ok(q + 'una boca, en lo alto', r.mas.bocas === 1 && cerca(r.mas.nodos.find(n => n.sup).z, 136, 2.5), r.mas.nodos);
+  ok(q + 'una chimenea con la cabeza libre', r.mas.chimeneas === 1 && r.mas.cabezas.length === 1, r.mas.cabezas);
+  const t = CP.suma(JSON.parse(JSON.stringify(net)), r.mas, 'p_');
+  const N = indice(t.nodos);
+  ok(
+    q + 'sin tramos colgados',
+    t.ramas.every(b => N[b.a] && N[b.b]) && new Set(t.ramas.map(b => b.id)).size === t.ramas.length
+  );
+  /* todo queda en una sola pieza */
+  const vis = new Set([t.nodos[0].id]);
+  for (let i = 0; i < t.ramas.length; i++)
+    t.ramas.forEach(b => {
+      if (vis.has(b.a) || vis.has(b.b)) vis.add(b.a).add(b.b);
+    });
+  ok(
+    q + 'unida a la mina',
+    t.ramas.every(b => vis.has(b.a))
+  );
+  ok(
+    q + 'metros del diseño intactos',
+    cerca(
+      t.ramas.filter(b => !b.real).reduce((s, b) => s + b.L, 0),
+      260,
+      0.2
+    )
+  );
+  t.nodos.find(n => n.id === 'p_' + r.mas.cabezas[0].id).sup = true;
+  t.ramas.forEach(b => (b.av = b.id === 'r2' ? 0 : 1));
+  const p = PM.programa(t, [], { dev: 40 });
+  const v = PA.ventilar(t, [], p, { mes: 0, flota: 'pequena', cr: V.criterios('PE', {}, 'pais'), msnm: 1500 });
+  ok(
+    q + 'entra por la rampa y sale por la chimenea',
+    v.ok &&
+      v.mejor.g === 0 &&
+      v.mejor.bocas.length === 2 &&
+      /^Boca/.test(v.mejor.bocas[0].n) &&
+      v.mejor.bocas[0].q > 0 &&
+      /Salida/.test(v.mejor.bocas[1].n),
+    v.ok ? [v.mejor.n, v.mejor.bocas] : v.err
+  );
+});
+
 /* ---------- mina modelo: el recorrido completo ---------- */
 {
   const MM = require('../../app/vent/modelo.js').arma();
@@ -158,7 +312,7 @@ function mina(c, flota) {
   ok('modelo: ocho niveles y sus tajos', MM.diseno.niveles === 8 && MM.tajos.length > 150, MM.tajos.length);
   ok(
     'modelo: lo excavado se mide',
-    re.total.av > 20 && re.total.av < 45 && re.sobre[1] > 5 && re.tajos.hechos === 5,
+    re.total.av > 40 && re.total.av < 55 && re.sobre[1] > 5 && re.tajos.hechos === 5,
     re
   );
   ok('modelo: mallas cerradas', MM.real.st.malas === 0);
@@ -166,10 +320,23 @@ function mina(c, flota) {
   MM.real.ramas.forEach(x => (a[x.id].av = x.av));
   const p = PM.mejor(MM, MM.tajos, {});
   ok('modelo: programa completo', p.ok && !p.pendientes && !p.sinAcceso.length, p.total);
+  ok('modelo: sin tajos en contacto abiertos a la vez', !abiertosJuntos(MM.tajos, p).filter(x => x).length);
+  ok(
+    'modelo: cumple todas las reglas, también la del retorno de aire',
+    PM.revisa(MM.tajos, p).every(x => !x.mal.length) && PM.revisa(MM.tajos, p).some(x => x.id === 'aire'),
+    PM.revisa(MM.tajos, p).map(x => [x.id, x.mal.length])
+  );
+  ok('modelo: dos bocas y una chimenea a superficie', MM.nodos.filter(n => n.sup).length === 3);
   const falta = MM.ramas.reduce((s, b) => s + (b.av >= 0.98 ? 0 : b.L * (1 - (b.av || 0))), 0);
   ok('modelo: solo programa lo que falta', cerca(p.total.m, falta, 0.01 * falta), [p.total.m, falta]);
   const v = PA.ventilar(MM, MM.tajos, p, { cr: V.criterios('PE', {}, 'int'), msnm: 3000, tExt: 12, tInt: 18 });
   ok('modelo: circuito de aire', v.ok && v.mejor.ok, v.err);
+  const w = PA.ventilar(MM, MM.tajos, p, { cr: V.criterios('PE', {}, 'pais'), msnm: 3000, tExt: 12, tInt: 18 });
+  ok(
+    'modelo: con las rampas y la chimenea que tiene, cumple',
+    w.ok && w.mejor.cumple && w.mejor.g === 0 && w.mejor.nueva === 0,
+    w.ok && [w.mejor.n, w.mejor.vmax]
+  );
 }
 
 /* ---------- accesos que faltan ---------- */

@@ -111,7 +111,8 @@ window.MINADO = function (X) {
         return;
       }
       if (!t.hecho) {
-        t.ini = mesDe(Math.floor(x.ini));
+        /* desde que se abre: mientras se prepara sigue siendo roca */
+        t.ini = mesDe(Math.floor(x.abre));
         t.ext = mesDe(Math.ceil(x.ext));
         t.fin = mesDe(Math.ceil(x.fin));
       }
@@ -124,14 +125,34 @@ window.MINADO = function (X) {
       delete b.ini;
       delete b.fin;
       var x = F[b.id];
-      if (x && x.falta > 0 && x.ini != null) b.ini = mesDe(Math.floor(x.ini));
-      if (x && x.falta > 0 && x.ini == null) b.ini = mesDe(r.meses.length);
+      if (x && x.nueva && x.ini != null) b.ini = mesDe(Math.floor(x.ini));
+      if (x && x.nueva && x.ini == null) b.ini = mesDe(r.meses.length);
       if (b.tipo === 'crucero' && cierra[b.id] > 0 && isFinite(cierra[b.id]))
         b.fin = mesDe(Math.ceil(cierra[b.id]) + 1);
-      if (b.zona && !b.col && b.ini && (!nace[b.zona] || b.ini < nace[b.zona])) nace[b.zona] = b.ini;
+      /* mes en que cada punto queda alcanzado; '' si ya lo estaba */
+      if (x)
+        [b.a, b.b].forEach(function (k) {
+          var v = b.ini || '';
+          if (nace[k] == null || v < nace[k]) nace[k] = v;
+        });
+    });
+    /* lo que añadió el circuito de aire: una conexión nace cuando existen sus dos extremos; una chimenea nueva, con ella */
+    var pie = {};
+    p.ramas.forEach(function (b) {
+      if (F[b.id] || !b.col || b.tipo === 'chimenea') return;
+      var v = [nace[b.a], nace[b.b]]
+        .filter(function (k) {
+          return k;
+        })
+        .sort()
+        .pop();
+      if (v) b.ini = v;
+      [b.a, b.b].forEach(function (k) {
+        if (nace[k] == null && (pie[k] == null || (v || '') < pie[k])) pie[k] = v || '';
+      });
     });
     p.ramas.forEach(function (b) {
-      if (b.col && nace[b.zona]) b.ini = nace[b.zona];
+      if (!F[b.id] && b.col && b.tipo === 'chimenea' && pie[b.a]) b.ini = pie[b.a];
     });
     X.fechas();
   }
@@ -167,6 +188,66 @@ window.MINADO = function (X) {
       '></label>'
     );
   }
+  var QUE = {
+      ps: 'De abajo arriba, con relleno. Primero los primarios; cada secundario espera a que sus dos vecinos estén rellenos y fraguados.',
+      cont: 'De abajo arriba, con relleno. Sin secundarios: cada tajo espera el relleno del anterior.',
+      hund: 'De arriba abajo y sin relleno: la roca del techo se hunde detrás. La superficie también baja; exige un estudio de hundimiento.'
+    },
+    FR = { centro: 'Del centro a los extremos', extremos: 'De los extremos al centro' };
+  function lista(l, k, v, L) {
+    return (
+      '<label class="f">' +
+      l +
+      '<select data-k="' +
+      k +
+      '">' +
+      Object.keys(L)
+        .map(function (x) {
+          return '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + L[x] + '</option>';
+        })
+        .join('') +
+      '</select></label>'
+    );
+  }
+  function nMet() {
+    var r = {};
+    Object.keys(PM.METODOS).forEach(function (k) {
+      r[k] = PM.METODOS[k].n;
+    });
+    return r;
+  }
+  /* cada regla con los pares de tajos que se compararon y cuántos la incumplen */
+  function vReglas(r) {
+    var L = PM.revisa(P().tajos, r).filter(function (x) {
+        return x.pares;
+      }),
+      mal = L.reduce(function (s, x) {
+        return s + x.mal.length;
+      }, 0);
+    if (!L.length) return '';
+    return (
+      '<h3>Reglas de la secuencia</h3><p>' +
+      (mal
+        ? X.tag('error', fx(mal) + (mal > 1 ? ' incumplimientos' : ' incumplimiento'))
+        : X.tag('ok', 'Se cumplen todas')) +
+      ' Reviso el programa mes a mes, tajo contra tajo.</p><ul class="al" id="mpReg">' +
+      L.map(function (x) {
+        return (
+          '<li>' +
+          X.tag(x.mal.length ? 'error' : 'ok', x.mal.length ? fx(x.mal.length) + ' mal' : 'Cumple') +
+          '<span>' +
+          esc(x.n) +
+          ' <small>(' +
+          fx(x.pares) +
+          (x.pares > 1 ? ' pares' : ' par') +
+          ')</small>' +
+          (x.mal.length ? ': ' + esc(x.mal[0].join(' y ')) : '') +
+          '</span></li>'
+        );
+      }).join('') +
+      '</ul>'
+    );
+  }
   function vPlan() {
     var p = P(),
       T = p.tajos || [],
@@ -177,7 +258,8 @@ window.MINADO = function (X) {
         return n.sup;
       }),
       falta = r && r.sinAcceso.length ? PM.accesos(red()) : [],
-      t = r && r.total;
+      t = r && r.total,
+      me = o.metodo || PM.DEF.metodo;
     var h =
       '<div class="panel"><h2>Plan de mina</h2><p>' +
       (T.length
@@ -189,7 +271,8 @@ window.MINADO = function (X) {
           fx(T[0].h) +
           ' × ' +
           fx(T[0].L) +
-          ' m, en retirada. Primero los primarios; los secundarios esperan el relleno de sus vecinos.'
+          ' m. ' +
+          (QUE[me] || QUE.ps)
         : 'El diseño no tiene tajos por subniveles reconocidos: programo solo el desarrollo.') +
       '</p>';
     if (t)
@@ -208,7 +291,7 @@ window.MINADO = function (X) {
       h +=
         '<p>' +
         X.tag('aviso', 'Falta') +
-        ' Marca qué bocas salen a superficie: toca el nodo en el modelo y activa «Boca en superficie».</p>';
+        ' Marca qué bocas salen a superficie: toca el nodo en el modelo y activa «Boca en superficie». Si las rampas de acceso no están en el dibujo, carga más abajo los sólidos de lo excavado y las agrego.</p>';
     if (r && r.sinAcceso.length)
       h +=
         '<p>' +
@@ -235,10 +318,17 @@ window.MINADO = function (X) {
         ' ' +
         fx(r.pendientes) +
         ' tajos quedan fuera del plazo máximo de 30 años.</p>';
+    if (r && T.length) h += vReglas(r);
+    if (r && r.pilar > 0)
+      h +=
+        '<p class="note">Quedan ' +
+        fx(r.pilar / 1000) +
+        ' kt en pilares corona, entre un bloque de niveles y el de arriba.</p>';
     h +=
       '<form id="mpF"><div class="fg"><label class="f">Empieza<input type="month" data-k="ini" placeholder="AAAA-MM" value="' +
       esc((p.plan && p.plan.ini) || X.hoy().slice(0, 7)) +
       '"></label>' +
+      (T.length ? lista('Método', 'metodo', me, nMet()) : '') +
       (T.length ? campo('Producción', 'ton', o.ton, 't/mes', s.ton) : '') +
       campo('Desarrollo total', 'dev', o.dev, 'm/mes', s.dev) +
       campo('Avance por frente', 'avance', o.avance, 'm/mes', PM.DEF.avance) +
@@ -256,6 +346,9 @@ window.MINADO = function (X) {
           campo('Preparación del tajo', 'prep', o.prep, 'meses', PM.DEF.prep) +
           campo('Fraguado', 'cura', o.cura, 'meses', PM.DEF.cura) +
           campo('Niveles por bloque', 'bloque', o.bloque, '', r ? r.o.bloque : null) +
+          lista('Avance del frente', 'frente', o.frente || PM.DEF.frente, FR) +
+          campo('Pilar corona entre bloques', 'corona', o.corona, 'm', PM.DEF.corona) +
+          campo('Ventaja de los primarios', 'lleva', o.lleva, 'niveles', PM.DEF.lleva) +
           '</div></details>'
         : '') +
       '<p class="err" id="mpE" role="alert"></p><div class="row"><button class="btn"' +
@@ -390,6 +483,35 @@ window.MINADO = function (X) {
   }
 
   /* ---------- aire del plan ---------- */
+  /* nodo que es la salida a superficie de una chimenea */
+  function cabeza(n) {
+    return (
+      n.sup &&
+      P().ramas.some(function (b) {
+        return b.tipo === 'chimenea' && (b.a === n.id || b.b === n.id);
+      })
+    );
+  }
+  function vBocas(L) {
+    if (!L || !L.length) return '';
+    function lado(t, c, s) {
+      var l = L.filter(function (x) {
+        return x.q * s > 0;
+      });
+      return l.length
+        ? '<li>' +
+            X.tag(c, t) +
+            '<span>' +
+            l
+              .map(function (x) {
+                return esc(x.n) + ': ' + fx(Math.abs(x.q) * 60) + ' m³/min';
+              })
+              .join('<br>') +
+            '</span></li>'
+        : '';
+    }
+    return '<ul class="al">' + lado('Entra limpio', 'ok', 1) + lado('Sale viciado', 'aviso', -1) + '</ul>';
+  }
   function vAire() {
     var p = P(),
       a = p.aire,
@@ -405,8 +527,15 @@ window.MINADO = function (X) {
           X.kp('Aire', fx(a.Q * 60), 'm³/min') +
           X.kp('Ventiladores', fx(a.kw), 'kW') +
           X.kp('Reguladores', fx(a.reg)) +
-          '</div><p class="note">Los ventiladores y reguladores ya están en la red, con su punto de trabajo. Cámbialos tocando el tramo.</p>'
-        : '<p>Toma los tajos y frentes que trabajan en un mes, calcula el aire que piden y prueba por dónde conviene meterlo y sacarlo.</p>') +
+          '</div>' +
+          vBocas(a.bocas) +
+          '<p class="note">Los ventiladores y reguladores ya están en la red, con su punto de trabajo. Cámbialos tocando el tramo.</p>'
+        : '<p>El aire limpio entra por las rampas de acceso, recorre los niveles en trabajo y sale viciado por una chimenea a superficie. Calculo cuánto piden los tajos y frentes de un mes y solo propongo más chimeneas si con eso no basta.</p>') +
+      (p.nodos.some(cabeza)
+        ? ''
+        : '<p>' +
+          X.tag('aviso', 'Revisar') +
+          ' No veo ninguna chimenea que llegue a superficie, así que propongo una. Si la mina ya la tiene, toca su punto más alto en el modelo y activa «Boca en superficie».</p>') +
       '<form id="mpA"><div class="fg"><label class="f">Mes<select data-k="mes"><option value="">El más exigente</option>' +
       (X.S.fecha ? '<option value="' + mesVisto() + '">' + ET.texto(mesDe(mesVisto())) + '</option>' : '') +
       '</select></label><label class="f">Equipos<select data-k="flota">' +
@@ -538,7 +667,9 @@ window.MINADO = function (X) {
         (1 + v.otras.length + v.fallidas.length) +
         ' disposiciones y las ordené por costo y cumplimiento.</p><ul class="al" id="mpD">' +
         L.map(fila).join('') +
-        '</ul><h3>Qué lleva la primera</h3><ul class="al"><li>' +
+        '</ul><h3>Por dónde pasa el aire en la primera</h3>' +
+        vBocas(m.bocas) +
+        '<h3>Qué lleva</h3><ul class="al"><li>' +
         X.tag('ok', 'Ventiladores') +
         '<span>' +
         fx(m.ret) +
@@ -604,7 +735,7 @@ window.MINADO = function (X) {
       l.fin = mesDe(v.mes + 1);
       return l;
     });
-    p.aire = { n: m.n, mes: f, Q: m.Q, kw: m.kw, reg: m.reguladores };
+    p.aire = { n: m.n, mes: f, Q: m.Q, kw: m.kw, reg: m.reguladores, bocas: m.bocas };
     aire = null;
     ponFechas(vale());
     RK = clave();
@@ -654,7 +785,28 @@ window.MINADO = function (X) {
       X.kp('Volumen de más', fx(t.extra), 'm³') +
       X.kp('Desvío del eje', r.eje[0] == null ? '—' : fx(r.eje[0] * 100), 'cm') +
       (j.n ? X.kp('Tajos extraídos', fx(j.hechos), 'de ' + fx(j.n)) : '') +
-      '</div><div class="tw"><table><thead><tr><th>Nivel</th><th class="r">Hecho, m</th><th class="r">%</th><th class="r">Sección de más, %</th></tr></thead><tbody>' +
+      '</div>' +
+      (r.mas
+        ? '<p>' +
+          X.tag('ok', 'Agregado') +
+          ' ' +
+          fx(r.mas.m) +
+          ' m de labores que existen y no estaban en el diseño: ' +
+          [
+            [r.mas.bocas, 'boca en superficie', 'bocas en superficie'],
+            [r.mas.ch, 'chimenea', 'chimeneas']
+          ]
+            .filter(function (x) {
+              return x[0];
+            })
+            .map(function (x) {
+              return fx(x[0]) + ' ' + x[x[0] > 1 ? 2 : 1];
+            })
+            .concat(['rampas y galerías'])
+            .join(', ') +
+          '.</p>'
+        : '') +
+      '<div class="tw"><table><thead><tr><th>Nivel</th><th class="r">Hecho, m</th><th class="r">%</th><th class="r">Sección de más, %</th></tr></thead><tbody>' +
       r.niveles
         .filter(function (x) {
           return x.hecho > 1;
@@ -732,7 +884,7 @@ window.MINADO = function (X) {
         return corre(
           'Midiendo ' + fx(Math.max(1, mb)) + ' MB de sólidos. En archivos grandes tarda unos minutos.',
           'COMPARA.corre',
-          [fs, red(), p.tajos || [], {}]
+          [fs, sinReal(red()), p.tajos || [], {}]
         );
       })
       .then(function (r) {
@@ -745,12 +897,54 @@ window.MINADO = function (X) {
         X.foto();
         aplica(r);
         X.S.color = 'real';
-        var sig = p.plan ? programa(true) : null;
-        X.cambia();
-        if (sig) sig.catch(calla);
-        X.toast('Comparación lista' + (p.plan ? '. El plan parte ahora de lo excavado.' : ''));
+        var c = (r.mas && r.mas.cabezas) || [];
+        sigue(p);
+        if (c.length) dCabezas(c);
       })
       .catch(calla);
+  }
+  function sigue(p) {
+    var s = p.plan ? programa(true) : null;
+    X.cambia();
+    if (s) s.catch(calla);
+    X.toast('Comparación lista' + (p.plan ? '. El plan parte ahora de lo excavado.' : ''));
+  }
+  /* chimeneas con la cabeza libre: ¿cuál sale a superficie? El dibujo no lo dice y de eso depende por dónde sale el aire */
+  function dCabezas(c) {
+    X.dlg(
+      '<h2>¿Por dónde sale el aire?</h2><p>' +
+        (c.length > 1 ? 'Estas chimeneas no tienen' : 'Esta chimenea no tiene') +
+        ' nada encima. Marca ' +
+        (c.length > 1 ? 'las que salen' : 'si sale') +
+        ' a superficie: el aire viciado irá por ahí.</p><form id="mpC"><div class="dboc">' +
+        c
+          .slice(0, 6)
+          .map(function (x, i) {
+            return (
+              '<label><input type="checkbox" data-n="' +
+              esc(x.id) +
+              '"' +
+              (i || x.L < 30 ? '' : ' checked') +
+              '> Chimenea de ' +
+              fx(x.L) +
+              ' m y ' +
+              fx(x.d, 1) +
+              ' m de diámetro, cabeza en ' +
+              fx(x.z) +
+              '</label>'
+            );
+          })
+          .join('') +
+        '</div><div class="row"><button class="btn">Seguir</button></div><p class="note">Puedes cambiarlo después tocando ese punto en el modelo.</p></form>'
+    );
+  }
+  function sinReal(d) {
+    return {
+      nodos: d.nodos,
+      ramas: d.ramas.filter(function (b) {
+        return !b.real;
+      })
+    };
   }
   /* pasa lo medido a cada tramo y tajo */
   function aplica(r) {
@@ -785,9 +979,55 @@ window.MINADO = function (X) {
       if (e === 2) t.hecho = 1;
     });
     p.real = Object.assign({ f: X.hoy(), t: Date.now(), malas: r.st.malas }, r.res);
+    if (r.mas && r.mas.ramas.length) {
+      var pre = X.uid('x') + '_';
+      sueltaAire(p);
+      CP.suma(p, r.mas, pre);
+      p.real.mas = { m: Math.round(r.mas.m), bocas: r.mas.bocas, ch: r.mas.chimeneas };
+      r.mas.cabezas.forEach(function (c) {
+        c.id = pre + c.id;
+      });
+    }
+  }
+  /* vuelve al diseño sin el circuito cargado: sus tramos cuelgan de labores que van a cambiar */
+  function sueltaAire(p) {
+    var b = sinAire(p),
+      us = {};
+    p.nodos = b.nodos;
+    p.ramas = b.ramas;
+    delete p.aire;
+    b.ramas.forEach(function (x) {
+      us[x.id] = 1;
+    });
+    p.labores = (p.labores || []).filter(function (l) {
+      return !l.plan || us[l.rama];
+    });
   }
   function quita() {
     var p = P();
+    if (
+      p.ramas.some(function (b) {
+        return b.real;
+      })
+    ) {
+      sueltaAire(p);
+      p.ramas = sinReal(p).ramas;
+      var us = {};
+      p.ramas.forEach(function (b) {
+        us[b.a] = us[b.b] = 1;
+      });
+      p.nodos = p.nodos.filter(function (n) {
+        return us[n.id] || !n.real;
+      });
+      p.labores = (p.labores || []).filter(function (l) {
+        return (
+          !l.plan ||
+          p.ramas.some(function (b) {
+            return b.id === l.rama;
+          })
+        );
+      });
+    }
     p.ramas.forEach(function (b) {
       ['av', 'rA', 'rw', 'rh', 're', 'rp'].forEach(function (k) {
         delete b[k];
@@ -919,7 +1159,9 @@ window.MINADO = function (X) {
         forma: [30, 100],
         prep: [0, 12],
         cura: [0, 12],
-        bloque: [1, 30]
+        bloque: [1, 30],
+        corona: [0, 30],
+        lleva: [1, 10]
       };
     X.$$('#' + f + ' [data-k]').forEach(function (i) {
       var k = i.dataset.k,
@@ -927,6 +1169,10 @@ window.MINADO = function (X) {
       if (k === 'ini') {
         if (!ET.RE.test(v)) mal = 'Escribe el mes de inicio como 2027-01.';
         o.ini = v;
+        return;
+      }
+      if (k === 'metodo' || k === 'frente') {
+        if (v !== PM.DEF[k]) o[k] = v;
         return;
       }
       if (v === '') return;
@@ -968,6 +1214,20 @@ window.MINADO = function (X) {
       busca(o).catch(calla);
     }
     if (id === 'mpL') guardaF();
+    if (id === 'mpC') {
+      var si = {},
+        pc = P();
+      X.$$('#mpC [data-n]:checked').forEach(function (i) {
+        si[i.dataset.n] = 1;
+      });
+      pc.nodos.forEach(function (n) {
+        if (!si[n.id]) return;
+        n.sup = true;
+        n.n = 'Chimenea ' + Math.round(n.z);
+      });
+      X.cerrar();
+      if (Object.keys(si).length) sigue(pc);
+    }
   });
   document.addEventListener('change', function (e) {
     if (e.target.closest('#mpL') && e.target.dataset.k === 'n') dLleva(+e.target.value);

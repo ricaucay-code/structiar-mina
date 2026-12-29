@@ -1,7 +1,9 @@
 /* Structiar · plan de ventilación a partir de un diseño. Sin interfaz.
-   ventilar() reparte el aire por niveles: toma lo que trabaja en un mes del programa, prueba varias disposiciones de
-   chimeneas de ingreso y retorno, resuelve la red completa en cada una y devuelve la que cumple con menos obra y energía.
-   Reutiliza las chimeneas dibujadas; las que faltan salen marcadas como propuestas. */
+   ventilar() reparte el aire por niveles: toma lo que trabaja en un mes del programa, prueba varias disposiciones y
+   resuelve la red completa en cada una. El concepto de partida es el de las minas con rampa: el aire limpio entra por las
+   rampas de acceso, recorre los niveles en trabajo y sale viciado por una chimenea a superficie con el ventilador arriba.
+   Si ya hay chimeneas que salen a superficie, el retorno va por ellas. Solo se proponen más chimeneas cuando con eso no
+   se cumple. Reutiliza las dibujadas; las que faltan salen marcadas como propuestas. */
 (function (root) {
   'use strict';
   var E = root.VENT;
@@ -330,7 +332,39 @@
       });
       return m ? { x: m.x, y: m.y } : p;
     }
+    /* chimeneas que ya salen a superficie: una por cada grupo a menos de 40 m */
+    var sup = [];
+    net.ramas.filter(esCh).forEach(function (r) {
+      var p = R.N[r.a],
+        w = R.N[r.b],
+        t = p.z >= w.z ? p : w,
+        l = t === p ? w : p;
+      if (!t.sup || r.cerr) return;
+      if (
+        sup.some(function (h) {
+          return plano(h, l) < 40;
+        })
+      )
+        return;
+      sup.push({ x: l.x, y: l.y, d: +r.w || 3 });
+    });
+    /* tan apartadas como se pueda de las que ya existen */
+    function lejosDe(L) {
+      return [en(0.03), en(0.97), en(0.5)].sort(function (p, w) {
+        function m(k) {
+          return Math.min.apply(
+            null,
+            L.map(function (h) {
+              return plano(h, k);
+            })
+          );
+        }
+        return m(w) - m(p);
+      })[0];
+    }
     return {
+      sup: sup.slice(0, 3),
+      lejos: sup.length ? lejosDe(sup) : null,
       a: en(0.03),
       a2: en(0.27),
       c: en(0.5),
@@ -433,13 +467,15 @@
       if (ch) {
         b = ch.b;
         b.uso = tipo;
-        t = nodoN(ch.hi.x, ch.hi.y, ch.hi.z, 'Cabeza ' + nom + ' ' + num + ' ' + Math.round(ch.hi.z));
+        t = ch.hi.sup
+          ? nodoN(ch.hi.x, ch.hi.y, ch.hi.z, (tipo === 'ret' ? 'Salida de aire ' : 'Entrada de aire ') + num, true)
+          : nodoN(ch.hi.x, ch.hi.y, ch.hi.z, 'Cabeza ' + nom + ' ' + num + ' ' + Math.round(ch.hi.z));
         t.en = ch.hi;
         b.a = k.id;
         b.b = t.id;
         b.n = 'Chimenea de ' + nom + ' ' + num + ' · ' + q.n;
         b.col = tipo;
-        if (!sig && zSup - t.z > 5) {
+        if (!sig && !t.sup && zSup - t.z > 5) {
           /* la dibujada no llega a superficie */
           C.tramos.push({ b: b, z: q.n });
           k = t;
@@ -500,22 +536,21 @@
       nivs = R.Z.filter(function (z) {
         return z.m >= 150 || q[z.n];
       }),
-      zSup = Math.max.apply(
-        null,
-        W.nodos
-          .filter(function (k) {
-            return k.sup;
-          })
-          .map(function (k) {
-            return +k.z;
-          })
-          .concat(R.Z[R.Z.length - 1].z + 20)
-      ),
+      bocas = W.nodos.filter(function (k) {
+        return k.sup;
+      }),
+      /* cota de superficie sobre un punto: la de la boca más cercana en planta */
+      zSup = function (e) {
+        var b = bocas.slice().sort(function (p, w) {
+          return plano(p, e) - plano(w, e);
+        })[0];
+        return Math.max(b ? +b.z : 0, R.Z[R.Z.length - 1].z + 20);
+      },
       ret = alt.ret.map(function (e, i) {
-        return columna(W, R, e, nivs, zSup, 'ret', i + 1);
+        return columna(W, R, e, nivs, zSup(e), 'ret', i + 1);
       }),
       ing = alt.ing.map(function (e, i) {
-        return columna(W, R, e, nivs, zSup, 'ing', i + 1);
+        return columna(W, R, e, nivs, zSup(e), 'ing', i + 1);
       }),
       Q = 0,
       tap = 0;
@@ -659,6 +694,7 @@
       vr = 0,
       peor = null,
       exc = 0,
+      exv = 0,
       pasa = [];
     ret.forEach(function (k) {
       var x = z.ramas[k.tope.id];
@@ -666,15 +702,37 @@
       kw += E.energia(x.fan * x.q, { eta: o.eta }).kw;
       dp = Math.max(dp, x.fan);
     });
+    /* la galería que solo lleva a la chimenea de retorno es vía de aire viciado: ahí no trabaja gente y se admite hasta
+       15 m/s, como en el resto del retorno */
+    var via = {},
+      gr = {};
+    W.ramas.forEach(function (b) {
+      if (b.cerr) return;
+      (gr[b.a] = gr[b.a] || []).push(b);
+      (gr[b.b] = gr[b.b] || []).push(b);
+    });
+    ret.forEach(function (k) {
+      Object.keys(k.con).forEach(function (n) {
+        var c = k.con[n],
+          p = c.a;
+        while (!c.cerr && gr[p].length === 2) {
+          c = gr[p][0] === c ? gr[p][1] : gr[p][0];
+          if (via[c.id]) break;
+          via[c.id] = 1;
+          p = c.a === p ? c.b : c.a;
+        }
+      });
+    });
     W.ramas.forEach(function (b) {
       var x = z.ramas[b.id];
-      if (!x || esCh(b) || b.col) return;
+      if (!x || esCh(b) || b.col || (via[b.id] && x.v < 900)) return;
       if (x.v > vr) {
         vr = x.v;
         peor = b.n;
       }
       if (x.v > o.vmax) {
         exc += +b.L;
+        exv += b.L * (x.v / o.vmax - 1);
         pasa.push({ id: b.id, n: b.n, z: b.zona || '', v: x.v, L: +b.L });
       }
     });
@@ -683,8 +741,26 @@
       duc = lab.reduce(function (m, l) {
         return Math.max(m, l.L);
       }, 0);
+    /* por dónde entra y por dónde sale: caudal de cada punto en superficie */
+    var sal = {};
+    W.ramas.forEach(function (b) {
+      var x = z.ramas[b.id];
+      if (!x || b.cerr) return;
+      if (R.N[b.a].sup) sal[b.a] = (sal[b.a] || 0) + x.q;
+      if (R.N[b.b].sup) sal[b.b] = (sal[b.b] || 0) - x.q;
+    });
     return {
       ok: !mal,
+      bocas: Object.keys(sal)
+        .filter(function (k) {
+          return Math.abs(sal[k]) > 0.2;
+        })
+        .map(function (k) {
+          return { id: k, n: R.N[k].n, q: sal[k] };
+        })
+        .sort(function (p, w) {
+          return w.q - p.q;
+        }),
       net: { nodos: W.nodos, ramas: W.ramas },
       labores: lab,
       Q: Q,
@@ -693,6 +769,7 @@
       vmax: vr,
       peor: peor,
       excedido: exc,
+      exceso: exv,
       pasa: pasa.sort(function (a, b) {
         return b.v - a.v;
       }),
@@ -822,35 +899,43 @@
     });
     var J = ejesPosibles(net, R, q),
       corto = J.largo < 250,
-      alts = [{ n: 'Ingreso por rampa, retorno en un extremo', ret: [J.b], ing: [] }];
-    alts.push({ n: 'Ingreso por rampa, retorno en el otro extremo', ret: [J.a], ing: [] });
-    if (!corto) {
-      alts.push({
-        n: 'Ingreso por rampa y chimenea central, retorno en los dos extremos',
-        ret: [J.a, J.b],
-        ing: [J.c]
-      });
-      alts.push({ n: 'Ingreso por rampa, retorno en los dos extremos', ret: [J.a, J.b], ing: [] });
-      alts.push({ n: 'Ingreso por rampa y dos chimeneas, retorno central', ret: [J.c], ing: [J.a, J.b] });
-      alts.push({
-        n: 'Ingreso por rampa y dos chimeneas, retorno en los dos extremos',
-        ret: [J.a, J.b],
-        ing: [J.a2, J.b2]
-      });
-      alts.push({ n: 'Ingreso por rampa y dos chimeneas, tres retornos', ret: [J.a, J.c, J.b], ing: [J.a2, J.b2] });
+      S = J.sup,
+      alts = [];
+    /* g: chimeneas nuevas a superficie que pide cada disposición. Se elige la que cumple con menos */
+    function alt(g, n, ret, ing) {
+      alts.push({ g: g, n: n, ret: ret, ing: ing || [] });
     }
-    alts.push({ n: 'Ingreso por rampa y chimenea en un extremo, retorno en el otro', ret: [J.b], ing: [J.a] });
-    alts.push({ n: 'Ingreso por rampa y chimenea en un extremo, retorno en el contrario', ret: [J.a], ing: [J.b] });
+    if (S.length) {
+      var ex = S.length > 1 ? 'las chimeneas existentes' : 'la chimenea existente';
+      alt(0, 'Entra por las rampas, sale por ' + ex, S);
+      alt(1, 'Entra por las rampas, sale por ' + ex + ' y una nueva', S.concat([J.lejos]));
+      alt(1, 'Entra por las rampas y una chimenea nueva, sale por ' + ex, S, [J.lejos]);
+      if (!corto) alt(2, 'Entra por las rampas y dos chimeneas nuevas, sale por ' + ex, S, [J.a2, J.b2]);
+    } else {
+      alt(1, 'Entra por las rampas, sale por una chimenea en un extremo', [J.b]);
+      alt(1, 'Entra por las rampas, sale por una chimenea en el otro extremo', [J.a]);
+      if (!corto) alt(1, 'Entra por las rampas, sale por una chimenea central', [J.c]);
+      alt(2, 'Entra por las rampas y una chimenea en un extremo, sale por el otro', [J.b], [J.a]);
+      alt(2, 'Entra por las rampas y una chimenea en un extremo, sale por el contrario', [J.a], [J.b]);
+      if (!corto) {
+        alt(2, 'Entra por las rampas, sale por dos chimeneas en los extremos', [J.a, J.b]);
+        alt(3, 'Entra por las rampas y una chimenea central, sale por los dos extremos', [J.a, J.b], [J.c]);
+        alt(3, 'Entra por las rampas y dos chimeneas, sale por una central', [J.c], [J.a, J.b]);
+        alt(4, 'Entra por las rampas y dos chimeneas, sale por los dos extremos', [J.a, J.b], [J.a2, J.b2]);
+      }
+    }
     var vp = (1 - Math.pow(1.1, -10)) / 0.1,
       r = alts.map(function (a) {
         var x = prueba(net, F, q, a, o);
         x.n = a.n;
+        x.g = a.g;
         if (x.net) {
           x.usd = x.kw * o.horas * o.kwh;
           /* índice para ordenar: obra a 150 USD/m³ más energía de 10 años al 10 %; no es un presupuesto */
           x.indice = (x.vol * 150 + x.usd * vp) * (x.ok ? 1 : 10);
           x.cumple = x.ok && x.excedido === 0 && x.largos === 0 && x.justos === 0;
-          x.pena = (x.ok ? 0 : 1e9) + x.excedido * 1e4 + x.largos * 1e5 + x.justos * 1e5;
+          /* si ninguna cumple: metros pasados de velocidad, pesados por cuánto se pasan; otra chimenea debe valer la pena */
+          x.pena = (x.ok ? 0 : 1e9) + (x.exceso + (x.largos + x.justos) * 50) * Math.pow(1.3, x.g);
         }
         return x;
       }),
@@ -861,7 +946,7 @@
         .sort(function (x, y) {
           return x.cumple === y.cumple
             ? x.cumple
-              ? x.indice - y.indice
+              ? x.g - y.g || x.indice - y.indice
               : x.pena - y.pena || x.indice - y.indice
             : x.cumple
               ? -1

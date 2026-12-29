@@ -4012,7 +4012,7 @@
           ? '<p class="note">Slots y nichos no conducen aire de paso: en un diseño grande van sin marcar.</p>'
           : '') +
         (d.bocas.length
-          ? '<h3>¿Cuáles salen a superficie?</h3><p class="note">Son los extremos libres de rampas y galerías largas. El dibujo no lo dice: márcalo tú, o hazlo después.</p><div class="dboc">' +
+          ? '<h3>¿Cuáles salen a superficie?</h3><p class="note">Son los extremos altos de rampas y galerías, sin otra labor encima. El dibujo no lo dice: márcalo tú, o hazlo después. Si las rampas de acceso no están en el dibujo, sigue sin marcar: se agregan al cargar los sólidos de lo excavado, en «Plan de mina».</p><div class="dboc">' +
             d.bocas
               .slice(0, 8)
               .map(function (b) {
@@ -4727,6 +4727,7 @@
           demo: true,
           ejemplo: true,
           modelo: true,
+          base: 'pais',
           nombre: 'Mina modelo por subniveles',
           msnm: 3000,
           tExt: 12,

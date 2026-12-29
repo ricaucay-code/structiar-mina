@@ -45,6 +45,30 @@ require('./servidor.cjs')('mina modelo', async ({ navegador, url, ok }) => {
     ok(L + 'mina modelo con tajos y fechas', m.tajos > 150 && m.conFecha + m.hechos === m.tajos, m);
     ok(L + 'circuito de aire cargado', m.aire && m.fans >= 1 && m.labores > 3 && !m.colgados, m);
     ok(L + 'lo excavado medido', m.real && m.hechos === 5, m);
+    ok(
+      L + 'cada labor por excavar aparece en su mes',
+      await lee(() => __vent.P().ramas.every(b => b.av > 0.97 || b.nuevo || !!b.ini)),
+      await lee(() =>
+        __vent
+          .P()
+          .ramas.filter(b => !(b.av > 0.97) && !b.nuevo && !b.ini)
+          .map(b => b.n + ' ' + b.av)
+          .slice(0, 9)
+      )
+    );
+    ok(
+      L + 'el aire entra por las dos rampas y sale por la chimenea',
+      m.aire.bocas.length === 3 &&
+        m.aire.bocas.filter(b => b.q > 0 && /^Boca/.test(b.n)).length === 2 &&
+        /Salida/.test(m.aire.bocas[2].n),
+      m.aire.bocas
+    );
+    const reglas = await p.$$eval('#mpReg li', l => l.map(x => x.textContent));
+    ok(
+      L + 'todas las reglas de secuencia se cumplen',
+      reglas.length >= 5 && reglas.every(x => /^Cumple/.test(x)),
+      reglas
+    );
     ok(L + 'avisa que es inventada', /inventada/i.test(await p.textContent('#ban')));
     ok(
       L + 'sólidos a la vista con botón de tajos',
@@ -55,6 +79,16 @@ require('./servidor.cjs')('mina modelo', async ({ navegador, url, ok }) => {
       L + 'nada se sale de la pantalla',
       await lee(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)
     );
+
+    /* lo que se ve en la línea de tiempo también cumple: ningún mes con dos vecinos abiertos */
+    const abiertos = await lee(() => {
+      const T = __vent.P().tajos.filter(t => !t.hecho);
+      return T.reduce(
+        (s, a, i) => s + T.slice(0, i).filter(b => PLANMINA.relacion(a, b) && a.ini < b.fin && b.ini < a.fin).length,
+        0
+      );
+    });
+    ok(L + 'ningún mes muestra dos tajos vecinos abiertos', abiertos === 0, abiertos);
 
     /* línea de tiempo, color real y plan */
     await lee(() => document.querySelectorAll('button[data-mes]')[3].click());
@@ -73,6 +107,16 @@ require('./servidor.cjs')('mina modelo', async ({ navegador, url, ok }) => {
     await p.waitForFunction(() => __vent.P().plan.o.ton === 30000 && document.querySelector('#mpF'));
     await p.waitForTimeout(500);
     ok(L + 'recalcula con el ritmo pedido', /30/.test(await p.textContent('.kp')));
+    /* otro método: de arriba abajo y sin relleno */
+    await p.selectOption('#mpF [data-k=metodo]', 'hund');
+    await p.click('#mpF .btn');
+    await p.waitForFunction(() =>
+      /De arriba abajo: el nivel/.test(document.querySelector('#mpReg')?.textContent || '')
+    );
+    ok(L + 'hundimiento: cumple sus propias reglas', !/mal/.test(await p.textContent('#mpReg')));
+    await p.selectOption('#mpF [data-k=metodo]', 'ps');
+    await p.click('#mpF .btn');
+    await p.waitForFunction(() => /secundario/.test(document.querySelector('#mpReg')?.textContent || ''));
     await accion('mpLleva');
     await p.waitForSelector('#mpL');
     const tl = await p.textContent('#dlg');

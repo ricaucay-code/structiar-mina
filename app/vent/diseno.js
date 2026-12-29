@@ -781,7 +781,9 @@
       });
   }
 
-  /* extremos libres de rampas y galerías largas: los únicos que podrían salir a superficie. Primero los más altos y alejados. */
+  /* extremos libres de rampas y galerías largas: los únicos que podrían salir a superficie. Una boca da al aire libre: la
+     labor sube (o va a nivel) hacia ella y no tiene otra encima. El extremo bajo de una rampa es un frente en avance, no
+     una boca. Primero los más altos y alejados. */
   function bocas(R, D) {
     var N = R.N,
       g = {},
@@ -807,11 +809,26 @@
       });
       return s && s !== l && s.t !== 'chimenea' ? continua(s, fin, m) : m;
     }
+    /* cota de la labor unos 60 m antes de llegar al extremo k */
+    function antes(l, k) {
+      var p = l.pts[0] === k ? l.pts : l.pts.slice().reverse(),
+        m = 0,
+        i = 1;
+      for (; i < p.length - 1 && m < 60; i++) m += dist(N[p[i - 1]], N[p[i]]);
+      return N[p[Math.min(i, p.length - 1)]][2];
+    }
+    function tapado(k, rad) {
+      return N.some(function (p, i) {
+        return g[i] && p[2] > N[k][2] + 8 && plano(p, N[k]) < rad;
+      });
+    }
     var r = [];
     D.trazos.forEach(function (l) {
       if (l.t === 'crucero' || l.t === 'slot' || l.t === 'chimenea') return;
       [l.pts[0], l.pts[l.pts.length - 1]].forEach(function (k) {
         if (g[k] !== 1 || continua(l, k, 0) < 80) return;
+        var ra = l.pte >= 0.065;
+        if (N[k][2] < antes(l, k) - 1.5 || tapado(k, ra ? 100 : 40)) return;
         r.push({ nodo: k, z: N[k][2], lejos: plano(N[k], c), t: l.pte >= 0.065 ? 'rampa' : 'galeria', L: l.L });
       });
     });
@@ -913,12 +930,19 @@
         nicho: 'Nicho',
         chimenea: 'Chimenea'
       };
+    /* dos bocas a la misma cota: la segunda lleva una letra */
+    var vis = {};
+    function boca(k) {
+      var z = Math.round(N[k][2]);
+      vis[z] = (vis[z] || 0) + 1;
+      return 'Boca ' + z + (vis[z] > 1 ? ' ' + String.fromCharCode(64 + vis[z]) : '');
+    }
     function nodo(k) {
       if (!id[k]) {
         id[k] = 'n' + (nodos.length + 1);
         nodos.push({
           id: id[k],
-          n: fijo[k] ? 'Boca ' + Math.round(N[k][2]) : 'N' + (nodos.length + 1),
+          n: fijo[k] ? boca(k) : 'N' + (nodos.length + 1),
           x: +N[k][0].toFixed(1),
           y: +N[k][1].toFixed(1),
           z: +N[k][2].toFixed(1),

@@ -535,6 +535,605 @@
     return t.frac >= 0.5 ? 2 : t.frac >= 0.28 ? 1 : 0;
   }
 
+  /* ---------- labores excavadas que no están en el diseño ----------
+     Los ejes de un diseño suelen traer solo lo que falta por hacer: las rampas de acceso y las chimeneas que ya existen
+     quedan fuera, y son justo por donde entra y sale el aire. Lo que sobra al descontar el diseño se agrupa, se le saca
+     el eje por distancia recorrida y se une a la red. */
+  var Q = 2;
+  function fuera(net, T, C) {
+    var usa = new Uint8Array(C.c.length),
+      N = {},
+      i,
+      k;
+    net.nodos.forEach(function (n) {
+      N[n.id] = n;
+    });
+    function marca(x, y, z) {
+      var c = celda(C, x, y);
+      for (var j = primera(C, c); j < C.c.length && C.c[j] === c; j++) if (C.a[j] <= z + 2 && C.b[j] >= z) usa[j] = 1;
+    }
+    net.ramas.forEach(function (b) {
+      if (b.prop) return;
+      var p = N[b.a],
+        q = N[b.b],
+        L = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z),
+        n = Math.max(1, Math.ceil(L / C.h)),
+        r = (+b.w || 4) * 0.7 + 1.5;
+      for (var s = 0; s <= n; s++) {
+        var x = p.x + ((q.x - p.x) * s) / n,
+          y = p.y + ((q.y - p.y) * s) / n,
+          z = p.z + ((q.z - p.z) * s) / n;
+        if (s % 2 && n > 4) continue;
+        for (var u = -r; u <= r; u += C.h)
+          for (var v = -r; v <= r; v += C.h) if (u * u + v * v <= r * r) marca(x + u, y + v, z);
+      }
+    });
+    (T || []).forEach(function (t) {
+      var c = Math.cos((t.az * Math.PI) / 180),
+        s = Math.sin((t.az * Math.PI) / 180);
+      for (var u = -t.L / 2 - 4; u <= t.L / 2 + 4; u += C.h * 0.7)
+        for (var v = -t.w / 2 - 2; v <= t.w / 2 + 2; v += C.h * 0.7) {
+          var e = celda(C, t.x + u * c - v * s, t.y + u * s + v * c);
+          for (var j = primera(C, e); j < C.c.length && C.c[j] === e; j++)
+            if (C.b[j] > t.z && C.a[j] < t.z + t.h) usa[j] = 1;
+        }
+    });
+    /* celdas de 2 m: piso y techo medios de lo que quedó sin explicar */
+    var G = {},
+      V = {},
+      f = C.h / Q;
+    for (i = 0; i < C.c.length; i++) {
+      var al = C.b[i] - C.a[i];
+      if (al < 2) continue;
+      if (usa[i] && al < 12) continue;
+      var cy = Math.floor(C.c[i] / LADO),
+        gx = Math.floor((C.c[i] % LADO) * f),
+        gy = Math.floor(cy * f),
+        M = al >= 12 ? V : G,
+        ll = M[gx + ';' + gy] || (M[gx + ';' + gy] = []),
+        o = null;
+      if (al >= 9 && al < 12) continue;
+      for (k = 0; k < ll.length; k++)
+        if (Math.abs(ll[k].a / ll[k].n - C.a[i]) < (al >= 12 ? 8 : 1.5)) {
+          o = ll[k];
+          break;
+        }
+      if (!o) ll.push((o = { a: 0, b: 0, n: 0, x: gx, y: gy, lo: 1e9, hi: -1e9 }));
+      o.a += C.a[i];
+      o.b += C.b[i];
+      o.n++;
+      o.lo = Math.min(o.lo, C.a[i]);
+      o.hi = Math.max(o.hi, C.b[i]);
+    }
+    function grupos(M, junto) {
+      var L = [];
+      Object.keys(M).forEach(function (q) {
+        M[q].forEach(function (o) {
+          o.z = o.a / o.n;
+          o.t = o.b / o.n;
+          o.v = [];
+          L.push(o);
+        });
+      });
+      L.forEach(function (o) {
+        for (var dx = -1; dx <= 1; dx++)
+          for (var dy = -1; dy <= 1; dy++)
+            (M[o.x + dx + ';' + (o.y + dy)] || []).forEach(function (w) {
+              if (w !== o && junto(o, w)) o.v.push(w);
+            });
+      });
+      var R = [];
+      L.forEach(function (o) {
+        if (o.g) return;
+        var g = [o];
+        o.g = 1;
+        for (var j = 0; j < g.length; j++)
+          g[j].v.forEach(function (w) {
+            if (!w.g) {
+              w.g = 1;
+              g.push(w);
+            }
+          });
+        R.push(g);
+      });
+      return R;
+    }
+    var nodos = [],
+      ramas = [];
+    function pto(x, y, z) {
+      nodos.push({ id: 'e' + (nodos.length + 1), x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) });
+      return nodos[nodos.length - 1];
+    }
+    /* distancia recorrida desde una celda */
+    function lejos(g, o) {
+      g.forEach(function (w) {
+        w.d = 1 / 0;
+      });
+      o.d = 0;
+      var c = [o],
+        u = o;
+      for (var j = 0; j < c.length; j++) {
+        var w = c[j];
+        if (w.d > u.d) u = w;
+        w.v.forEach(function (y) {
+          var d = w.d + Q * Math.hypot(y.x - w.x, y.y - w.y);
+          if (d < y.d - 1e-6) {
+            y.d = d;
+            c.push(y);
+          }
+        });
+      }
+      return u;
+    }
+    var BA = 14;
+    grupos(G, function (o, w) {
+      return Math.abs(o.z - w.z) < 1.3;
+    }).forEach(function (g) {
+      if (g.length < 12) return;
+      var u = lejos(g, g[0]),
+        fin = lejos(g, u);
+      if (fin.d < 25) return;
+      /* cada banda de 14 m recorridos da un punto del eje por cada labor que la atraviesa */
+      var ban = {},
+        P = [];
+      g.forEach(function (o) {
+        o.k = Math.floor(o.d / BA);
+        o.p = 0;
+        (ban[o.k] = ban[o.k] || []).push(o);
+      });
+      Object.keys(ban)
+        .map(Number)
+        .sort(function (x, y) {
+          return x - y;
+        })
+        .forEach(function (kk) {
+          ban[kk].forEach(function (o) {
+            if (o.p) return;
+            var c = [o],
+              p = { x: 0, y: 0, z: 0, t: 0, n: 0, k: kk, v: {} };
+            o.p = p;
+            for (var j = 0; j < c.length; j++)
+              c[j].v.forEach(function (w) {
+                if (!w.p && w.k === kk) {
+                  w.p = p;
+                  c.push(w);
+                }
+              });
+            c.forEach(function (w) {
+              /* peso: columnas llenas de la celda */
+              p.x += (w.x + 0.5) * w.n;
+              p.y += (w.y + 0.5) * w.n;
+              p.z += w.z * w.n;
+              p.t += (w.t - w.z) * w.n;
+              p.n += w.n;
+            });
+            P.push(p);
+          });
+        });
+      P.forEach(function (p, j) {
+        p.i = j;
+        p.x = C.x0 + (p.x / p.n) * Q;
+        p.y = C.y0 + (p.y / p.n) * Q;
+        p.z /= p.n;
+        p.t /= p.n;
+        p.w = (p.n * C.h * C.h) / BA;
+      });
+      g.forEach(function (o) {
+        o.v.forEach(function (w) {
+          if (w.p !== o.p) {
+            o.p.v[w.p.i] = w.p;
+            w.p.v[o.p.i] = o.p;
+          }
+        });
+      });
+      function gr(p) {
+        return Object.keys(p.v).length;
+      }
+      /* ramales de una sola banda: cámaras y nichos, no labores */
+      P.forEach(function (p) {
+        if (gr(p) !== 1 || p.n * C.h * C.h > 25) return;
+        var q = p.v[Object.keys(p.v)[0]];
+        if (gr(q) > 2) {
+          delete q.v[p.i];
+          p.v = {};
+        }
+      });
+      if (
+        !P.some(function (p) {
+          return gr(p);
+        })
+      )
+        return;
+      /* puntos intermedios de un tramo recto: fuera */
+      P.forEach(function (p) {
+        var v = Object.keys(p.v).map(function (q) {
+          return p.v[q];
+        });
+        if (v.length !== 2 || v[0].v[v[1].i]) return;
+        var a = v[0],
+          b = v[1],
+          l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z),
+          t = l ? ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y) + (p.z - a.z) * (b.z - a.z)) / (l * l) : 0,
+          e = Math.hypot(a.x + t * (b.x - a.x) - p.x, a.y + t * (b.y - a.y) - p.y, a.z + t * (b.z - a.z) - p.z);
+        if (e > 1.2 || l > 120) return;
+        delete a.v[p.i];
+        delete b.v[p.i];
+        a.v[b.i] = b;
+        b.v[a.i] = a;
+        p.v = {};
+      });
+      P.forEach(function (p) {
+        if (gr(p)) p.id = pto(p.x, p.y, p.z).id;
+      });
+      P.forEach(function (p) {
+        Object.keys(p.v).forEach(function (q) {
+          q = p.v[q];
+          if (q.i < p.i) return;
+          var l = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z),
+            pe = Math.abs(q.z - p.z) / Math.max(1, l);
+          ramas.push({
+            a: p.id,
+            b: q.id,
+            L: l,
+            w: Math.min(8, Math.max(2.5, med([p.w, q.w]))),
+            h: Math.min(8, Math.max(2.5, (p.t + q.t) / 2)),
+            tipo: pe >= 0.065 ? 'rampa' : 'galeria'
+          });
+        });
+      });
+    });
+    /* huecos altos y de poca planta: chimeneas */
+    grupos(V, function (o, w) {
+      return o.lo < w.hi && w.lo < o.hi;
+    }).forEach(function (g) {
+      var n = 0,
+        lo = 1e9,
+        hi = -1e9,
+        x = 0,
+        y = 0;
+      g.forEach(function (o) {
+        n += o.n;
+        x += (o.x + 0.5) * Q * o.n;
+        y += (o.y + 0.5) * Q * o.n;
+        lo = Math.min(lo, o.lo);
+        hi = Math.max(hi, o.hi);
+      });
+      var A = n * C.h * C.h;
+      if (A < 2 || A > 45 || hi - lo < 12 || hi - lo < 1.8 * Math.sqrt(A)) return;
+      x = C.x0 + x / n;
+      y = C.y0 + y / n;
+      /* ya dibujada en el diseño */
+      if (
+        net.ramas.some(function (b) {
+          if (b.tipo !== 'chimenea') return false;
+          var p = N[b.a],
+            q = N[b.b];
+          return (
+            Math.hypot((p.x + q.x) / 2 - x, (p.y + q.y) / 2 - y) < 8 &&
+            Math.min(p.z, q.z) < hi &&
+            Math.max(p.z, q.z) > lo
+          );
+        })
+      )
+        return;
+      var d = Math.min(6, Math.max(1, 2 * Math.sqrt(A / Math.PI)));
+      ramas.push({ a: pto(x, y, lo).id, b: pto(x, y, hi).id, L: hi - lo, w: d, h: d, tipo: 'chimenea' });
+    });
+    return { nodos: nodos, ramas: ramas };
+  }
+  /* une a la red lo que se encontró. Devuelve lo que hay que añadir y los tramos que hay que partir */
+  function une(net, T, F) {
+    var N = {},
+      E = {},
+      ata = {},
+      nodos = [],
+      ramas = [],
+      corta = [],
+      g = {},
+      cab = [],
+      num = 0;
+    net.nodos.forEach(function (n) {
+      N[n.id] = n;
+    });
+    (T || []).forEach(function (t) {
+      (t.r || []).concat(t.r2 || []).forEach(function (r) {
+        ata[r] = 1;
+      });
+    });
+    F.nodos.forEach(function (n) {
+      E[n.id] = n;
+    });
+    F.ramas.forEach(function (b) {
+      (g[b.a] = g[b.a] || []).push(b);
+      (g[b.b] = g[b.b] || []).push(b);
+    });
+    /* partes conectadas de lo encontrado; una chimenea se une aparte, por sus dos extremos */
+    var de = {},
+      G = [];
+    F.nodos.forEach(function (n) {
+      if (de[n.id] || !g[n.id]) return;
+      var c = [n.id],
+        k = G.length;
+      de[n.id] = 1;
+      for (var i = 0; i < c.length; i++)
+        g[c[i]].forEach(function (b) {
+          [b.a, b.b].forEach(function (q) {
+            if (!de[q]) {
+              de[q] = 1;
+              c.push(q);
+            }
+          });
+        });
+      G[k] = c;
+    });
+    /* punto de la red más cercano: {d, b, t} */
+    var viva = net.ramas.filter(function (b) {
+      return !b.prop;
+    });
+    function cerca(p, dz, ch) {
+      var m = null;
+      viva.forEach(function (b) {
+        if (ch && b.tipo === 'chimenea') return;
+        var a = N[b.a],
+          q = N[b.b],
+          x = q.x - a.x,
+          y = q.y - a.y,
+          l = x * x + y * y,
+          t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / l)) : 0,
+          h = Math.hypot(a.x + t * x - p.x, a.y + t * y - p.y),
+          v = Math.abs(a.z + t * (q.z - a.z) - p.z);
+        if (v > dz) return;
+        var d = Math.hypot(h, 2 * v);
+        if (!m || d < m.d) m = { d: d, h: h, b: b, t: t };
+      });
+      return m;
+    }
+    /* una boca da al aire libre: no puede haber otra labor encima */
+    function tapado(p) {
+      return Object.keys(N).some(function (k) {
+        return N[k].z > p.z + 8 && Math.hypot(N[k].x - p.x, N[k].y - p.y) < 100;
+      });
+    }
+    function nudo(m) {
+      var b = m.b,
+        a = N[b.a],
+        q = N[b.b],
+        L = +b.L || 1;
+      if (m.t * L < 8) return a.id;
+      if ((1 - m.t) * L < 8) return q.id;
+      if (ata[b.id]) return m.t < 0.5 ? a.id : q.id;
+      num++;
+      var n = {
+          id: 'xu' + num,
+          x: a.x + m.t * (q.x - a.x),
+          y: a.y + m.t * (q.y - a.y),
+          z: a.z + m.t * (q.z - a.z)
+        },
+        c = Object.assign({}, b, { id: 'xc' + num, a: n.id, L: L * (1 - m.t) });
+      N[n.id] = n;
+      corta.push({ id: b.id, n: n, r: c.id, L: L * m.t, L2: L * (1 - m.t) });
+      b.b = n.id;
+      b.L = L * m.t;
+      viva.push(c);
+      return n.id;
+    }
+    function lazo(e, m, tipo) {
+      var k = nudo(m),
+        n = N[k],
+        p = E[e];
+      ramas.push({
+        a: e,
+        b: k,
+        L: Math.max(1, Math.hypot(n.x - p.x, n.y - p.y, n.z - p.z)),
+        w: g[e][0].w,
+        h: g[e][0].h,
+        tipo: tipo || 'acceso',
+        lazo: 1
+      });
+    }
+    net = null;
+    viva = viva.map(function (b) {
+      return Object.assign({}, b);
+    });
+    G.map(function (c) {
+      return {
+        c: c,
+        ch: g[c[0]][0].tipo === 'chimenea',
+        m: c.reduce(function (s, k) {
+          return (
+            s +
+            g[k].reduce(function (x, b) {
+              return x + b.L / 2;
+            }, 0)
+          );
+        }, 0)
+      };
+    })
+      .sort(function (a, b) {
+        return a.ch - b.ch || b.m - a.m;
+      })
+      .forEach(function (x) {
+        var L = [],
+          pasa = {};
+        x.c.forEach(function (e) {
+          var m = cerca(E[e], x.ch ? 9 : 4, x.ch);
+          if (m && m.h <= (x.ch ? 18 : g[e].length === 1 ? 16 : 7)) L.push({ e: e, m: m, h: m.h });
+          else if (m && m.h < 30) pasa[e] = m;
+        });
+        if (!L.length && !x.ch) {
+          /* ninguno toca: el más cercano, si está a menos de 30 m */
+          var u = null;
+          Object.keys(pasa).forEach(function (e) {
+            if (!u || pasa[e].h < u.h) u = { e: e, m: pasa[e], h: pasa[e].h };
+          });
+          if (u) L = [u];
+        }
+        /* suelto y corto: no aporta a la red */
+        if (!L.length && (x.ch || x.m < 80)) return;
+        /* una unión cada 30 m como máximo */
+        var ya = [];
+        L.sort(function (a, b) {
+          return a.h - b.h;
+        }).forEach(function (l) {
+          var p = E[l.e];
+          if (
+            !x.ch &&
+            ya.some(function (q) {
+              return Math.hypot(q.x - p.x, q.y - p.y) < 30;
+            })
+          )
+            return;
+          ya.push(p);
+          l.si = 1;
+          lazo(l.e, cerca(p, x.ch ? 9 : 4, x.ch), x.ch ? 'acceso' : null);
+        });
+        /* la labor viene subiendo hacia ese extremo y está lejos de donde se une a la mina */
+        function sube(n) {
+          var p = n,
+            v = null,
+            m = 0;
+          while (p && m < 60) {
+            var b = g[p.id].filter(function (y) {
+              return y !== v;
+            })[0];
+            if (!b || (v && g[p.id].length !== 2)) break;
+            v = b;
+            m += b.L;
+            p = E[b.a === p.id ? b.b : b.a];
+          }
+          return (
+            n.z > p.z + 2 &&
+            ya.every(function (q) {
+              return Math.hypot(q.x - n.x, q.y - n.y) > 30;
+            })
+          );
+        }
+        var alto = Math.max.apply(
+          null,
+          x.c.map(function (e) {
+            return E[e].z;
+          })
+        );
+        x.c.forEach(function (e) {
+          var n = E[e];
+          nodos.push(n);
+          N[e] = n;
+          /* boca: extremo libre, en lo más alto de una labor larga que sube desde la mina */
+          if (!x.ch && x.m >= 80 && g[e].length === 1 && n.z > alto - 25 && ya.length && sube(n) && !tapado(n))
+            n.sup = true;
+        });
+        /* chimenea con la cabeza libre y nada encima: puede ser la que sale a superficie. Lo confirma la persona */
+        if (x.ch) {
+          var ca = x.c.slice().sort(function (a, b) {
+            return E[b].z - E[a].z;
+          })[0];
+          if (
+            !tapado(E[ca]) &&
+            !L.some(function (l) {
+              return l.si && l.e === ca;
+            })
+          )
+            cab.push({ id: ca, z: E[ca].z, L: x.m, d: g[ca][0].w });
+        }
+        x.c.forEach(function (e) {
+          g[e].forEach(function (b) {
+            if (b.ya) return;
+            b.ya = 1;
+            ramas.push(b);
+            /* lo encontrado también sirve de apoyo a lo que venga después */
+            viva.push(Object.assign({ id: 'z' + ramas.length }, b));
+            ata['z' + ramas.length] = 1;
+          });
+        });
+      });
+    ramas.forEach(function (b, i) {
+      b.id = 'xr' + (i + 1);
+      delete b.ya;
+    });
+    return {
+      nodos: nodos,
+      ramas: ramas,
+      corta: corta,
+      cabezas: cab.sort(function (a, b) {
+        return b.L - a.L;
+      }),
+      m: ramas.reduce(function (s, b) {
+        return s + b.L;
+      }, 0),
+      bocas: nodos.filter(function (n) {
+        return n.sup;
+      }).length,
+      chimeneas: ramas.filter(function (b) {
+        return b.tipo === 'chimenea';
+      }).length
+    };
+  }
+
+  /* añade a la red p lo que devolvió une(). Lo añadido lleva «real»: ya está excavado y no es parte del diseño */
+  function suma(p, U, pre) {
+    pre = pre || '';
+    /* los extremos pueden ser nudos nuevos o ya de la red */
+    var B = {},
+      nue = {},
+      c = {},
+      nom = { rampa: 'Rampa', galeria: 'Galería', acceso: 'Unión', chimenea: 'Chimenea' };
+    function r1(v) {
+      return +(+v).toFixed(1);
+    }
+    function una(k) {
+      return nue[k] ? pre + k : k;
+    }
+    function nodo(n, i) {
+      nue[n.id] = 1;
+      p.nodos.push({
+        id: pre + n.id,
+        n: n.sup
+          ? 'Boca ' + Math.round(n.z) + (i ? ' ' + String.fromCharCode(65 + i) : '')
+          : 'E' + n.id.replace(/\D/g, ''),
+        x: r1(n.x),
+        y: r1(n.y),
+        z: r1(n.z),
+        sup: !!n.sup,
+        real: 1
+      });
+    }
+    p.ramas.forEach(function (b) {
+      B[b.id] = b;
+    });
+    U.corta.forEach(function (k) {
+      /* un tramo se puede partir dos veces: el segundo corte cae sobre un trozo nuevo */
+      var b = B[k.id] || B[pre + k.id],
+        d = Object.assign({}, b, { id: pre + k.r, a: pre + k.n.id, L: r1(k.L2), n: b.n + ' bis' });
+      b.b = pre + k.n.id;
+      b.L = r1(k.L);
+      B[d.id] = d;
+      p.ramas.push(d);
+      nodo(k.n);
+    });
+    var v = {};
+    U.nodos.forEach(function (n) {
+      var z = Math.round(n.z);
+      nodo(n, n.sup ? (v[z] = (v[z] || 0) + 1) - 1 : 0);
+    });
+    U.ramas.forEach(function (b) {
+      var ch = b.tipo === 'chimenea';
+      p.ramas.push({
+        id: pre + b.id,
+        n: nom[b.tipo] + ' existente ' + (c[b.tipo] = (c[b.tipo] || 0) + 1),
+        a: una(b.a),
+        b: una(b.b),
+        forma: ch ? 'circ' : 'arco',
+        w: r1(b.w),
+        h: r1(b.h),
+        L: r1(Math.max(1, b.L)),
+        sup: ch ? 'rb' : 'tip',
+        tipo: b.tipo,
+        av: 1,
+        real: 1
+      });
+    });
+    return p;
+  }
   /* todo junto, para el hilo de cálculo. L: archivos (File) o textos */
   function corre(L, net, T, o) {
     var x0 = 1e18,
@@ -547,7 +1146,8 @@
     net.ramas.forEach(function (b) {
       m += +b.L || 0;
     });
-    var K = columnas({ x0: x0 - 200.0371, y0: y0 - 200.0413, paso: (o && o.paso) || (m > 25000 ? 0.4 : 0.25) }),
+    /* margen amplio: las rampas de acceso salen lejos de la mina */
+    var K = columnas({ x0: x0 - 3000.0371, y0: y0 - 3000.0413, paso: (o && o.paso) || (m > 25000 ? 0.4 : 0.25) }),
       otros = {};
     L.forEach(function (f) {
       var i = 0,
@@ -584,9 +1184,19 @@
     r.st = C.st;
     r.paso = C.h;
     r.res = resume(net, T, r);
+    r.mas = une(net, T, fuera(net, T, C));
     return r;
   }
 
-  root.COMPARA = { corre: corre, columnas: columnas, mide: mide, resume: resume, estadoT: estadoT };
+  root.COMPARA = {
+    corre: corre,
+    columnas: columnas,
+    mide: mide,
+    fuera: fuera,
+    une: une,
+    suma: suma,
+    resume: resume,
+    estadoT: estadoT
+  };
   if (typeof module !== 'undefined') module.exports = root.COMPARA;
 })(typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis);
