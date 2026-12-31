@@ -747,6 +747,48 @@
       .gmain {
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
       }
+      .cmpf {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 24px;
+        margin-bottom: 16px;
+      }
+      .cmpf fieldset {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      .cmpf legend {
+        padding: 0 0 6px;
+        font: 600 14px var(--f-body);
+      }
+      .cmpf input {
+        min-width: 0;
+      }
+      #cmpRes h4 {
+        margin: 20px 0 8px;
+        font: 600 14px var(--f-body);
+      }
+      #cmpRes td small {
+        display: block;
+        color: var(--mute);
+        font-size: 12.5px;
+      }
+      #cmpRes .note {
+        margin: 10px 0 0;
+      }
+      @media (max-width: 700px) {
+        .cmpf {
+          grid-template-columns: 1fr;
+        }
+        #cmpRes .cards tr {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
       #gSem8 .gv {
         font: 500 10px var(--f-mono);
         fill: var(--mute);
@@ -2690,6 +2732,26 @@
                 </div>
                 <div id="gCost"></div>
               </div>
+              <div class="panel" id="cmpPanel">
+                <div class="ph">
+                  <h3>Antes y después</h3>
+                  <small>dos periodos que tú eliges</small
+                  ><button class="r btn ghost sm" type="button" data-act="pdfComparacion" id="cmpPdf">PDF</button>
+                </div>
+                <div class="cmpf">
+                  <fieldset>
+                    <legend>Antes</legend>
+                    <label class="f">Desde<input type="date" id="cmpAIni" /></label>
+                    <label class="f">Hasta<input type="date" id="cmpAFin" /></label>
+                  </fieldset>
+                  <fieldset>
+                    <legend>Después</legend>
+                    <label class="f">Desde<input type="date" id="cmpDIni" /></label>
+                    <label class="f">Hasta<input type="date" id="cmpDFin" /></label>
+                  </fieldset>
+                </div>
+                <div id="cmpRes" aria-live="polite"></div>
+              </div>
             </div>
           </section>
 
@@ -3270,6 +3332,7 @@
     </div>
     <script src="normas.js?v=e06d405e"></script>
     <script src="focos.js?v=297ce648"></script>
+    <script src="comparar.js?v=ff0437d7"></script>
     <script src="plan.js?v=33ddb87b"></script>
     <script src="pro/engine.js?v=a0dc0b8a"></script>
     <script src="pro/engine-calib.js?v=39718b5c"></script>
@@ -3278,7 +3341,7 @@
     <script src="pro/engine-geomec.js?v=1d1d5296"></script>
     <script src="pro/engine-seq.js?v=34675a2e"></script>
     <script src="vendor/supabase-2.121.0.js"></script>
-    <script src="sesion.js?v=a54b5d7d"></script>
+    <script src="sesion.js?v=0decd166"></script>
     <script src="escritorio.js?v=2486e29b"></script>
 
     <script src="modulos/constantes.js?v=7d8d0b63"></script>
@@ -3289,16 +3352,17 @@
     <script src="modulos/marco.js?v=e6aaca94"></script>
     <script src="modulos/tablero.js?v=b59e4398"></script>
     <script src="modulos/planificacion.js?v=ce821567"></script>
-    <script src="modulos/gerencia.js?v=6d137de0"></script>
+    <script src="modulos/gerencia.js?v=083048fa"></script>
     <script src="modulos/turno.js?v=5f5db658"></script>
     <script src="modulos/pervol-registro.js?v=e0ac2bf9"></script>
     <script src="modulos/pervol-diseno.js?v=54cbfe50"></script>
     <script src="modulos/pervol-qaqc.js?v=52569dd3"></script>
-    <script src="modulos/informes.js?v=dc77b64f"></script>
+    <script src="modulos/informes.js?v=c05e2b45"></script>
+    <script src="modulos/antes-despues.js?v=11005e41"></script>
     <script src="modulos/pervol-ajustes.js?v=16c3e38f"></script>
     <script src="modulos/equipos.js?v=bac61500"></script>
     <script src="modulos/mina.js?v=200eff53"></script>
-    <script src="modulos/acciones.js?v=97ef769e"></script>
+    <script src="modulos/acciones.js?v=f470b932"></script>
     <script src="modulos/pizarra.js?v=e86b3786"></script>
     <script src="modulos/habilitacion.js?v=73e28657"></script>
     <script src="modulos/arranque.js?v=351e0687"></script>

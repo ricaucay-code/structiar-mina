@@ -1299,6 +1299,24 @@
     if (r.error) throw r.error;
     return true;
   };
+  /* registros de una colección entre dos fechas: para comparar periodos que la app ya no tiene cargados */
+  window.__entreFechas = async function (coll, ini, fin) {
+    if (!sb || !window.__mina) return [];
+    var L = [];
+    for (;;) {
+      var q = sb.from('docs').select('id,data').eq('mina_id', window.__mina.id).eq('coll', coll);
+      var r = await q
+        .gte('fecha', ini)
+        .lte('fecha', fin)
+        .order('id')
+        .range(L.length, L.length + 999);
+      if (r.error) throw r.error;
+      r.data.forEach(function (x) {
+        L.push(Object.assign({}, x.data, { id: x.id }));
+      });
+      if (r.data.length < 1000) return L;
+    }
+  };
   window.__uid = function () {
     return uid;
   };

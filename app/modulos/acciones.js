@@ -312,6 +312,12 @@
       case 'pdfSemana':
         pdfSemana();
         return;
+      case 'pdfComparacion':
+        MINA.pdfComparacion();
+        return;
+      case 'cmpReintenta':
+        MINA.reintentaComparacion();
+        return;
       case 'csvDisp':
         csvData('disparos');
         return;
@@ -1119,6 +1125,8 @@
     } else if (id === 'dLito') {
       ui.disLito = e.target.value;
       renderDis(true);
+    } else if (/^cmp[AD]/.test(id)) {
+      MINA.eligeComparacion(id, e.target.value);
     } else if (id === 'infFr') {
       ui.infFr = e.target.value;
       renderInf();

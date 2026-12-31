@@ -568,6 +568,7 @@
           .join('') +
         '</div>'
       : '<p class="empty">Pon la meta del mes de cada frente en Plan.</p>';
+    MINA.renderComparacion();
   }
   /* control del plan (reglas en plan.js) */
   function pmVar(r, mes) {
