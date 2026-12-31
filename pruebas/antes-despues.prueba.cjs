@@ -72,6 +72,7 @@ async function sesion(contexto, datos, red) {
       const limite = op => (fechas.find(f => f.startsWith(op)) || '').slice(4);
       if (limite('lte.') && red.cortada) return ruta.abort();
       if (limite('lte.')) red.pedidos.push(coll);
+      if (limite('lte.')) await new Promise(sigue => setTimeout(sigue, 700));
       return responde(
         datos
           .filter(d => d.coll === coll)
@@ -187,7 +188,7 @@ require('./servidor.cjs')('antes y después', async ({ navegador, url, ok }) => 
     await pon(p, { cmpDIni: dia(90) });
     ok(L + 'periodos que se pisan', /Después/.test(await texto(p)));
     await pon(p, { cmpDIni: dia(5), cmpDFin: dia(1) });
-    await p.waitForTimeout(300);
+    await p.waitForFunction(() => !/Buscando/.test(document.querySelector('#cmpRes').innerText));
     ok(L + 'un periodo vacío', /uno de los dos/.test(await texto(p)), await texto(p));
     ok(L + 'sin errores', !p.errores.length, p.errores);
     await contexto.close();
