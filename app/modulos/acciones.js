@@ -685,6 +685,9 @@
           if (!ok) copy(bt, $('#bkTxt'));
         });
         return;
+      case 'descargarTodo':
+        MINA.descargarTodo();
+        return;
       case 'restore':
         restore($('#bkTxt').value);
         return;

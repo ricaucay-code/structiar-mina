@@ -567,12 +567,6 @@
       return false;
     }
   }
-  function csvCell(c) {
-    if (typeof c === 'number') c = isFinite(c) ? String(c).replace('.', ',') : '';
-    c = String(c == null ? '' : c);
-    if (/^[=+\-@\t\r]/.test(c) && !/^-?\d+([.,]\d+)?$/.test(c)) c = "'" + c;
-    return /[;"\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
-  }
   function csvFH(v) {
     var t = Date.parse(v);
     if (!v || !isFinite(t)) return '';
@@ -765,7 +759,7 @@
       '\ufeff' +
         rows
           .map(function (r) {
-            return r.map(csvCell).join(';');
+            return r.map(PAQUETE.celda).join(';');
           })
           .join('\n')
     );
@@ -1797,7 +1791,7 @@
       '\ufeff' +
         rows
           .map(function (r) {
-            return r.map(csvCell).join(';');
+            return r.map(PAQUETE.celda).join(';');
           })
           .join('\n')
     );

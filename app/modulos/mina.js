@@ -160,7 +160,9 @@
         ? 'Tu acceso: ' + (MINA.canAdmin ? 'Administrador' : MINA.canWrite ? 'Colaborador' : 'Lector') + '.'
         : 'Ahora mismo los datos se guardan solo en este equipo. Abre la página con tu cuenta de Claude para compartirlos.';
     var b =
-      '<button class="btn sm" data-act="csvDisp">Disparos (CSV)</button><button class="btn sm" data-act="csvCtrl">Controles de turno (CSV)</button><button class="btn sm" data-act="csvPar">Paradas de equipos (CSV)</button><button class="btn ghost sm" data-act="copyBackup">Descargar respaldo</button>';
+      '<button class="btn sm" data-act="csvDisp">Disparos (CSV)</button><button class="btn sm" data-act="csvCtrl">Controles de turno (CSV)</button><button class="btn sm" data-act="csvPar">Paradas de equipos (CSV)</button><button class="btn ghost sm" data-act="copyBackup">' +
+      (MINA.mode === 'db' ? 'Respaldo de 60 días' : 'Descargar respaldo') +
+      '</button>';
     if (MINA.mode !== 'db' || MINA.canAdmin)
       b += '<button class="btn ghost sm" data-act="restore">Restaurar desde el texto</button>';
     if (cfg().demo && (MINA.mode !== 'db' || MINA.canAdmin))
@@ -171,6 +173,7 @@
     else if (MINA.mode === 'db' && MINA.canAdmin && !window.__mina && !arr('frentes').length)
       b += '<button class="btn ghost sm" data-act="loadDemo">Cargar ejemplo</button>';
     $('#dataBtns').innerHTML = b;
+    MINA.renderTodo();
   }
   /* ================= GEOMECÁNICA (módulo 4): una ficha por frente =================
    Q de Barton, RMR (medido o desde la Q), clase I–V que alimenta al resto de la app, claro máximo sin

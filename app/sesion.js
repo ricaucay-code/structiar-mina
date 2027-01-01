@@ -1317,6 +1317,49 @@
       if (r.data.length < 1000) return L;
     }
   };
+  /* todo lo que la base guarda de esta mina, comprobado contra la cuenta de la propia base */
+  window.__todaLaMina = async function (avisa) {
+    if (!sb || !mina) throw new Error('sin mina');
+    async function cuantos() {
+      var r = await sb.from('docs').select('id', { count: 'exact', head: true }).eq('mina_id', mina.id);
+      if (r.error) throw r.error;
+      return r.count;
+    }
+    /* si alguien registra algo mientras baja, la cuenta no cuadra y se vuelve a bajar */
+    for (var intento = 0; intento < 3; intento++) {
+      var porClave = {},
+        total = await cuantos(),
+        desde = 0;
+      for (;;) {
+        var q = sb.from('docs').select('coll,id,data,por,updated_at').eq('mina_id', mina.id);
+        var r = await q
+          .order('coll')
+          .order('id')
+          .range(desde, desde + 999);
+        if (r.error) throw r.error;
+        r.data.forEach(function (x) {
+          porClave[x.coll + '/' + x.id] = x;
+        });
+        desde += r.data.length;
+        avisa(desde, total);
+        if (r.data.length < 1000) break;
+      }
+      var docs = Object.keys(porClave).map(function (k) {
+        return porClave[k];
+      });
+      if (docs.length === total && total === (await cuantos())) {
+        var e = await sb
+          .from('miembros')
+          .select('user_id,rol,nombre,email,unido')
+          .eq('mina_id', mina.id)
+          .order('unido');
+        if (e.error) throw e.error;
+        var m = { id: mina.id, nombre: mina.nombre, creado: mina.creado, plan: mina.plan };
+        return { mina: m, equipo: e.data, docs: docs };
+      }
+    }
+    throw new Error('cambia');
+  };
   window.__uid = function () {
     return uid;
   };

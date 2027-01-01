@@ -3123,6 +3123,14 @@
                 </div>
                 <div class="panel">
                   <div class="ph"><h3>Datos</h3></div>
+                  <div id="todoBox" hidden>
+                    <p style="margin: 0 0 10px; font-size: 14px">
+                      Toda la información de la mina en un archivo: tablas para Excel y una copia completa de los cuatro
+                      módulos, desde el primer día.
+                    </p>
+                    <button class="btn" type="button" data-act="descargarTodo" id="todoBtn">Descargar todo</button>
+                    <p class="note" id="todoMsg" role="status" style="margin: 10px 0 16px"></p>
+                  </div>
                   <div class="row" id="dataBtns"></div>
                   <textarea
                     id="bkTxt"
@@ -3332,6 +3340,7 @@
     </div>
     <script src="normas.js?v=e06d405e"></script>
     <script src="focos.js?v=297ce648"></script>
+    <script src="paquete.js?v=1b683aeb"></script>
     <script src="comparar.js?v=ff0437d7"></script>
     <script src="plan.js?v=33ddb87b"></script>
     <script src="pro/engine.js?v=a0dc0b8a"></script>
@@ -3341,7 +3350,7 @@
     <script src="pro/engine-geomec.js?v=1d1d5296"></script>
     <script src="pro/engine-seq.js?v=34675a2e"></script>
     <script src="vendor/supabase-2.121.0.js"></script>
-    <script src="sesion.js?v=0decd166"></script>
+    <script src="sesion.js?v=4cd3596b"></script>
     <script src="escritorio.js?v=2486e29b"></script>
 
     <script src="modulos/constantes.js?v=7d8d0b63"></script>
@@ -3357,12 +3366,13 @@
     <script src="modulos/pervol-registro.js?v=e0ac2bf9"></script>
     <script src="modulos/pervol-diseno.js?v=54cbfe50"></script>
     <script src="modulos/pervol-qaqc.js?v=52569dd3"></script>
-    <script src="modulos/informes.js?v=c05e2b45"></script>
+    <script src="modulos/informes.js?v=1110885e"></script>
     <script src="modulos/antes-despues.js?v=11005e41"></script>
     <script src="modulos/pervol-ajustes.js?v=16c3e38f"></script>
     <script src="modulos/equipos.js?v=bac61500"></script>
-    <script src="modulos/mina.js?v=200eff53"></script>
-    <script src="modulos/acciones.js?v=f470b932"></script>
+    <script src="modulos/descargar-todo.js?v=a7052bf2"></script>
+    <script src="modulos/mina.js?v=27a7ee60"></script>
+    <script src="modulos/acciones.js?v=58f0d296"></script>
     <script src="modulos/pizarra.js?v=e86b3786"></script>
     <script src="modulos/habilitacion.js?v=73e28657"></script>
     <script src="modulos/arranque.js?v=351e0687"></script>

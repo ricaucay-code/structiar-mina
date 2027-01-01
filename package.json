@@ -7,7 +7,7 @@
     "formato:comprobar": "prettier --check .",
     "versiones": "node herramientas/versiones.cjs",
     "codigo": "node herramientas/revisar-codigo.cjs && node herramientas/versiones.cjs --comprobar",
-    "calculos": "node herramientas/verificacion-motor/verificar.cjs && node herramientas/verificacion-plan/verificar.cjs && node herramientas/verificacion-comparar/verificar.cjs && node herramientas/verificacion-focos/verificar.cjs && node herramientas/verificacion-ventilacion/verificar.cjs && node herramientas/verificacion-diseno/verificar.cjs && node herramientas/verificacion-diseno/plan.cjs",
+    "calculos": "node herramientas/verificacion-motor/verificar.cjs && node herramientas/verificacion-plan/verificar.cjs && node herramientas/verificacion-comparar/verificar.cjs && node herramientas/verificacion-paquete/verificar.cjs && node herramientas/verificacion-focos/verificar.cjs && node herramientas/verificacion-ventilacion/verificar.cjs && node herramientas/verificacion-diseno/verificar.cjs && node herramientas/verificacion-diseno/plan.cjs",
     "pantallas": "node pruebas/todas.cjs",
     "comprobar": "npm run formato:comprobar && npm run codigo && npm run calculos && npm run pantallas"
   },
