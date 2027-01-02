@@ -966,7 +966,25 @@
         .sort(function (a, b) {
           return Math.abs(a.y - cy) - Math.abs(b.y - cy) || b.x - a.x;
         })[0];
-    if (s1 && !chico) {
+    function masCerca(h) {
+      return al.reduce(function (m, a) {
+        return Math.hypot(a.x - h.x, a.y - h.y) < Math.hypot(m.x - h.x, m.y - h.y) ? a : m;
+      }, al[0]);
+    }
+    if (s1 && !chico && C.disp && al.length) {
+      /* hacia dónde rompe cada cargado de la primera sección */
+      ctx.strokeStyle = RED;
+      ctx.lineWidth = 1.2 * u;
+      ar.filter(function (h) {
+        return h.sec === 1;
+      }).forEach(function (h) {
+        var a = masCerca(h);
+        ctx.beginPath();
+        ctx.moveTo(X(h.x), Y(h.y));
+        ctx.lineTo(X(a.x), Y(a.y));
+        ctx.stroke();
+      });
+    } else if (s1 && !chico) {
       var dir = Math.sign(s1.x - cx) || 1;
       cota(
         [cx + dir * rGrp, cy],
@@ -1012,7 +1030,7 @@
       ctx.font = F(12.5);
       var tw0 = Math.max(
           ctx.measureText(al.length + ' × Ø' + Math.round(dA * 1000) + ' mm sin carga').width,
-          ctx.measureText('Ø equivalente 000 mm').width
+          ctx.measureText(C.disp ? 'cargado a 0,00 m del alivio' : 'Ø equivalente 000 mm').width
         ),
         tx = Math.max(tw0 + 14 * u, X(cx) - (ext + mg * 0.55) * s);
       ctx.strokeStyle = INK;
@@ -1034,42 +1052,54 @@
       ctx.fillText(al.length + ' × Ø' + Math.round(dA * 1000) + ' mm sin carga', tx - 4 * u, ty - 8 * u);
       ctx.fillStyle = MUTE;
       ctx.fillText('Ø equivalente ' + Math.round((R.phiEq || 0) * 1000) + ' mm', tx - 4 * u, ty + 9 * u);
+      if (C.disp && s1) {
+        var cerca = masCerca(s1);
+        ctx.fillText(
+          'cargado a ' +
+            Math.hypot(cerca.x - s1.x, cerca.y - s1.y)
+              .toFixed(2)
+              .replace('.', ',') +
+            ' m del alivio',
+          tx - 4 * u,
+          ty + 26 * u
+        );
+      }
     }
     /* escala y pie */
     var sb = 0.1 * s;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2 * u;
     ctx.beginPath();
-    ctx.moveTo(W - 18 * u - sb, H - 20 * u);
-    ctx.lineTo(W - 18 * u, H - 20 * u);
+    ctx.moveTo(W - 18 * u - sb, H - 42 * u);
+    ctx.lineTo(W - 18 * u, H - 42 * u);
     ctx.stroke();
     ctx.lineWidth = 1 * u;
     [W - 18 * u - sb, W - 18 * u].forEach(function (x) {
       ctx.beginPath();
-      ctx.moveTo(x, H - 25 * u);
-      ctx.lineTo(x, H - 15 * u);
+      ctx.moveTo(x, H - 47 * u);
+      ctx.lineTo(x, H - 37 * u);
       ctx.stroke();
     });
     ctx.font = F(11);
     ctx.fillStyle = INK;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('10 cm', W - 18 * u, H - 29 * u);
+    ctx.fillText('10 cm', W - 18 * u, H - 51 * u);
     ctx.textAlign = 'left';
-    ctx.fillText(
+    var pie =
       'Avance máximo del corte ' +
-        (R.Lmax || 0).toFixed(2).replace('.', ',') +
-        ' m · ' +
-        (secs.length < (C.secs || []).length
-          ? 'secciones 1–' + secs.length + ' de ' + (C.secs || []).length
-          : (C.secs || []).length + ' secciones') +
-        ' · Ø carga ' +
-        Math.round(dB * 1000) +
-        ' mm' +
-        (chico ? ' · S1 y B1 en la vista Arranque' : ''),
-      14 * u,
-      H - 16 * u
-    );
+      (R.Lmax || 0).toFixed(2).replace('.', ',') +
+      ' m · ' +
+      (secs.length < (C.secs || []).length
+        ? 'secciones 1–' + secs.length + ' de ' + (C.secs || []).length
+        : (C.secs || []).length + ' secciones') +
+      ' · Ø carga ' +
+      Math.round(dB * 1000) +
+      ' mm' +
+      (chico ? ' · S1 y B1 en la vista Arranque' : '');
+    var anchoPie = ctx.measureText(pie).width;
+    if (anchoPie > W - 28 * u) ctx.font = F((11 * (W - 28 * u)) / anchoPie);
+    ctx.fillText(pie, 14 * u, H - 16 * u);
     /* leyenda */
     var ly0 = 16 * u;
     ctx.font = F(11, 500);

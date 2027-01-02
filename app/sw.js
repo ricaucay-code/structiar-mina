@@ -1,4 +1,4 @@
-const C = 'structiar-fd01e69f';
+const C = 'structiar-f58e1b92';
 const SHELL = [
   './',
   'marco.js?v=2e3210bc',
@@ -8,7 +8,9 @@ const SHELL = [
   'paquete.js?v=1b683aeb',
   'comparar.js?v=ff0437d7',
   'plan.js?v=33ddb87b',
-  'pro/engine.js?v=a0dc0b8a',
+  'pro/engine.js?v=ac141925',
+  'pro/engine-arranque.js?v=919e46a1',
+  'pro/engine-edicion.js?v=cc76e5d3',
   'pro/engine-calib.js?v=39718b5c',
   'pro/engine-opt.js?v=862353a8',
   'pro/engine-ciclo.js?v=ef57b6eb',

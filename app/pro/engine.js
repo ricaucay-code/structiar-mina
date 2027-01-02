@@ -116,6 +116,8 @@
     quemadoH: 'Quemado en H (2 alivios horizontales)',
     linea: 'Quemado en línea (ranura)'
   };
+  /* alivios en fila: se conservan para abrir diseños guardados, ya no se ofrecen en los nuevos */
+  var CORTES_EN_FILA = ['quemadoH', 'linea'];
   function defaults() {
     return {
       nombre: '',
@@ -148,7 +150,7 @@
         contTipo: 'recorte',
         tuboZap: 'no'
       },
-      corte: { tipo: 'quemado2', nAliv: 2, dAliv: 64, dx: 0, y: null },
+      corte: { tipo: 'quemado2', nAliv: 2, dAliv: 64, dx: 0, y: null, disp: 'auto', sep: null },
       sequia: 'no',
       roca: {
         rmr: 55,
@@ -299,6 +301,35 @@
     var kr = clamp((0.75 + 0.005 * rmr) * Math.pow(ucs / 100, 0.08) * e, 0.6, 1.3);
     return kr;
   }
+  /* RMR a partir de la clasificación que use la mina: GSI + 5 (Hoek, Kaiser y Bawden 1995), 9·ln Q + 44 (Bieniawski) o la clase
+   que se ve en el frente (centro de cada clase). Devuelve null si falta el dato. */
+  var CLASES = {
+    I: { rmr: 85, ucs: 160, estructura: 'masiva', n: 'Muy buena: pocas fisuras, hay que golpear fuerte' },
+    II: { rmr: 70, ucs: 120, estructura: 'masiva', n: 'Buena: bloques grandes, fisuras cerradas' },
+    III: { rmr: 50, ucs: 80, estructura: 'moderada', n: 'Regular: bloques medianos, algo de desate' },
+    IV: { rmr: 30, ucs: 40, estructura: 'fracturada', n: 'Mala: bloques chicos, se desprende' },
+    V: { rmr: 15, ucs: 15, estructura: 'muy', n: 'Muy mala: se desmorona con la mano' }
+  };
+  function rmrDe(ro) {
+    var v =
+      ro.clasif === 'gsi'
+        ? +ro.gsi > 0
+          ? +ro.gsi + 5
+          : null
+        : ro.clasif === 'q'
+          ? +ro.q > 0
+            ? 9 * Math.log(+ro.q) + 44
+            : null
+          : ro.clasif === 'vista'
+            ? CLASES[ro.clase]
+              ? CLASES[ro.clase].rmr
+              : null
+            : +ro.rmr || null;
+    return v == null ? null : Math.round(clamp(v, 10, 95));
+  }
+  function claseDe(rmr) {
+    return rmr > 80 ? 'I' : rmr > 60 ? 'II' : rmr > 40 ? 'III' : rmr > 20 ? 'IV' : 'V';
+  }
   function GEOf() {
     return (
       (typeof root !== 'undefined' && root.SVE && root.SVE.GEO) ||
@@ -312,6 +343,12 @@
           })()
         : null)
     );
+  }
+  function arranqueMod() {
+    return (root && root.SVE && root.SVE.ARR) || require('./engine-arranque.js');
+  }
+  function edicionMod() {
+    return (root && root.SVE && root.SVE.EDI) || require('./engine-edicion.js');
   }
   function umbralDano(rmr) {
     return rmr >= 70 ? 1200 : rmr >= 55 ? 900 : rmr >= 40 ? 700 : 500;
@@ -369,8 +406,24 @@
       dd = d.malla.d / 1000;
     // alivios
     var na = Math.max(0, Math.round(c.nAliv)),
-      sepA = (c.dAliv / 1000) * 1.15;
-    if (c.tipo === 'quemadoH' || c.tipo === 'linea') {
+      sepA = (c.dAliv / 1000) * 1.15,
+      s1 = null;
+    /* con disposición elegida (rombo, triángulo, cuadrado…) manda engine-arranque.js; sin ella el diseño es anterior y se
+     conserva como se guardó */
+    if (c.disp && (c.tipo === 'quemado2' || c.tipo === 'quemado1')) {
+      na = Math.min(na, arranqueMod().MAXIMO);
+      s1 = arranqueMod().primeraSeccion({
+        n: na,
+        disposicion: c.disp,
+        sep: arranqueMod().separacion(c.dAliv / 1000, +d.geom.L || 3, c.sep),
+        equivalente: phi,
+        diametro: c.dAliv / 1000,
+        cargado: Math.max(0.02, dd)
+      });
+      s1.alivios.forEach(function (p) {
+        h.push({ x: cx + p.x, y: cy + p.y, t: 'alivio', g: 'Alivio' });
+      });
+    } else if (c.tipo === 'quemadoH' || c.tipo === 'linea') {
       for (var i = 0; i < na; i++) h.push({ x: cx + (i - (na - 1) / 2) * sepA, y: cy, t: 'alivio', g: 'Alivio' });
     }
     /* alivios en círculo: el radio se calcula para que los vecinos queden a sepA (1,15·Ø) entre centros; antes con 4 alivios
@@ -415,9 +468,10 @@
       cR = o.c || 0.4,
       dh = Math.max(0.02, dd);
     /* sección 1: a = 1,5·Ø equivalente desde el centro de los alivios (1,7·Ø − Ep si la desviación es alta) */
-    var a1 = Math.max(1.5 * phi, dh * 4) + (na > 1 ? sepA * 0.25 : 0),
+    var a1 = s1 ? s1.distancia : Math.max(1.5 * phi, dh * 4) + (na > 1 ? sepA * 0.25 : 0),
+      giro1 = s1 ? s1.giro : 0,
       W = a1 * Math.SQRT2,
-      secs = [{ n: 1, dist: a1, B: a1, W: W, ang: 0 }],
+      secs = [{ n: 1, dist: a1, B: a1, W: W, ang: giro1 }],
       B1 = a1;
     if (c.tipo === 'linea') {
       var off = (na * sepA) / 2 + B1;
@@ -437,7 +491,7 @@
         dist = W / 2 + Bp,
         k = secs.length + 1;
       W = Math.SQRT2 * (Bp + W / 2);
-      secs.push({ n: k, dist: dist, B: Bp, W: W, ang: k % 2 === 0 ? PI / 4 : 0 });
+      secs.push({ n: k, dist: dist, B: Bp, W: W, ang: k % 2 === 0 ? PI / 4 - giro1 : giro1 });
     }
     secs.forEach(function (sc) {
       for (var m = 0; m < 4; m++) {
@@ -452,7 +506,15 @@
       }
     });
     var ult = secs[secs.length - 1];
-    return { holes: h, B1: B1, B2: secs[1] ? secs[1].B : 0, secciones: secs.length, secs: secs, ult: ult };
+    return {
+      holes: h,
+      B1: B1,
+      B2: secs[1] ? secs[1].B : 0,
+      secciones: secs.length,
+      secs: secs,
+      ult: ult,
+      disp: s1 ? arranqueMod().elegir(na, c.disp) : null
+    };
   }
 
   /* cuña en V: ángulo incluido ≥ 60°, fondos separados 0,2 m; una V de ayuda menor si L > 2 m y una tercera si L > 3,2 m.
@@ -518,6 +580,9 @@
       dd.corte.tipo = o.tipo;
       dd.corte.nAliv = o.n;
       dd.corte.dAliv = o.dA;
+      dd.corte.disp = d.corte.disp || 'auto';
+      dd.corte.sep = null;
+      dd.edicion = edicionMod().sinCorte(d.edicion);
       var r;
       try {
         r = disenar(dd, cat);
@@ -534,7 +599,17 @@
         tipo: 'quemado2',
         nAliv: o.n,
         dAliv: o.dA,
-        nombre: 'Quemado · ' + o.n + ' alivio' + (o.n > 1 ? 's' : '') + ' de ' + o.dA + ' mm',
+        nombre:
+          'Quemado · ' +
+          o.n +
+          ' alivio' +
+          (o.n > 1 ? 's' : '') +
+          ' de ' +
+          o.dA +
+          ' mm' +
+          (o.n > 1
+            ? ', ' + arranqueMod().DISPOSICIONES[arranqueMod().elegir(o.n, dd.corte.disp)].nombre.toLowerCase()
+            : ''),
         Lmax: Lm,
         avance: 0.95 * Math.min(L, Lm),
         viable: Lm >= L,
@@ -555,6 +630,7 @@
     var V = cunaV(d),
       dv = JSON.parse(JSON.stringify(d));
     dv.corte.tipo = 'cuna';
+    dv.edicion = edicionMod().sinCorte(d.edicion);
     var rv = disenar(dv, cat);
     out.push({
       id: 'cuna',
@@ -1047,6 +1123,62 @@
     return out;
   }
 
+  /* revisión de la malla cuando el usuario agregó, movió o retiró taladros */
+  function alertasEdicion(R, d, chk) {
+    if (!R.edicion) return;
+    var EDI = edicionMod(),
+      g = R.d.geom,
+      ml = R.d.malla;
+    if (R.edicion.sinLugar)
+      chk(
+        false,
+        true,
+        R.edicion.sinLugar +
+          (R.edicion.sinLugar > 1 ? ' cambios hechos a mano ya no coinciden' : ' cambio hecho a mano ya no coincide') +
+          ' con la malla, porque cambió la sección, la roca o el arranque.',
+        'Repasa el esquema en Editar taladros, o vuelve a la malla calculada.',
+        'edicion'
+      );
+    var pares = EDI.seTocan(R.holes, ml.d, +d.corte.dAliv);
+    if (pares.length)
+      chk(
+        false,
+        false,
+        pares
+          .slice(0, 3)
+          .map(function (p) {
+            return p[0].id + ' y ' + p[1].id;
+          })
+          .join(', ') +
+          ': menos de 5 cm de roca entre taladros.' +
+          (pares.length > 3 ? ' Hay ' + (pares.length - 3) + ' parejas más.' : ''),
+        'Sepáralos: al perforar se cruzan o se iguala la detonación por simpatía.',
+        'edicion'
+      );
+    var hueco = EDI.mayorHueco(R.holes, g, function (x, y) {
+        return dentro(g, x, y, 0.1);
+      }),
+      limite = 0.85 * Math.max(ml.B, ml.E);
+    if (hueco.d > limite)
+      chk(
+        false,
+        true,
+        'Queda roca a ' +
+          r2(hueco.d) +
+          ' m del taladro más cercano (x ' +
+          r2(hueco.x) +
+          ', y ' +
+          r2(hueco.y) +
+          ' m), con burden de ' +
+          r2(ml.B) +
+          ' m.',
+        'Agrega un taladro en esa zona o acerca los vecinos.',
+        'edicion'
+      );
+    if (!R.corte.cuna && !R.nAl)
+      chk(false, false, 'El arranque quemado quedó sin taladros de alivio.', 'Agrega al menos un escariado.', 'corte');
+  }
+
   /* ---------- diseño completo ---------- */
   function num(v, def, a, b) {
     v = +v;
@@ -1181,13 +1313,24 @@
       return !(
         h.t === 'arranque' &&
         h.sec >= 3 &&
-        (h.y < 0.15 + 0.55 * ml.B ||
+        (h.y < 0.15 + (C.disp ? dMin0 : 0.55 * ml.B) ||
           !dentro(g, h.x, Math.max(h.y, mInt0), mInt0 * 0.7) ||
           perim0.some(function (o) {
             return Math.hypot(o.x - h.x, o.y - h.y) < dMin0;
           }))
       );
     });
+    /* con la disposición elegida, una sección exterior que perdió dos o más barrenos se quita entera: ahí rompe mejor la malla de destroza */
+    if (C.disp)
+      C.secs.forEach(function (sc) {
+        var deSeccion = holes.filter(function (h) {
+          return h.t === 'arranque' && h.sec === sc.n;
+        });
+        if (sc.n >= 3 && deSeccion.length < 3)
+          holes = holes.filter(function (h) {
+            return deSeccion.indexOf(h) < 0;
+          });
+      });
     var aMax = C.holes.reduce(function (mx, h) {
         return Math.max(mx, Math.hypot(h.x - cx, h.y - cy));
       }, 0),
@@ -1463,6 +1606,28 @@
         return quitar.indexOf(h) < 0;
       });
     var nDup = quitar.length;
+    /* cambios del usuario sobre la malla; después siguen la secuencia, las cargas y los costos con la malla que quedó */
+    var EDI = edicionMod(),
+      edicion = null;
+    if (EDI.hay(d.edicion)) {
+      edicion = EDI.aplicar(holes, d.edicion, {
+        corte: { x: cx, y: cy },
+        secciones: C.secs,
+        cuna: !!C.cuna,
+        dentro: function (x, y) {
+          return dentro(g, x, y, 0.05);
+        }
+      });
+      holes = edicion.taladros;
+    }
+    guias.zap.n = holes.filter(function (h) {
+      return h.t === 'zapatera' && !h.manual;
+    }).length;
+    guias.filas.forEach(function (f) {
+      f.n = holes.filter(function (h) {
+        return h.fila === f.k;
+      }).length;
+    });
     // capas de destrozo por distancia al corte
     // capas de destrozo por propagación de cara libre: sale cuando ya detonó un vecino a menos de 2·max(B,E)
     var des = holes.filter(function (h) {
@@ -1506,7 +1671,11 @@
     holes.forEach(function (h) {
       if (h.t === 'arranque') h.p = h.sec;
     });
-    per = 1 + (C.secciones || 1);
+    per =
+      1 +
+      holes.reduce(function (m, h) {
+        return h.t === 'arranque' ? Math.max(m, h.sec) : m;
+      }, C.secciones || 1);
     for (var cp = 1; cp <= capas; cp++) {
       var any = false;
       des.forEach(function (h) {
@@ -1798,6 +1967,16 @@
       .sort(function (a, b) {
         return a.p - b.p;
       });
+    /* alivio que de verdad quedó en el corte: cambia si el usuario agregó o retiró escariados */
+    var nAlivCorte = d.corte.nAliv;
+    if (C.disp || C.disp === null) {
+      if (C.disp) nAlivCorte = Math.min(nAlivCorte, arranqueMod().MAXIMO);
+      if (edicion && !C.cuna)
+        nAlivCorte = holes.filter(function (h) {
+          return h.t === 'alivio' && Math.hypot(h.x - cx, h.y - cy) <= C.secs[0].dist + 0.05;
+        }).length;
+    }
+    var avanceCorte = corteAvance(d.corte.dAliv, nAlivCorte);
     var res = {
       zonasH: zonasH,
       cR: CR,
@@ -1818,8 +1997,9 @@
       q: q,
       Bsug: Bsug,
       corte: C,
-      phiEq: corteAvance(d.corte.dAliv, d.corte.nAliv).phiEq,
-      Lmax: corteAvance(d.corte.dAliv, d.corte.nAliv).Lmax,
+      phiEq: avanceCorte.phiEq,
+      Lmax: avanceCorte.Lmax,
+      edicion: edicion,
       holes: holes,
       nCarg: cargados.length,
       nAl: nAl,
@@ -1951,12 +2131,17 @@
       fuera: corridas ? (fuera / corridas) * 100 : 0
     };
   }
+  /* dispersión del tiempo de salida, en %: la escrita para detonadores pirotécnicos; los electrónicos no pasan de 0,1 % */
+  function dispersion(t) {
+    var escrita = +t.disp || 3;
+    return t.serie === 'ELEC' ? Math.min(0.1, escrita) : escrita;
+  }
   function analizar(R) {
     var d = R.d,
       v = d.vibr,
       ml = d.malla,
       g = d.geom;
-    var kr = kgRetardo(R.holes, 8, d.tiempos.disp || 3, 300, 11);
+    var kr = kgRetardo(R.holes, 8, dispersion(d.tiempos), 300, 11);
     R.kgRet = kr;
     R.ppv = ppv(v.K, v.beta, v.dist, kr.nom);
     R.ppv95 = ppv(v.K, v.beta, v.dist, kr.p95);
@@ -2182,6 +2367,7 @@
         '',
         'corte'
       );
+    alertasEdicion(R, d, chk);
     if (!R.corte.cuna && R.corte.secs && R.corte.secs[0] && R.phiEq > 0) {
       var a1 = R.corte.secs[0].dist,
         q1 =
@@ -3605,6 +3791,7 @@
     CATALOGO: CATALOGO,
     SERIES: SERIES,
     CORTES: CORTES,
+    CORTES_EN_FILA: CORTES_EN_FILA,
     defaults: defaults,
     disenar: disenar,
     sensibilidad: sensibilidad,
@@ -3628,6 +3815,10 @@
     cartuchoKg: cartuchoKg,
     kRoca: kRoca,
     LITO: LITO,
+    CLASES: CLASES,
+    rmrDe: rmrDe,
+    claseDe: claseDe,
+    dispersion: dispersion,
     lito: lito,
     factorA: factorA,
     optimizar: optimizar,

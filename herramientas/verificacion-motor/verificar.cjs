@@ -138,6 +138,9 @@ for (let i = 0; i < 400; i++) {
   d.corte.tipo = pick(cortes);
   d.corte.nAliv = 1 + Math.floor(U(0, 4));
   d.corte.dAliv = pick([64, 76, 89, 102, 127]);
+  /* un tercio sin disposición: así se guardaban los diseños anteriores y deben calcularse igual */
+  if (i % 3 === 0) delete d.corte.disp;
+  else d.corte.disp = ['auto', 'rombo', 'cuadrado', 'triangulo'][i % 4];
   d.roca.rmr = Math.round(U(20, 90));
   d.roca.ucs = Math.round(U(20, 220));
   d.roca.estructura = pick(['masiva', 'moderada', 'fracturada']);
@@ -182,9 +185,24 @@ DIS.forEach(({ d, R }) => {
     ep = ref.Ep(Lp),
     sepA = (d.corte.dAliv / 1000) * 1.15,
     na = d.corte.nAliv;
-  const a1 = Math.max(1.5 * R.phiEq, 4 * dh) + (na > 1 ? sepA * 0.25 : 0);
-  cmp('a (1.ª sección)', C.secs[0].dist, a1, 1e-9);
-  cmp('W1 = a·√2', C.secs[0].W, a1 * Math.SQRT2, 1e-9);
+  const nueva = d.corte.disp && d.corte.tipo !== 'quemadoH';
+  const a1 = Math.max(1.5 * R.phiEq, 4 * dh) + (!nueva && na > 1 ? sepA * 0.25 : 0);
+  if (nueva) {
+    /* medido sobre la malla: todos los cargados a la misma distancia del centro y a 1,5·Ø o más del alivio más cercano */
+    const D = d.corte.dAliv / 1000,
+      vacios = R.holes.filter(h => h.t === 'alivio'),
+      alVacio = R.holes
+        .filter(h => h.t === 'arranque' && h.sec === 1)
+        .map(h => Math.min(...vacios.map(v => Math.hypot(v.x - h.x, v.y - h.y))));
+    si('cargado a 1,5·Ø o más del alivio', Math.min(...alVacio) >= 1.5 * D - 1e-6, { alVacio, D });
+    si('ningún cargado lejos del vacío', Math.max(...alVacio) <= Math.max(2.5 * D, 4 * dh) + 1e-6, { alVacio, D });
+    si('1.ª sección a 1,5·Ø₂ o lo mínimo para no pegarse al alivio', C.secs[0].dist >= a1 - 1e-9);
+    si('no se aleja sin necesidad', C.secs[0].dist < a1 + 1e-9 || Math.min(...alVacio) < 1.5 * D + 0.0011, {
+      dist: C.secs[0].dist,
+      a1
+    });
+  } else cmp('a (1.ª sección)', C.secs[0].dist, a1, 1e-9);
+  cmp('W1 = a·√2', C.secs[0].W, C.secs[0].dist * Math.SQRT2, 1e-9);
   for (let k = 1; k < C.secs.length; k++) {
     const W = C.secs[k - 1].W,
       Bt = ref.Bsec(W, R.q, s, dh, R.c),

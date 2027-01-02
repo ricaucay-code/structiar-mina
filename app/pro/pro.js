@@ -218,8 +218,13 @@
     return c;
   }
   function calc() {
+    if (S.editDe !== D) {
+      S.editDe = D;
+      S.edit = null;
+    }
     var c = sanear(D);
     R = LHm() ? E.LH.disenarLH(c) : E.disenar(c, S.cat);
+    if (!LHm()) seguirSeleccion();
   }
 
   /* ---------- límite de vibración por norma (normas.js) ---------- */
@@ -245,7 +250,202 @@
       : 'límite de la mina';
   }
 
-  /* ---------- pasos (formulario) ---------- */
+  /* ---------- pasos (formulario) ----------
+   Cada paso muestra primero lo que decide el diseño. ['mas', título, resumen] … ['fin'] guarda el resto en un bloque plegado
+   cuyo resumen dice qué valores se están usando; si(condición, campo) muestra un campo solo cuando hace falta. */
+  function si(condicion, campo) {
+    campo.si = condicion;
+    return campo;
+  }
+  function clasifica() {
+    var modos = [].slice.call(arguments);
+    return function () {
+      return modos.indexOf((D.roca && D.roca.clasif) || 'rmr') >= 0;
+    };
+  }
+  function qPrimaEscrito() {
+    return !D.veta || D.veta.qModo !== 'rmr';
+  }
+  function factoresEscritos() {
+    return !D.veta || D.veta.auto !== true;
+  }
+  function tiposDeCorte() {
+    return Object.keys(E.CORTES)
+      .filter(function (k) {
+        return E.CORTES_EN_FILA.indexOf(k) < 0 || D.corte.tipo === k;
+      })
+      .map(function (k) {
+        return [k, E.CORTES[k]];
+      });
+  }
+  function resumenArranque() {
+    if (!R || !R.corte) return '';
+    return R.corte.cuna
+      ? 'centro a ' + f2(R.cy) + ' m del piso'
+      : R.nAl + ' alivios · Ø equivalente ' + f0(R.phiEq * 1000) + ' mm · centro a ' + f2(R.cy) + ' m del piso';
+  }
+  function resumenEstandar() {
+    return D.ref && +D.ref.n > 0 ? f0(D.ref.n) + ' barrenos' : 'opcional, para auditarlo';
+  }
+  function resumenUbicacion() {
+    return D.loc && D.loc.e != null && D.loc.n != null ? 'con coordenadas' : 'opcional';
+  }
+  function resumenEnsayos() {
+    if (!R || LHm()) return '';
+    var ro = D.roca,
+      partes = ['c ' + f2(R.c) + (+ro.c > 0 ? ' (tuya)' : ''), f2(ro.dens) + ' t/m³'];
+    if (R.ppvc)
+      partes.push('σt ' + f1(R.ppvc.st) + ' MPa', 'E ' + f0(R.ppvc.ei) + ' GPa', 'Vp ' + f0(R.ppvc.vp) + ' m/s');
+    return partes.join(' · ');
+  }
+  function resumenVeta() {
+    return R && R.c != null ? 'c ' + f2(R.c) + (+D.veta.c > 0 ? ' (tuya)' : ' estimada') : '';
+  }
+  /* la clasificación que usa la mina se convierte en el RMR con el que calcula el motor */
+  function derivarRoca(campo) {
+    if (campo === 'roca.clase' && E.CLASES[D.roca.clase]) {
+      var k = E.CLASES[D.roca.clase];
+      D.roca.estructura = k.estructura;
+      if (!E.lito(D.roca.lito)) D.roca.ucs = k.ucs;
+    }
+    if (/^roca\.(clasif|gsi|q|clase)$/.test(campo)) {
+      var rmr = E.rmrDe(D.roca);
+      if (rmr != null) D.roca.rmr = rmr;
+    }
+    if (/^veta\.(qModo|rmr)$/.test(campo) && D.veta.qModo === 'rmr')
+      D.veta.q = Math.min(100, Math.round(Math.exp(((+D.veta.rmr || 50) - 44) / 9) * 100) / 100);
+  }
+  function notasRoca() {
+    var n = $('#rmrNota');
+    if (n && D.roca) {
+      var modo = D.roca.clasif || 'rmr',
+        falta = modo !== 'rmr' && E.rmrDe(D.roca) == null;
+      n.textContent = falta
+        ? 'Falta el dato: por ahora se calcula con RMR ' + f0(D.roca.rmr) + '.'
+        : (modo === 'rmr' ? 'Clase ' : 'Equivale a RMR ' + f0(D.roca.rmr) + ', clase ') +
+          E.claseDe(+D.roca.rmr) +
+          { rmr: '', gsi: ' (GSI + 5)', q: ' (9·ln Q + 44)', vista: ' (centro de la clase)' }[modo] +
+          '.';
+    }
+    var q = $('#qNota');
+    if (q && D.veta) q.textContent = D.veta.qModo === 'rmr' ? "Q' = e^((RMR − 44)/9) = " + f2(D.veta.q) + '.' : '';
+  }
+
+  /* arranques que se ofrecen: número de alivios y cómo se agrupan */
+  var ARRANQUES = [
+    ['central', 1],
+    ['rombo', 2],
+    ['triangulo', 3],
+    ['rombo', 4],
+    ['cuadrado', 4],
+    ['cuadrado', 5],
+    ['rombo', 5],
+    ['hexagono', 6]
+  ];
+  function arranqueActual() {
+    var c = D.corte;
+    if (c.tipo === 'cuna') return 'cuna';
+    if (!c.disp || E.CORTES_EN_FILA.indexOf(c.tipo) >= 0) return null;
+    var n = Math.min(SVE.ARR.MAXIMO, Math.round(+c.nAliv) || 0);
+    return n ? SVE.ARR.elegir(n, c.disp) + '-' + n : null;
+  }
+  function dibujoArranque(disp, n) {
+    var s = SVE.ARR.primeraSeccion({
+        n: n,
+        disposicion: disp,
+        sep: 0.2,
+        equivalente: 0.1 * Math.sqrt(n),
+        diametro: 0.1,
+        cargado: 0.045
+      }),
+      k = 20 / s.distancia;
+    function punto(p, r, clase) {
+      return '<circle class="' + clase + '" cx="' + f2p(p.x * k) + '" cy="' + f2p(-p.y * k) + '" r="' + r + '"/>';
+    }
+    return (
+      '<svg viewBox="-26 -26 52 52" aria-hidden="true">' +
+      s.alivios
+        .map(function (p) {
+          return punto(p, Math.max(3, 0.05 * k), 'va');
+        })
+        .join('') +
+      s.cargados
+        .map(function (p) {
+          return punto(p, 2.6, 'ca');
+        })
+        .join('') +
+      '</svg>'
+    );
+  }
+  function f2p(v) {
+    return (Math.round(v * 100) / 100).toString();
+  }
+  var DIBUJO_CUNA =
+    '<svg viewBox="-26 -26 52 52" aria-hidden="true"><path class="li" d="M-20-16L-3 0M20-16L3 0M-20 16L-3 16M20 16L3 16"/>' +
+    [-16, 0, 16]
+      .map(function (y) {
+        return (
+          '<circle class="ca" cx="-20" cy="' + y + '" r="2.6"/><circle class="ca" cx="20" cy="' + y + '" r="2.6"/>'
+        );
+      })
+      .join('') +
+    '</svg>';
+  function htmlArranques() {
+    var actual = arranqueActual();
+    function boton(id, dibujo, nombre, detalle) {
+      return (
+        '<button type="button" data-a="arranque" data-id="' +
+        id +
+        '" aria-pressed="' +
+        (actual === id) +
+        '">' +
+        dibujo +
+        '<b>' +
+        esc(nombre) +
+        '</b><small>' +
+        esc(detalle) +
+        '</small></button>'
+      );
+    }
+    return (
+      '<div class="arrq" role="group" aria-label="Disposición del arranque">' +
+      ARRANQUES.map(function (a) {
+        var nombre = SVE.ARR.DISPOSICIONES[a[0]].nombre.replace(' (diamante)', '');
+        return boton(
+          a[0] + '-' + a[1],
+          dibujoArranque(a[0], a[1]),
+          nombre + (a[1] === 5 ? ' y centro' : ''),
+          a[1] + (a[1] > 1 ? ' alivios' : ' alivio')
+        );
+      }).join('') +
+      boton('cuna', DIBUJO_CUNA, 'Cuña en V', 'sin alivios') +
+      '</div>' +
+      (actual
+        ? ''
+        : '<p class="arrn">Este diseño se guardó con los alivios en fila y se conserva así. Elige una disposición para cambiarlo.</p>')
+    );
+  }
+  function aplicarArranque(id) {
+    var p = id.split('-');
+    if (id === 'cuna') D.corte.tipo = 'cuna';
+    else {
+      if (D.corte.tipo !== 'quemado1') D.corte.tipo = 'quemado2';
+      D.corte.disp = p[0];
+      D.corte.nAliv = +p[1];
+    }
+    soltarEdicionDelCorte();
+    renderSteps();
+    changed(true);
+  }
+  /* los taladros del arranque movidos a mano eran de la disposición anterior */
+  function soltarEdicionDelCorte() {
+    if (!SVE.EDI.hay(D.edicion)) return;
+    var antes = JSON.stringify(D.edicion);
+    guardarPaso();
+    D.edicion = SVE.EDI.sinCorte(D.edicion);
+    if (JSON.stringify(D.edicion) !== antes) toast('Se retiraron los cambios a mano del arranque anterior');
+  }
+
   var STEPS = [
     {
       n: '1',
@@ -263,7 +463,7 @@
           (E.CORTES[D.corte.tipo] || '').split(' (')[0].toLowerCase()
         );
       },
-      k: ['B', 'E', 'taco', 'corte', 'eff'],
+      k: ['B', 'E', 'taco', 'corte', 'eff', 'edicion'],
       f: [
         ['sub', 'Geometría'],
         [
@@ -351,14 +551,10 @@
           ]
         ],
         ['sub', 'Arranque (corte)'],
-        [
-          'sel',
-          'corte.tipo',
-          'Tipo de corte',
-          Object.keys(E.CORTES).map(function (k) {
-            return [k, E.CORTES[k]];
-          })
-        ],
+        ['arranques'],
+        ['num', 'corte.dAliv', 'Diámetro de alivio (escariado)', 'mm', 1, 38, 152],
+        ['mas', 'Ajustes del arranque', resumenArranque],
+        ['sel', 'corte.tipo', 'Tipo de corte', tiposDeCorte],
         [
           'num',
           'corte.nAliv',
@@ -369,7 +565,16 @@
           6,
           'Cara libre del corte. En quemados son obligatorios.'
         ],
-        ['num', 'corte.dAliv', 'Diámetro de alivio (rimado)', 'mm', 1, 38, 152],
+        [
+          'num',
+          'corte.sep',
+          'Separación entre alivios',
+          'm',
+          0.01,
+          0.05,
+          0.8,
+          'De centro a centro. Vacío = 2 diámetros.'
+        ],
         [
           'num',
           'corte.dx',
@@ -381,6 +586,7 @@
           'Desde el eje (− izquierda, + derecha). También puedes arrastrarlo en el esquema.'
         ],
         ['num', 'corte.y', 'Altura del corte sobre el piso', 'm', 0.05, 0.4, 8],
+        ['fin'],
         [
           'sel',
           'sequia',
@@ -391,7 +597,7 @@
             ['der', 'Sí, lado derecho']
           ]
         ],
-        ['sub', 'Tu estándar actual (opcional, para auditarlo)'],
+        ['mas', 'Tu estándar actual', resumenEstandar],
         [
           'num',
           'ref.n',
@@ -414,7 +620,8 @@
           'Vacío = la del explosivo de este diseño.'
         ],
         ['num', 'ref.av', 'Avance efectivo del estándar', 'm', 0.05, 0.3, 8],
-        ['num', 'ref.espC', 'Espaciamiento de contorno del estándar', 'm', 0.01, 0.2, 2]
+        ['num', 'ref.espC', 'Espaciamiento de contorno del estándar', 'm', 0.01, 0.2, 2],
+        ['fin']
       ]
     },
     {
@@ -447,15 +654,30 @@
           'lito'
         ],
         [
-          'num',
-          'roca.rmr',
-          'RMR (Bieniawski)',
-          '',
-          1,
-          10,
-          95,
-          'Clase I > 80 · II 61–80 · III 41–60 · IV 21–40 · V < 20.'
+          'sel',
+          'roca.clasif',
+          '¿Cómo mides la calidad de la roca?',
+          [
+            ['rmr', 'RMR (Bieniawski)'],
+            ['gsi', 'GSI (Hoek)'],
+            ['q', 'Q (Barton)'],
+            ['vista', 'A la vista, sin medirla']
+          ]
         ],
+        si(clasifica('rmr'), ['num', 'roca.rmr', 'RMR', '', 1, 10, 95]),
+        si(clasifica('gsi'), ['num', 'roca.gsi', 'GSI', '', 1, 10, 100]),
+        si(clasifica('q'), ['num', 'roca.q', 'Q de Barton', '', 0.01, 0.001, 1000]),
+        si(clasifica('vista'), [
+          'sel',
+          'roca.clase',
+          'La roca del frente es',
+          [['', 'Elige la que más se parece']].concat(
+            Object.keys(E.CLASES).map(function (k) {
+              return [k, E.CLASES[k].n];
+            })
+          )
+        ]),
+        ['nota', 'rmrNota'],
         ['num', 'roca.ucs', 'Resistencia a compresión (UCS)', 'MPa', 5, 5, 300],
         [
           'sel',
@@ -468,7 +690,6 @@
             ['muy', 'Muy fracturada / con fallas']
           ]
         ],
-        ['num', 'roca.dens', 'Densidad de la roca', 't/m³', 0.05, 1.8, 4.5],
         [
           'sel',
           'roca.agua',
@@ -479,7 +700,11 @@
             ['inundado', 'Barrenos con agua']
           ]
         ],
-        ['sub', 'Constante de roca y daño'],
+        ['sub', 'Estructuras'],
+        ['num', 'geom.rumbo', 'Rumbo de la labor (azimut del eje)', '°', 1, 0, 359],
+        ['fam'],
+        ['mas', 'Ensayos y constantes', resumenEnsayos],
+        ['num', 'roca.dens', 'Densidad de la roca', 't/m³', 0.05, 1.8, 4.5],
         [
           'sel',
           'roca.cModo',
@@ -499,7 +724,7 @@
           1.5,
           'Si la escribes, manda sobre la estimada. c̄ = c + 0,05.'
         ],
-        [
+        si(clasifica('rmr', 'gsi', 'vista'), [
           'num',
           'roca.q',
           'Q de Barton',
@@ -508,17 +733,16 @@
           0.001,
           1000,
           'Activa la velocidad crítica PPVc = σt·Vp/E y la c̄ con Q y RCS.'
-        ],
+        ]),
         ['num', 'roca.st', 'Resistencia a tracción σt', 'MPa', 0.1, 0.5, 40, 'Vacío = RCS/10.'],
         ['num', 'roca.ei', 'Módulo de Young de la roca intacta', 'GPa', 0.5, 2, 120, 'Vacío = 0,4·RCS.'],
         ['num', 'roca.vp', 'Velocidad de onda P medida', 'm/s', 10, 500, 7000, 'Vacío = Barton: 3500 + 1000·log Q.'],
-        ['sub', 'Estructuras'],
-        ['num', 'geom.rumbo', 'Rumbo de la labor (azimut del eje)', '°', 1, 0, 359],
-        ['fam'],
-        ['sub', 'Ubicación en la mina (opcional)'],
+        ['fin'],
+        ['mas', 'Ubicación en la mina', resumenUbicacion],
         ['num', 'loc.e', 'Este', 'm', 0.001, -1e7, 1e7, 'Del centro del piso, en la cara del frente.'],
         ['num', 'loc.n', 'Norte', 'm', 0.001, -1e7, 1e7],
-        ['num', 'loc.z', 'Cota', 'm', 0.001, -1e4, 1e4]
+        ['num', 'loc.z', 'Cota', 'm', 0.001, -1e4, 1e4],
+        ['fin']
       ]
     },
     {
@@ -801,7 +1025,7 @@
         ['num', 'galInf.H', 'Galería inferior · alto', 'm', 0.1, 1.5, 8],
         ['num', 'galSup.W', 'Galería superior · ancho', 'm', 0.1, 1.5, 8],
         ['num', 'galSup.H', 'Galería superior · alto', 'm', 0.1, 1.5, 8],
-        ['sub', 'Ubicación en la mina (opcional)'],
+        ['mas', 'Ubicación en la mina', resumenUbicacion],
         [
           'num',
           'loc.e',
@@ -823,6 +1047,7 @@
             ['contra', 'En contra del rumbo']
           ]
         ],
+        ['fin'],
         ['sub', 'Veta variable a lo largo del tajo'],
         ['est']
       ]
@@ -846,6 +1071,45 @@
       f: [
         ['num', 'veta.w', 'Potencia de la veta (horizontal)', 'm', 0.1, 0.5, 30],
         ['num', 'veta.dip', 'Buzamiento', '°', 1, 40, 90],
+        ['num', 'veta.rmr', 'RMR', '', 1, 10, 95],
+        ['num', 'veta.ucs', 'RCS de la roca', 'MPa', 1, 5, 300],
+        ['sub', 'Estabilidad de la caja techo (Mathews)'],
+        [
+          'sel',
+          'veta.qModo',
+          "Q' (Q sin esfuerzos ni agua)",
+          [
+            ['mano', 'Lo escribo yo'],
+            ['rmr', 'Estimarlo con el RMR']
+          ]
+        ],
+        si(qPrimaEscrito, ['num', 'veta.q', "Q'", '', 0.1, 0, 100]),
+        ['nota', 'qNota'],
+        ['num', 'veta.A', 'Factor A (esfuerzos)', '', 0.05, 0.1, 1, '1 = esfuerzos bajos; 0,1 = esfuerzos muy altos.'],
+        [
+          'sel',
+          'veta.auto',
+          'Factores B y C',
+          [
+            ['false', 'Ingresarlos a mano'],
+            ['true', 'Calcularlos con las estructuras (Potvin)']
+          ]
+        ],
+        si(factoresEscritos, ['num', 'veta.B', 'Factor B (orientación de juntas)', '', 0.05, 0.2, 1]),
+        si(factoresEscritos, ['num', 'veta.C', 'Factor C (gravedad y buzamiento)', '', 0.1, 1, 8]),
+        ['sub', 'Estructuras'],
+        [
+          'num',
+          'rumbo',
+          'Rumbo del tajo (azimut)',
+          '°',
+          1,
+          0,
+          359,
+          'Regla de la mano derecha: mirando en el rumbo, la veta buza a la derecha.'
+        ],
+        ['fam'],
+        ['mas', 'Ajustes de la veta y la roca', resumenVeta],
         [
           'num',
           'veta.off',
@@ -856,8 +1120,6 @@
           5,
           '+ hacia donde sube la veta (bajo) · − hacia el alto.'
         ],
-        ['num', 'veta.rmr', 'RMR', '', 1, 10, 95],
-        ['num', 'veta.ucs', 'RCS de la roca', 'MPa', 1, 5, 300],
         [
           'sel',
           'veta.cModo',
@@ -877,32 +1139,7 @@
           1.5,
           'Si la escribes, manda sobre la estimada. c̄ = c + 0,05.'
         ],
-        ['sub', 'Estructuras'],
-        [
-          'num',
-          'rumbo',
-          'Rumbo del tajo (azimut)',
-          '°',
-          1,
-          0,
-          359,
-          'Regla de la mano derecha: mirando en el rumbo, la veta buza a la derecha.'
-        ],
-        ['fam'],
-        [
-          'sel',
-          'veta.auto',
-          'Factores B y C de Mathews',
-          [
-            ['false', 'Ingresarlos a mano'],
-            ['true', 'Calcularlos con las estructuras (Potvin)']
-          ]
-        ],
-        ['sub', 'Mathews (caja techo)'],
-        ['num', 'veta.q', "Q' (Q sin esfuerzos ni agua)", '', 0.1, 0, 100],
-        ['num', 'veta.A', 'Factor A (esfuerzos)', '', 0.05, 0.1, 1],
-        ['num', 'veta.B', 'Factor B (orientación de juntas)', '', 0.05, 0.2, 1],
-        ['num', 'veta.C', 'Factor C (gravedad y buzamiento)', '', 0.1, 1, 8]
+        ['fin']
       ]
     },
     {
@@ -1385,7 +1622,8 @@
         ? 'aviso'
         : 'ok';
   }
-  var openSteps = { '1': true };
+  var openSteps = { '1': true },
+    openMas = {};
   function renderSteps() {
     S.optCam = null;
     S.optNotas = null;
@@ -1417,86 +1655,26 @@
           '"></span></summary><div class="fields">' +
           st.f
             .map(function (f) {
-              if (f[0] === 'sub') return '<div class="sub">' + esc(f[1]) + '</div>';
-              if (f[0] === 'sel')
+              if (f[0] === 'mas')
                 return (
-                  '<div class="fl fs"><span>' +
-                  esc(f[2]) +
-                  '</span><select data-p="' +
-                  f[1] +
-                  '">' +
-                  f[3]
-                    .map(function (o) {
-                      return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>';
-                    })
-                    .join('') +
-                  '</select>' +
-                  (f[4] === 'lito' ? '<div class="sug" id="litoNota"></div>' : '') +
-                  '</div>'
+                  '<details class="mas" data-mas="' +
+                  esc(st.n + f[1]) +
+                  '"' +
+                  (openMas[st.n + f[1]] ? ' open' : '') +
+                  '><summary><b>' +
+                  esc(f[1]) +
+                  '</b><small data-res="' +
+                  esc(f[1]) +
+                  '"></small></summary><div class="masf">'
                 );
-              if (f[0] === 'fam') return famEditor();
-              if (f[0] === 'txt')
+              if (f[0] === 'fin') return '</div></details>';
+              if (f[0] === 'nota') return '<div class="sug" id="' + f[1] + '"></div>';
+              if (f[0] === 'arranques') return '<div id="arranques">' + htmlArranques() + '</div>';
+              if (f.si)
                 return (
-                  '<div class="fl" style="grid-template-columns:1fr"><span>' +
-                  esc(f[2]) +
-                  '</span><input type="text" maxlength="80" data-p="' +
-                  f[1] +
-                  '" placeholder="' +
-                  esc(f[3] || 'Nombre') +
-                  '"></div>'
+                  '<div data-si="' + st.f.indexOf(f) + '"' + (f.si() ? '' : ' hidden') + '>' + htmlCampo(f) + '</div>'
                 );
-              if (f[0] === 'est') return estEditor();
-              if (f[0] === 'fmed') return fmedEditor();
-              if (f[0] === 'exp' && LHm())
-                return (
-                  '<div class="fl" style="grid-template-columns:1fr"><span>Explosivo de columna</span><select data-p="exp.id">' +
-                  E.CATALOGO.filter(function (p) {
-                    return p.pres === 'granel';
-                  })
-                    .map(function (p) {
-                      return '<option value="' + esc(p.id) + '">' + esc(p.nombre) + ' · ρ ' + f2(p.rho) + '</option>';
-                    })
-                    .join('') +
-                  '</select></div>'
-                );
-              if (f[0] === 'exp')
-                return (
-                  '<div class="fl" style="grid-template-columns:1fr"><span>Explosivo de columna</span><select data-p="exp.id">' +
-                  S.cat
-                    .map(function (p) {
-                      return (
-                        '<option value="' +
-                        esc(p.id) +
-                        '">' +
-                        esc(p.nombre) +
-                        ' · ρ ' +
-                        f2(p.rho) +
-                        ' · RWS ' +
-                        p.rws +
-                        '</option>'
-                      );
-                    })
-                    .join('') +
-                  '</select></div>'
-                );
-              return (
-                '<div class="fl"><span>' +
-                esc(f[2]) +
-                (f[7] ? '<em>' + esc(f[7]) + '</em>' : '') +
-                '</span><span class="u"><input type="number" data-p="' +
-                f[1] +
-                '" step="' +
-                f[4] +
-                '" min="' +
-                f[5] +
-                '" max="' +
-                f[6] +
-                '"><i>' +
-                esc(f[3]) +
-                '</i></span>' +
-                (f[8] === 'bsug' ? '<div class="sug" id="bsug"></div>' : '') +
-                '</div>'
-              );
+              return htmlCampo(f);
             })
             .join('') +
           '</div></details>'
@@ -1505,6 +1683,91 @@
       .join('');
     $('#steps').innerHTML = h;
     fillInputs();
+  }
+  function opciones(f) {
+    return typeof f[3] === 'function' ? f[3]() : f[3];
+  }
+  function htmlCampo(f) {
+    if (f[0] === 'sub') return '<div class="sub">' + esc(f[1]) + '</div>';
+    if (f[0] === 'sel')
+      return (
+        '<div class="fl fs"><span>' +
+        esc(f[2]) +
+        '</span><select data-p="' +
+        f[1] +
+        '">' +
+        opciones(f)
+          .map(function (o) {
+            return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>';
+          })
+          .join('') +
+        '</select>' +
+        (f[4] === 'lito' ? '<div class="sug" id="litoNota"></div>' : '') +
+        '</div>'
+      );
+    if (f[0] === 'fam') return famEditor();
+    if (f[0] === 'txt')
+      return (
+        '<div class="fl" style="grid-template-columns:1fr"><span>' +
+        esc(f[2]) +
+        '</span><input type="text" maxlength="80" data-p="' +
+        f[1] +
+        '" placeholder="' +
+        esc(f[3] || 'Nombre') +
+        '"></div>'
+      );
+    if (f[0] === 'est') return estEditor();
+    if (f[0] === 'fmed') return fmedEditor();
+    if (f[0] === 'exp' && LHm())
+      return (
+        '<div class="fl" style="grid-template-columns:1fr"><span>Explosivo de columna</span><select data-p="exp.id">' +
+        E.CATALOGO.filter(function (p) {
+          return p.pres === 'granel';
+        })
+          .map(function (p) {
+            return '<option value="' + esc(p.id) + '">' + esc(p.nombre) + ' · ρ ' + f2(p.rho) + '</option>';
+          })
+          .join('') +
+        '</select></div>'
+      );
+    if (f[0] === 'exp')
+      return (
+        '<div class="fl" style="grid-template-columns:1fr"><span>Explosivo de columna</span><select data-p="exp.id">' +
+        S.cat
+          .map(function (p) {
+            return (
+              '<option value="' +
+              esc(p.id) +
+              '">' +
+              esc(p.nombre) +
+              ' · ρ ' +
+              f2(p.rho) +
+              ' · RWS ' +
+              p.rws +
+              '</option>'
+            );
+          })
+          .join('') +
+        '</select></div>'
+      );
+    return (
+      '<div class="fl"><span>' +
+      esc(f[2]) +
+      (f[7] ? '<em>' + esc(f[7]) + '</em>' : '') +
+      '</span><span class="u"><input type="number" data-p="' +
+      f[1] +
+      '" step="' +
+      f[4] +
+      '" min="' +
+      f[5] +
+      '" max="' +
+      f[6] +
+      '"><i>' +
+      esc(f[3]) +
+      '</i></span>' +
+      (f[8] === 'bsug' ? '<div class="sug" id="bsug"></div>' : '') +
+      '</div>'
+    );
   }
   function fillInputs() {
     var DF = LHm() ? null : E.defaults();
@@ -1521,6 +1784,7 @@
         v = get(R.d, el.dataset.p);
       if (el.dataset.p === 'corte.y' && v == null && R && R.cy != null) v = Math.round(R.cy * 100) / 100;
       el.value = v == null ? '' : String(v);
+      if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
     });
     var ln = $('#litoNota'),
       lt = D.roca && E.lito(D.roca.lito);
@@ -1612,7 +1876,20 @@
       if (s) s.textContent = st.sum();
       var d = document.querySelector('[data-dot="' + st.n + '"]');
       if (d) d.className = 'dot ' + stepState(st);
+      var paso = document.querySelector('details.step[data-s="' + st.n + '"]');
+      if (!paso) return;
+      st.f.forEach(function (f, i) {
+        if (f[0] === 'mas') paso.querySelector('[data-res="' + f[1] + '"]').textContent = f[2]();
+        if (f.si) paso.querySelector('[data-si="' + i + '"]').hidden = !f.si();
+      });
     });
+    notasRoca();
+    var ga = $('#arranques');
+    if (ga) {
+      var id = String(arranqueActual());
+      if (ga.dataset.actual !== id) ga.innerHTML = htmlArranques();
+      ga.dataset.actual = id;
+    }
     var b = $('#bsug');
     if (b && R)
       b.innerHTML =
@@ -1993,6 +2270,7 @@
           : '') +
         '</g>';
     });
+    if (S.edit) return s + marcasEdicion(sx, sy, rad) + '</svg>';
     // corte (manija para arrastrar)
     s +=
       '<circle id="cutH" cx="' +
@@ -2017,10 +2295,13 @@
     if (LHm() || !R.guias) return '';
     var G = R.guias,
       nC = R.holes.filter(function (h) {
-        return h.t === 'contorno';
+        return h.t === 'contorno' && !h.manual;
       }).length,
       nAy = R.holes.filter(function (h) {
-        return h.t === 'destrozo' && !h.fila;
+        return h.t === 'destrozo' && !h.fila && !h.manual;
+      }).length,
+      nMano = R.holes.filter(function (h) {
+        return h.manual;
       }).length;
     var rows = [['Zapateras (Z)', G.zap.y, G.zap.n, G.zap.s]].concat(
       G.filas.map(function (f, i) {
@@ -2055,6 +2336,7 @@
       '<p class="note" style="margin:8px 0 0">Marca primero el eje (línea vertical al centro de la galería) y las líneas horizontales a la altura indicada; sobre cada línea, los barrenos van equidistantes y simétricos al eje. Espaciamientos en múltiplos de 5 cm, o en centímetros enteros donde el ancho no se reparte parejo. Tolerancia: ' +
       esc(R.tolerancia.txt) +
       (nAy ? ' Además van ' + nAy + ' ayuda(s) de contorno fuera de las filas, junto al cuele.' : '') +
+      (nMano ? ' Puestos a mano fuera de estas líneas: ' + nMano + '; márcalos con sus coordenadas.' : '') +
       '</p></div>'
     );
   }
@@ -3195,6 +3477,7 @@
     );
   }
   function vDiseno() {
+    if (S.edit && (S.vista === '3d' || usaCanvas(S.sim ? S.sim.t : null))) S.edit = null;
     var g = R.d.geom,
       est = R.estado === 'conforme' ? 'ok' : R.estado === 'revisar' ? 'error' : 'aviso',
       nok = R.alertas.length - R.nAvisos;
@@ -3352,6 +3635,9 @@
       '</div><div class="legend" id="leg">' +
       legend() +
       '</div>' +
+      '<div class="edt noprint" id="edt">' +
+      htmlEdicion() +
+      '</div>' +
       '<div class="player noprint"><button class="btn sm" type="button" data-a="sim">' +
       (S.sim && S.sim.run ? 'Pausa' : 'Simular disparo') +
       '</button><button class="btn g sm" type="button" data-a="simPrev" aria-label="Periodo anterior">◀ P</button><button class="btn g sm" type="button" data-a="simNext" aria-label="Periodo siguiente">P ▶</button><button class="btn g sm" type="button" data-a="simreset">Reiniciar</button>' +
@@ -3409,10 +3695,11 @@
           .join('') +
         '</span></div><p class="mute" style="margin:0 0 8px;font-size:12.5px">' +
         esc(E.CORTES[D.corte.tipo] || '') +
+        esc(textoDisposicion()) +
         '</p><div class="g2" style="align-items:start"><div class="scheme"><div class="cvslot" data-slot="cvCut"></div></div>' +
         '<dl class="grid2" style="margin:0">' +
         [
-          ['Alivio', (D.corte.nAliv || 1) + ' × Ø' + (D.corte.dAliv || 64) + ' mm'],
+          ['Alivio', R.nAl + ' × Ø' + (D.corte.dAliv || 64) + ' mm'],
           ['Ø equivalente', f0(R.phiEq * 1000) + ' mm'],
           ['B1 · primera sección', f2(R.corte.B1 || 0) + ' m'],
           ['B2 · segunda sección', f2(R.corte.B2 || 0) + ' m'],
@@ -3719,7 +4006,7 @@
       f2(R.Lmax) +
       ' m (Holmberg).</div>' +
       (R.corte && R.corte.secs && R.corte.secs.length > 1
-        ? '<div>Cuele Holmberg: sección 1 a 1,5·Ø = ' +
+        ? '<div>Cuele Holmberg: sección 1 a 1,5·Ø del centro = ' +
           f2(R.corte.secs[0].dist) +
           ' m; siguientes B = 0,088·√(W·q·s / (d·c)) − error de perforación, girando 45° hasta que el lado supere √L = ' +
           f2(Math.sqrt(D.geom.L)) +
@@ -3772,6 +4059,35 @@
     panelRecUpd();
     vizDraw(S.sim ? S.sim.t : null);
   }
+  /* «, alivios en rombo; cada cargado de la primera sección a 0,16 m de su alivio (1,6 Ø)» */
+  function textoDisposicion() {
+    if (!R.corte.disp) return '';
+    var alivios = R.holes.filter(function (h) {
+        return h.t === 'alivio';
+      }),
+      d = R.holes
+        .filter(function (h) {
+          return h.t === 'arranque' && h.sec === 1;
+        })
+        .map(function (h) {
+          return SVE.ARR.masCercano(h, alivios);
+        }),
+      D2 = (+D.corte.dAliv || 64) / 1000;
+    if (!alivios.length || !d.length) return '';
+    var min = Math.min.apply(null, d),
+      max = Math.max.apply(null, d);
+    return (
+      ' · disposición ' +
+      SVE.ARR.DISPOSICIONES[R.corte.disp].nombre.toLowerCase() +
+      '. Del cargado de la primera sección a su alivio: ' +
+      f2(min) +
+      (max - min > 0.005 ? ' a ' + f2(max) : '') +
+      ' m (' +
+      f1(min / D2) +
+      (max - min > 0.005 ? ' a ' + f1(max / D2) : '') +
+      ' Ø), de centro a centro.'
+    );
+  }
   function holeInfo() {
     if (S.sel == null || !R.holes[S.sel]) return 'Toca un barreno para ver sus datos.';
     var h = R.holes[S.sel];
@@ -3803,6 +4119,7 @@
         pad = 0.6;
       return { x: p.x / 100 - g.W / 2 - pad, y: g.H + pad - p.y / 100 };
     }
+    if (S.edit) return bindEdicion(svg, toM);
     svg.addEventListener('pointerdown', function (ev) {
       if (ev.target.id === 'cutH') {
         drag = true;
@@ -3840,6 +4157,328 @@
       bindScheme();
     }
   }
+
+  /* ---------- taladros a mano: agregar, mover y quitar sobre el esquema ----------
+   S.edit = { uso: 'mover' | 'agregar' | 'quitar', tipo } mientras se edita. El cambio se guarda en D.edicion (engine-edicion.js)
+   y el motor recalcula secuencia, cargas, costos, hoja y coordenadas con la malla que quedó. */
+  var USOS_EDICION = [
+      ['mover', 'Mover', 'Arrastra un taladro, o tócalo y escribe su posición.'],
+      ['agregar', 'Agregar', 'Toca el punto donde va el taladro nuevo.'],
+      ['quitar', 'Quitar', 'Toca el taladro que quieres retirar.']
+    ],
+    REJILLA = { destrozo: 0.05, contorno: 0.05, zapatera: 0.05, arranque: 0.01, alivio: 0.01 };
+  function centroCorte() {
+    return { x: R.cx, y: R.cy };
+  }
+  function aRejilla(m, tipo) {
+    var paso = REJILLA[tipo] || 0.05;
+    return { x: Math.round(m.x / paso) * paso, y: Math.round(m.y / paso) * paso };
+  }
+  /* el historial es de este diseño: al abrir otro empieza de nuevo */
+  function historial() {
+    if (S.histDe !== D) {
+      S.histDe = D;
+      S.hist = [];
+    }
+    return S.hist;
+  }
+  function guardarPaso() {
+    var h = historial();
+    h.push(JSON.stringify(D.edicion || null));
+    if (h.length > 50) h.shift();
+  }
+  function cambiarEdicion(nueva) {
+    guardarPaso();
+    D.edicion = nueva && SVE.EDI.hay(nueva) ? nueva : null;
+    changed();
+  }
+  function agregarTaladro(m) {
+    var tipo = S.edit.tipo,
+      p = aRejilla(m, tipo);
+    if (!E.dentro(R.d.geom, p.x, p.y, 0.05)) return toast('Ese punto queda fuera de la sección');
+    var choca = SVE.EDI.masCercano(p, R.holes, 0.05);
+    if (choca) return toast('Ahí ya está el taladro ' + choca.id);
+    cambiarEdicion(SVE.EDI.agregar(D.edicion, tipo, p.x, p.y, centroCorte()));
+  }
+  function quitarTaladro(h) {
+    S.sel = null;
+    cambiarEdicion(SVE.EDI.quitar(D.edicion, h, centroCorte()));
+  }
+  function moverTaladro(h, p, tipo) {
+    if (!E.dentro(R.d.geom, p.x, p.y, 0.05)) {
+      toast('Ese punto queda fuera de la sección');
+      redrawScheme();
+      return;
+    }
+    S.selEn = { x: p.x, y: p.y };
+    cambiarEdicion(SVE.EDI.mover(D.edicion, h, p.x, p.y, centroCorte(), tipo));
+  }
+  /* los números de taladro cambian al recalcular: el elegido se busca por su posición nueva */
+  function seguirSeleccion() {
+    if (!S.selEn) return;
+    var h = SVE.EDI.masCercano(S.selEn, R.holes, 0.02);
+    S.sel = h ? R.holes.indexOf(h) : null;
+    S.selEn = null;
+  }
+  function marcasEdicion(sx, sy, r) {
+    var quitados = (R.edicion && R.edicion.quitados) || [],
+      a = r * 0.8;
+    return (
+      '<g stroke="#ffd36b" stroke-width="2" fill="none">' +
+      quitados
+        .map(function (h) {
+          var x = sx(h.x),
+            y = sy(h.y);
+          return (
+            '<path opacity=".6" d="M' +
+            [x - a, y - a] +
+            'L' +
+            [x + a, y + a] +
+            'M' +
+            [x - a, y + a] +
+            'L' +
+            [x + a, y - a] +
+            '"/>'
+          );
+        })
+        .join('') +
+      R.holes
+        .filter(function (h) {
+          return h.manual;
+        })
+        .map(function (h) {
+          return '<circle cx="' + sx(h.x) + '" cy="' + sy(h.y) + '" r="' + r * 1.7 + '"/>';
+        })
+        .join('') +
+      (S.sel != null && R.holes[S.sel]
+        ? '<circle stroke="#fff" stroke-dasharray="5 4" cx="' +
+          sx(R.holes[S.sel].x) +
+          '" cy="' +
+          sy(R.holes[S.sel].y) +
+          '" r="' +
+          r * 2.1 +
+          '"/>'
+        : '') +
+      '</g>'
+    );
+  }
+  function bindEdicion(svg, toM) {
+    /* en pantallas chicas un taladro mide 3 o 4 píxeles: vale el más cercano a la yema del dedo */
+    function tocado(m) {
+      var ancho = svg.getBoundingClientRect().width || 1;
+      return SVE.EDI.masCercano(m, R.holes, Math.max(0.1, (16 * (R.d.geom.W + 1.2)) / ancho));
+    }
+    svg.style.touchAction = S.edit.uso === 'mover' ? 'none' : 'pan-y';
+    svg.style.cursor = S.edit.uso === 'mover' ? 'grab' : 'crosshair';
+    if (S.edit.uso !== 'mover') {
+      svg.addEventListener('click', function (ev) {
+        var m = toM(ev);
+        if (S.edit.uso === 'agregar') return agregarTaladro(m);
+        var h = tocado(m);
+        if (h) quitarTaladro(h);
+      });
+      return;
+    }
+    var h = null,
+      grupo = null,
+      desde = null,
+      hasta = null;
+    svg.addEventListener('pointerdown', function (ev) {
+      desde = toM(ev);
+      hasta = null;
+      h = tocado(desde);
+      S.sel = h ? R.holes.indexOf(h) : null;
+      pintarEdicion();
+      if (!h) return;
+      grupo = svg.querySelector('[data-h="' + S.sel + '"]');
+      svg.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    });
+    svg.addEventListener('pointermove', function (ev) {
+      if (!h) return;
+      var m = toM(ev),
+        p = aRejilla({ x: h.x + m.x - desde.x, y: h.y + m.y - desde.y }, h.t);
+      if (!hasta && Math.hypot(m.x - desde.x, m.y - desde.y) < 0.03) return;
+      hasta = p;
+      grupo.setAttribute('transform', 'translate(' + (p.x - h.x) * 100 + ' ' + (h.y - p.y) * 100 + ')');
+      $('#hinfo').textContent = h.id + ' · x ' + f2(p.x) + ' y ' + f2(p.y) + ' m';
+    });
+    svg.addEventListener('pointerup', function () {
+      var t = h;
+      h = null;
+      if (!t) return;
+      if (hasta) moverTaladro(t, hasta);
+      else redrawScheme();
+    });
+    svg.addEventListener('pointercancel', function () {
+      h = null;
+      redrawScheme();
+    });
+  }
+  function resumenEdicion() {
+    var n = SVE.EDI.cuenta(D.edicion),
+      partes = [
+        [n.agregados, 'agregado'],
+        [n.movidos, 'movido'],
+        [n.retirados, 'retirado']
+      ].filter(function (p) {
+        return p[0] > 0;
+      });
+    return partes
+      .map(function (p) {
+        return p[0] + ' ' + p[1] + (p[0] > 1 ? 's' : '');
+      })
+      .join(', ');
+  }
+  /* la misma malla sin los cambios, para ver qué se ganó o se perdió */
+  function comparaEdicion() {
+    var base = E.disenar(sanear(Object.assign({}, D, { edicion: null })), S.cat);
+    return [
+      ['Taladros', base.holes.length, R.holes.length, f0, ''],
+      ['Explosivo', base.kg, R.kg, f1, ' kg'],
+      ['Factor de carga', base.fc, R.fc, f2, ' kg/m³'],
+      ['Costo', base.costo.porM, R.costo.porM, f0, ' USD/m']
+    ]
+      .map(function (c) {
+        return '<span>' + c[0] + ' <b>' + c[3](c[1]) + ' → ' + c[3](c[2]) + '</b>' + c[4] + '</span>';
+      })
+      .join('');
+  }
+  function htmlSeleccion() {
+    var h = S.sel != null && R.holes[S.sel];
+    if (!h || S.edit.uso !== 'mover') return '';
+    return (
+      '<div class="edsel"><b>' +
+      esc(h.id) +
+      '</b><label>x <input type="number" step="0.01" data-ed="x" value="' +
+      Math.round(h.x * 100) / 100 +
+      '"> m</label><label>y <input type="number" step="0.01" data-ed="y" value="' +
+      Math.round(h.y * 100) / 100 +
+      '"> m</label>' +
+      (SVE.EDI.TIPOS[h.t] ? '<label>Tipo ' + selectorTipo('data-ed="tipo"', h.t) + '</label>' : '') +
+      '<button class="btn g sm" type="button" data-a="edQuitar">Quitar</button></div>'
+    );
+  }
+  function selectorTipo(atributo, actual) {
+    return (
+      '<select ' +
+      atributo +
+      '>' +
+      Object.keys(SVE.EDI.TIPOS)
+        .map(function (k) {
+          return '<option value="' + k + '"' + (k === actual ? ' selected' : '') + '>' + SVE.EDI.TIPOS[k] + '</option>';
+        })
+        .join('') +
+      '</select>'
+    );
+  }
+  function htmlEdicion() {
+    var hay = SVE.EDI.hay(D.edicion),
+      volver = hay
+        ? '<button class="btn g sm" type="button" data-a="edVolver">Volver a la malla calculada</button>'
+        : '';
+    if (!S.edit)
+      return (
+        '<div class="edf"><button class="btn sm" type="button" data-a="edAbrir">Editar taladros</button>' +
+        (hay ? '<span>Malla ajustada a mano: ' + esc(resumenEdicion()) + '.</span>' + volver : '') +
+        '</div>'
+      );
+    var uso = USOS_EDICION.filter(function (u) {
+      return u[0] === S.edit.uso;
+    })[0];
+    return (
+      '<div class="edf"><span class="seg" role="group" aria-label="Edición de taladros">' +
+      USOS_EDICION.map(function (u) {
+        return (
+          '<button type="button" data-a="edUso" data-uso="' +
+          u[0] +
+          '" aria-pressed="' +
+          (u === uso) +
+          '"' +
+          (u === uso ? ' class="on"' : '') +
+          '>' +
+          u[1] +
+          '</button>'
+        );
+      }).join('') +
+      '</span>' +
+      (S.edit.uso === 'agregar' ? '<label>Tipo ' + selectorTipo('data-ed="nuevo"', S.edit.tipo) + '</label>' : '') +
+      '<button class="btn g sm" type="button" data-a="edDeshacer"' +
+      (historial().length ? '' : ' disabled') +
+      '>Deshacer</button>' +
+      volver +
+      '<button class="btn sm" type="button" data-a="edCerrar">Listo</button></div>' +
+      '<p class="edn">' +
+      uso[2] +
+      '</p>' +
+      htmlSeleccion() +
+      (hay ? '<div class="edc"><span>' + esc(resumenEdicion()) + '</span>' + comparaEdicion() + '</div>' : '')
+    );
+  }
+  function pintarEdicion() {
+    var el = $('#edt');
+    if (el) el.innerHTML = htmlEdicion();
+    $('#hinfo').textContent = holeInfo();
+  }
+  function accionEdicion(act, boton) {
+    if (act === 'edAbrir') {
+      stopSim();
+      S.sim = null;
+      S.sel = null;
+      S.edit = { uso: 'mover', tipo: 'destrozo' };
+      if (S.modo === 'frag' || S.modo === 'dano' || S.modo === 'carga') S.modo = 'tipo';
+      if (S.vista === '3d') S.vista = '2d';
+      vDiseno();
+    } else if (act === 'edCerrar') {
+      S.edit = null;
+      vDiseno();
+    } else if (act === 'edUso') {
+      S.edit.uso = boton.dataset.uso;
+      S.sel = null;
+      pintarEdicion();
+      redrawScheme();
+    } else if (act === 'edQuitar') {
+      if (S.sel != null && R.holes[S.sel]) quitarTaladro(R.holes[S.sel]);
+    } else if (act === 'edDeshacer') {
+      var h = historial();
+      if (!h.length) return true;
+      D.edicion = JSON.parse(h.pop());
+      S.sel = null;
+      changed();
+    } else if (act === 'edVolver') {
+      S.sel = null;
+      cambiarEdicion(null);
+      toast('Malla calculada. Con Deshacer recuperas tus cambios');
+    } else return false;
+    return true;
+  }
+  document.addEventListener('change', function (e) {
+    var campo = e.target.dataset && e.target.dataset.ed;
+    if (!campo || !S.edit) return;
+    if (campo === 'nuevo') {
+      S.edit.tipo = e.target.value;
+      return;
+    }
+    var h = R.holes[S.sel];
+    if (!h) return;
+    if (campo === 'tipo') return moverTaladro(h, { x: h.x, y: h.y }, e.target.value);
+    var v = parseFloat(e.target.value);
+    if (!isFinite(v)) return pintarEdicion();
+    moverTaladro(h, { x: campo === 'x' ? v : h.x, y: campo === 'y' ? v : h.y });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!S.edit || LHm() || S.sel == null || !R.holes[S.sel] || S.tab !== 'diseno') return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    var h = R.holes[S.sel],
+      pasos = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] },
+      d = pasos[e.key];
+    if (e.key === 'Delete' || e.key === 'Backspace') quitarTaladro(h);
+    else if (d) {
+      var k = REJILLA[h.t] || 0.05;
+      moverTaladro(h, { x: h.x + d[0] * k, y: h.y + d[1] * k });
+    } else return;
+    e.preventDefault();
+  });
 
   function vCarga() {
     var c = R.costo,
@@ -5120,7 +5759,7 @@
       d: {
         geom: { forma: 'herradura', W: 2.4, H: 2.4, L: 1.8, eff: 90 },
         malla: { d: 38, B: 0.65, E: 0.75, taco: 0.45, acopl: 0.85, contornoPct: 50, zapTaco: 0.3 },
-        corte: { tipo: 'quemado2', nAliv: 1, dAliv: 64, dx: 0, y: null },
+        corte: { tipo: 'quemado2', nAliv: 1, dAliv: 64, dx: 0, y: null, disp: 'auto' },
         roca: { rmr: 65, ucs: 120, estructura: 'masiva', dens: 2.7, agua: 'seco' },
         exp: { id: 'dinamita-sg' }
       }
@@ -5130,7 +5769,7 @@
       d: {
         geom: { forma: 'herradura', W: 3, H: 3, L: 2.4, eff: 90 },
         malla: { d: 38, B: 0.8, E: 0.9, taco: 0.5, acopl: 0.85, contornoPct: 50, zapTaco: 0.3 },
-        corte: { tipo: 'quemado2', nAliv: 2, dAliv: 64, dx: 0, y: null },
+        corte: { tipo: 'quemado2', nAliv: 2, dAliv: 64, dx: 0, y: null, disp: 'auto' },
         roca: { rmr: 55, ucs: 100, estructura: 'moderada', dens: 2.7, agua: 'seco' },
         exp: { id: 'emul-cart' }
       }
@@ -5140,7 +5779,7 @@
       d: {
         geom: { forma: 'herradura', W: 3, H: 3, L: 1.5, eff: 85 },
         malla: { d: 38, B: 0.6, E: 0.7, taco: 0.5, acopl: 0.85, contornoPct: 35, zapTaco: 0.3 },
-        corte: { tipo: 'quemado1', nAliv: 2, dAliv: 64, dx: 0, y: null },
+        corte: { tipo: 'quemado1', nAliv: 2, dAliv: 64, dx: 0, y: null, disp: 'auto' },
         roca: { rmr: 35, ucs: 40, estructura: 'muy', dens: 2.6, agua: 'inundado' },
         exp: { id: 'emul-cart' }
       }
@@ -5150,7 +5789,7 @@
       d: {
         geom: { forma: 'herradura', W: 4, H: 4, L: 3.2, eff: 92 },
         malla: { d: 45, B: 0.9, E: 1.0, taco: 0.55, acopl: 0.95, contornoPct: 45, zapTaco: 0.3 },
-        corte: { tipo: 'quemado2', nAliv: 2, dAliv: 89, dx: 0, y: null },
+        corte: { tipo: 'quemado2', nAliv: 2, dAliv: 89, dx: 0, y: null, disp: 'auto' },
         roca: { rmr: 60, ucs: 110, estructura: 'moderada', dens: 2.7, agua: 'seco' },
         exp: { id: 'anfo' }
       }
@@ -5255,7 +5894,7 @@
       d: {
         geom: { forma: 'rect', W: 1.5, H: 1.5, L: 1.5, eff: 88 },
         malla: { d: 38, B: 0.5, E: 0.6, taco: 0.4, acopl: 0.85, contornoPct: 60, zapTaco: 0.3 },
-        corte: { tipo: 'quemado1', nAliv: 1, dAliv: 76, dx: 0, y: null },
+        corte: { tipo: 'quemado1', nAliv: 1, dAliv: 76, dx: 0, y: null, disp: 'auto' },
         roca: { rmr: 55, ucs: 100, estructura: 'moderada', dens: 2.7, agua: 'seco' },
         exp: { id: 'dinamita-sg' }
       }
@@ -7367,6 +8006,10 @@
         return;
       }
       set(D, el.dataset.p, v);
+      if (D.roca || D.veta) {
+        derivarRoca(el.dataset.p);
+        if (/^(roca\.(clasif|gsi|q|clase)|veta\.(qModo|rmr))$/.test(el.dataset.p)) fillInputs();
+      }
       if (/^vibr\.(norma|frec|dist)$/.test(el.dataset.p)) ppvNorma();
       if (el.dataset.p === 'vibr.lim' && D.vibr.norma) {
         D.vibr.norma = '';
@@ -7465,7 +8108,10 @@
     if (LHm()) {
       if (D.veta) {
         if (r.rmr != null) D.veta.rmr = Math.round(r.rmr);
-        if (r.qp != null) D.veta.q = +(+r.qp).toFixed(2);
+        if (r.qp != null) {
+          D.veta.q = +(+r.qp).toFixed(2);
+          D.veta.qModo = 'mano';
+        }
         ['A', 'B', 'C'].forEach(function (k) {
           if (i[k] != null) D.veta[k] = +i[k];
         });
@@ -7473,7 +8119,10 @@
         D.veta.auto = false;
       }
     } else if (D.roca) {
-      if (r.rmr != null) D.roca.rmr = Math.round(r.rmr);
+      if (r.rmr != null) {
+        D.roca.rmr = Math.round(r.rmr);
+        D.roca.clasif = 'rmr';
+      }
       if (r.q != null) D.roca.q = +(+r.q).toFixed(2);
       if (r.ucs) D.roca.ucs = +r.ucs;
     }
@@ -7762,6 +8411,7 @@
     function (e) {
       var d = e.target;
       if (d.dataset && d.dataset.s) openSteps[d.dataset.s] = d.open;
+      if (d.dataset && d.dataset.mas) openMas[d.dataset.mas] = d.open;
     },
     true
   );
@@ -7986,6 +8636,11 @@
       changed(true);
       return;
     }
+    if (act === 'arranque') {
+      aplicarArranque(a.dataset.id);
+      return;
+    }
+    if (accionEdicion(act, a)) return;
     if (act === 'cuele') {
       var V2 = E.variantesCuele(sanear(D), S.cat),
         o = V2.lista.filter(function (x) {
@@ -7996,7 +8651,10 @@
         if (o.tipo !== 'cuna') {
           D.corte.nAliv = o.nAliv;
           D.corte.dAliv = o.dAliv;
+          D.corte.disp = D.corte.disp || 'auto';
+          D.corte.sep = null;
         }
+        soltarEdicionDelCorte();
         renderSteps();
         changed(true);
         toast('Cuele aplicado: ' + o.nombre);
@@ -9758,6 +10416,7 @@
       CY = function (y) {
         return acy - (y - R.cy) * kc;
       };
+    var rotulos = [];
     ((R.corte && R.corte.secs) || []).forEach(function (sc) {
       if (R.corte.cuna) return;
       var hs = R.holes.filter(function (h) {
@@ -9771,12 +10430,23 @@
       doc.setLineWidth(0.2);
       doc.setLineDashPattern([1.5, 1], 0);
       hs.forEach(function (h, i) {
-        var n = hs[(i + 1) % hs.length];
-        doc.line(CX(h.x), CY(h.y), CX(n.x), CY(n.y));
+        var n = hs[(i + 1) % hs.length],
+          giro = Math.atan2(n.y - R.cy, n.x - R.cx) - Math.atan2(h.y - R.cy, h.x - R.cx);
+        /* donde falta una esquina (la cubre la zapatera) el lado queda abierto */
+        if ((giro + 2 * Math.PI) % (2 * Math.PI) < 2.2) doc.line(CX(h.x), CY(h.y), CX(n.x), CY(n.y));
       });
       doc.setLineDashPattern([], 0);
-      var h0 = hs[0];
-      tx('S' + sc.n + ' · ' + m2(sc.dist), CX(h0.x) + 1.6, CY(h0.y) - 1.4, { s: 6, c: [150, 70, 20] });
+      /* rótulo junto a la esquina inferior derecha, lejos de los alivios */
+      var h0 = hs.reduce(function (m, h) {
+        return h.x - h.y > m.x - m.y + 1e-6 ? h : m;
+      });
+      rotulos.push({ x: CX(h0.x), y: CY(h0.y), t: 'S' + sc.n + ' · ' + m2(sc.dist) });
+    });
+    rotulos.forEach(function (r) {
+      doc.setFillColor(255, 255, 255);
+      doc.setFontSize(6);
+      doc.rect(r.x + 1.2, r.y + 0.8, doc.getTextWidth(r.t) + 0.4, 2, 'F');
+      tx(r.t, r.x + 1.4, r.y + 2.4, { s: 6, c: [150, 70, 20] });
     });
     cut.forEach(function (h) {
       if (h.t === 'alivio') {
@@ -9792,7 +10462,17 @@
     tx(
       (R.corte && R.corte.cuna
         ? 'Cuña en V, sin alivios'
-        : R.nAl + ' alivios Ø' + d.corte.dAliv + ' mm (Ø equivalente ' + f0(R.phiEq * 1000) + ' mm)') +
+        : R.nAl +
+          (R.nAl === 1 ? ' alivio Ø' : ' alivios Ø') +
+          d.corte.dAliv +
+          ' mm' +
+          (R.corte && R.corte.disp && R.nAl > 1
+            ? ', ' + SVE.ARR.DISPOSICIONES[R.corte.disp].nombre.toLowerCase()
+            : '') +
+          ' (Ø equivalente ' +
+          f0(R.phiEq * 1000) +
+          ' mm)') +
+        (R.edicion ? ' · malla ajustada a mano' : '') +
         ' · avance máx. ' +
         m2(R.Lmax) +
         ' m · escala 1:' +
@@ -10041,7 +10721,7 @@
         ['Máx. kg por número', f1(maxK) + ' kg'],
         ['Admisible por vibración', f1(R.qLim) + ' kg'],
         ['kg en 8 ms (nominal / P95)', f1(R.kgRet.nom) + ' / ' + f1(R.kgRet.p95) + ' kg'],
-        ['Dispersión de detonadores', '± ' + f1(d.tiempos.disp) + ' %'],
+        ['Dispersión de detonadores', '± ' + f1(E.dispersion(d.tiempos)) + ' %'],
         ['Salidas fuera de orden (Monte Carlo)', f1(R.kgRet.fuera) + ' %'],
         ['Contorno', cont + (R.contTipo === 'precorte' ? ': sale primero' : ': sale al final')],
         ['Barrenos sin cara libre', R.sinCara + '']
@@ -10069,7 +10749,13 @@
       sig = null;
     }
     var on = sig
-      ? W1.disenoOnda(sig, R.holes, { K: d.vibr.K, beta: d.vibr.beta, D: d.vibr.dist, disp: d.tiempos.disp, runs: 40 })
+      ? W1.disenoOnda(sig, R.holes, {
+          K: d.vibr.K,
+          beta: d.vibr.beta,
+          D: d.vibr.dist,
+          disp: E.dispersion(d.tiempos),
+          runs: 40
+        })
       : null;
     var aw = 250,
       ah2 = 112;
