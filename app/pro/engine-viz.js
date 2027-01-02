@@ -672,16 +672,12 @@
     ctx.closePath();
     ctx.stroke();
     ctx.lineWidth = 1;
-    /* barrenos: del collar al fondo, con desvío del contorno hacia afuera */
-    var hs = R.holes
-      .map(function (h, i) {
-        var lo = h.t === 'contorno' ? 0.12 : h.t === 'zapatera' ? 0.08 : 0,
-          nx = h.t === 'zapatera' ? 0 : Math.sign(h.x) * (Math.abs(h.x) > g.W / 2 - 0.3 ? 1 : 0),
-          ny = h.t === 'zapatera' ? -1 : h.t === 'contorno' && h.y > g.H - g.W / 2 ? 1 : 0,
-          m = Math.hypot(nx, ny) || 1;
-        var a = pr([h.x, h.y, 0]),
-          b = pr([h.x + (lo * nx) / m, h.y + (lo * ny) / m, h.t === 'alivio' ? L * 1.02 : L]);
-        return { h: h, i: i, a: a, b: b, z: (a[2] + b[2]) / 2 };
+    /* barrenos: de la boca al fondo, los mismos puntos que salen en el archivo de coordenadas */
+    var hs = root.SVE.TAL.taladros(R)
+      .map(function (q, i) {
+        var a = pr(q.boca),
+          b = pr(q.fondo);
+        return { h: R.holes[i], i: i, a: a, b: b, z: (a[2] + b[2]) / 2 };
       })
       .sort(function (a, b) {
         return b.z - a.z;

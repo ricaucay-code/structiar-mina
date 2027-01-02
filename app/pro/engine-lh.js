@@ -83,19 +83,20 @@
     var y0 = gi.H,
       y1 = b.H; // banco entre el techo de la galería inferior y el piso de la superior
     var off = +v.off || 0;
-    function fw(y) {
+    /* contactos de la veta. Con y la veta sube hacia +x: la caja techo (alto) queda a la izquierda y la piso (bajo) a la derecha */
+    function izq(y) {
       return off - v.w / 2 + y * ct;
     }
-    function hw(y) {
+    function der(y) {
       return off + v.w / 2 + y * ct;
     }
     var poly = [
-      [fw(y0), y0],
-      [hw(y0), y0],
-      [hw(y1), y1],
-      [fw(y1), y1]
+      [izq(y0), y0],
+      [der(y0), y0],
+      [der(y1), y1],
+      [izq(y1), y1]
     ];
-    return { poly: poly, y0: y0, y1: y1, fw: fw, hw: hw, ct: ct, area: v.w * (y1 - y0), banco: y1 - y0 };
+    return { poly: poly, y0: y0, y1: y1, izq: izq, der: der, ct: ct, area: v.w * (y1 - y0), banco: y1 - y0 };
   }
 
   /* ---------- abanico ----------
@@ -119,7 +120,7 @@
       tInf = Math.max(0, +p.tacoInf || 0),
       minC = Math.max(0.5, +p.minCarga || 2),
       sepCol = +p.sepCol > 0 ? +p.sepCol : (14 * dm * 10) / 10;
-    var cxS = (Z.fw(b.H) + Z.hw(b.H)) / 2,
+    var cxS = (Z.izq(b.H) + Z.der(b.H)) / 2,
       cx = asc ? 0 : cxS,
       pivH = clamp(+p.pivH || 1.6, 0.5, (asc ? gi.H : gs.H) - 0.2),
       piv = { x: cx + (+p.pivX || 0), y: asc ? pivH : b.H + pivH };
@@ -186,10 +187,10 @@
           tg.push(wp);
         }
       }
-      lado(Z.fw);
-      lado(Z.hw);
+      lado(Z.izq);
+      lado(Z.der);
       // 3) taladro de borde al ángulo mínimo hacia cada contacto si queda zona sin cubrir cerca de la galería
-      [Z.fw, Z.hw].forEach(function (f, k) {
+      [Z.izq, Z.der].forEach(function (f, k) {
         var sg = k ? 1 : -1,
           a = rad(angMin),
           ux = sg * Math.cos(a),
@@ -352,7 +353,7 @@
     var worst = 0,
       wp = null;
     for (var yy = Z.y0 + 0.2; yy <= Z.y1 - 0.05; yy += 0.4)
-      for (var xx = Z.fw(yy) + 0.1; xx <= Z.hw(yy) - 0.1; xx += 0.3) {
+      for (var xx = Z.izq(yy) + 0.1; xx <= Z.der(yy) - 0.1; xx += 0.3) {
         var m = Infinity;
         holes.forEach(function (h) {
           if (h.carg > 0) m = Math.min(m, dseg(xx, yy, h));
@@ -425,7 +426,7 @@
       n = 0;
     for (var y = Z.y0 + st / 2; y < Z.y1; y += st)
       for (var x = x0 + st / 2; x < x1; x += st) {
-        if (x < Z.fw(y) || x > Z.hw(y)) continue;
+        if (x < Z.izq(y) || x > Z.der(y)) continue;
         var s2 = 0;
         for (var e = 0; e < els.length; e++) {
           var dx = els[e][0] - x,

@@ -514,7 +514,11 @@
         ['num', 'roca.vp', 'Velocidad de onda P medida', 'm/s', 10, 500, 7000, 'Vacío = Barton: 3500 + 1000·log Q.'],
         ['sub', 'Estructuras'],
         ['num', 'geom.rumbo', 'Rumbo de la labor (azimut del eje)', '°', 1, 0, 359],
-        ['fam']
+        ['fam'],
+        ['sub', 'Ubicación en la mina (opcional)'],
+        ['num', 'loc.e', 'Este', 'm', 0.001, -1e7, 1e7, 'Del centro del piso, en la cara del frente.'],
+        ['num', 'loc.n', 'Norte', 'm', 0.001, -1e7, 1e7],
+        ['num', 'loc.z', 'Cota', 'm', 0.001, -1e4, 1e4]
       ]
     },
     {
@@ -797,6 +801,28 @@
         ['num', 'galInf.H', 'Galería inferior · alto', 'm', 0.1, 1.5, 8],
         ['num', 'galSup.W', 'Galería superior · ancho', 'm', 0.1, 1.5, 8],
         ['num', 'galSup.H', 'Galería superior · alto', 'm', 0.1, 1.5, 8],
+        ['sub', 'Ubicación en la mina (opcional)'],
+        [
+          'num',
+          'loc.e',
+          'Este',
+          'm',
+          0.001,
+          -1e7,
+          1e7,
+          'Del eje de la galería inferior, en el piso, donde empieza el tajo (cara libre).'
+        ],
+        ['num', 'loc.n', 'Norte', 'm', 0.001, -1e7, 1e7],
+        ['num', 'loc.z', 'Cota', 'm', 0.001, -1e4, 1e4],
+        [
+          'sel',
+          'loc.sentido',
+          'Los anillos se cuentan',
+          [
+            ['rumbo', 'En el sentido del rumbo'],
+            ['contra', 'En contra del rumbo']
+          ]
+        ],
         ['sub', 'Veta variable a lo largo del tajo'],
         ['est']
       ]
@@ -828,7 +854,7 @@
           0.1,
           -5,
           5,
-          '+ hacia el alto · − hacia el bajo.'
+          '+ hacia donde sube la veta (bajo) · − hacia el alto.'
         ],
         ['num', 'veta.rmr', 'RMR', '', 1, 10, 95],
         ['num', 'veta.ucs', 'RCS de la roca', 'MPa', 1, 5, 300],
@@ -852,7 +878,16 @@
           'Si la escribes, manda sobre la estimada. c̄ = c + 0,05.'
         ],
         ['sub', 'Estructuras'],
-        ['num', 'rumbo', 'Rumbo del tajo (azimut)', '°', 1, 0, 359],
+        [
+          'num',
+          'rumbo',
+          'Rumbo del tajo (azimut)',
+          '°',
+          1,
+          0,
+          359,
+          'Regla de la mano derecha: mirando en el rumbo, la veta buza a la derecha.'
+        ],
         ['fam'],
         [
           'sel',
@@ -928,7 +963,7 @@
           0.1,
           -3,
           3,
-          '+ hacia el alto · − hacia el bajo.'
+          '+ hacia donde sube la veta (bajo) · − hacia el alto.'
         ],
         [
           'num',
@@ -3644,7 +3679,7 @@
       '</div></div><div><div class="l">Energía</div><div class="v">' +
       f0(R.energia) +
       ' MJ</div></div></div></div>';
-    h += '<div id="pRec"></div>' + panelInic() + panelModelo() + panelZonas() + panelVariantes();
+    h += panelTaladros() + '<div id="pRec"></div>' + panelInic() + panelModelo() + panelZonas() + panelVariantes();
     /* un solo panel de trazabilidad: paso a paso, fórmulas con su fuente y revisión contra la literatura */
     h +=
       '<div class="panel calcBox"><div class="ph"><h3>Cómo se calculó</h3><small class="mute">paso a paso, fuentes y revisión contra la literatura</small></div><details open><summary>Paso a paso</summary><div style="font-size:13px;display:grid;gap:5px;margin-top:6px">' +
@@ -5565,11 +5600,11 @@
       gs = d.galSup,
       top = b.H + gs.H;
     var xs = [
-        Z.fw(0) - gi.W / 2 - 1,
-        Z.fw(top) - 1,
+        Z.izq(0) - gi.W / 2 - 1,
+        Z.izq(top) - 1,
         -gi.W / 2 - 1,
-        Z.hw(0) + 1,
-        Z.hw(top) + gs.W / 2 + 1,
+        Z.der(0) + 1,
+        Z.der(top) + gs.W / 2 + 1,
         gi.W / 2 + 1
       ],
       x0 = Math.min.apply(null, xs),
@@ -5595,10 +5630,10 @@
     s +=
       '<polygon points="' +
       [
-        [Z.fw(0), 0],
-        [Z.hw(0), 0],
-        [Z.hw(top), top],
-        [Z.fw(top), top]
+        [Z.izq(0), 0],
+        [Z.der(0), 0],
+        [Z.der(top), top],
+        [Z.izq(top), top]
       ]
         .map(function (p) {
           return X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1);
@@ -5607,11 +5642,11 @@
       '" fill="#7a6a45" fill-opacity=".55"/>';
     // ELOS
     [
-      ['hw', RR.elos.hw, 1],
-      ['fw', RR.elos.fw, -1]
+      [Z.izq, -RR.elos.hw],
+      [Z.der, RR.elos.fw]
     ].forEach(function (e) {
-      var f = e[0] === 'hw' ? Z.hw : Z.fw,
-        o = e[1] * e[2];
+      var f = e[0],
+        o = e[1];
       s +=
         '<line x1="' +
         X(f(Z.y0) + o) +
@@ -5633,7 +5668,7 @@
         .join(' ') +
       '" fill="none" stroke="#ffd36b" stroke-dasharray="8 6" stroke-width="2"/>';
     // galerías
-    var cxS = (Z.fw(b.H) + Z.hw(b.H)) / 2;
+    var cxS = (Z.izq(b.H) + Z.der(b.H)) / 2;
     s +=
       '<rect x="' +
       X(-gi.W / 2) +
@@ -5663,19 +5698,19 @@
       (Y(top - gs.H / 2) + 4) +
       '" text-anchor="middle">Nivel superior</text>' +
       '<text x="' +
-      (X(Z.hw(Z.y0 + Z.banco / 2)) + 10) +
+      (X(Z.der(Z.y0 + Z.banco / 2)) + 10) +
       '" y="' +
       Y(Z.y0 + Z.banco / 2) +
-      '">ALTO</text><text x="' +
-      (X(Z.fw(Z.y0 + Z.banco / 2)) - 10) +
+      '">BAJO</text><text x="' +
+      (X(Z.izq(Z.y0 + Z.banco / 2)) - 10) +
       '" y="' +
       Y(Z.y0 + Z.banco / 2) +
-      '" text-anchor="end">BAJO</text>' +
+      '" text-anchor="end">ALTO</text>' +
       '<text x="' +
-      (X(Z.hw(Z.y0 + Z.banco * 0.3) + RR.elos.hw) + 8) +
+      (X(Z.izq(Z.y0 + Z.banco * 0.3) - RR.elos.hw) - 8) +
       '" y="' +
       Y(Z.y0 + Z.banco * 0.3) +
-      '" fill="#e5484d">ELOS ' +
+      '" text-anchor="end" fill="#e5484d">ELOS ' +
       f2(RR.elos.hw) +
       ' m</text></g>';
     // taladros
@@ -6337,7 +6372,7 @@
       return x.anillo === 1;
     });
     h +=
-      '<div class="panel"><div class="ph"><h3>Anillo tipo · hoja de perforación</h3><small class="mute">ángulo desde la horizontal, positivo hacia el alto</small></div><div class="tbl"><table><thead><tr><th>Taladro</th><th class="n">Ángulo</th><th class="n">Longitud</th><th class="n">Barras</th><th class="n">Collar sin carga</th><th class="n">Carga</th><th class="n">Taco fondo</th><th class="n">kg</th><th class="n">Cebos</th><th>Conecta</th><th class="n">Salida</th></tr></thead><tbody>' +
+      '<div class="panel"><div class="ph"><h3>Anillo tipo · hoja de perforación</h3><small class="mute">ángulo desde la horizontal: 0° hacia el bajo, 180° hacia el alto</small></div><div class="tbl"><table><thead><tr><th>Taladro</th><th class="n">Ángulo</th><th class="n">Longitud</th><th class="n">Barras</th><th class="n">Collar sin carga</th><th class="n">Carga</th><th class="n">Taco fondo</th><th class="n">kg</th><th class="n">Cebos</th><th>Conecta</th><th class="n">Salida</th></tr></thead><tbody>' +
       hs
         .map(function (x) {
           return (
@@ -6378,7 +6413,7 @@
       '</td><td></td><td>' +
       R.A.nConecta +
       '</td><td></td></tr></tbody></table></div></div>';
-    h += panelEnergia() + panelDesv();
+    h += panelTaladros() + panelEnergia() + panelDesv();
     $('#t-diseno').innerHTML = h;
     bindRing();
   }
@@ -7549,6 +7584,8 @@
           }
           if (isFinite(+dc.rumbo) && dc.rumbo !== null) {
             D.rumbo = Math.round(+dc.rumbo) % 360;
+            var buza = (dc.resumen || {}).sentido_buzamiento;
+            if (buza) set(D, 'loc.sentido', /izquierda/.test(buza) ? 'contra' : 'rumbo');
             extra.push('rumbo ' + D.rumbo + '°');
           }
           if (+dc.H > 0) {
@@ -7855,6 +7892,10 @@
     }
     if (act === 'dxf') {
       dxf();
+      return;
+    }
+    if (act === 'talCsv' || act === 'talExcel') {
+      descargaTaladros(act === 'talExcel');
       return;
     }
     if (act === 'recApl') {
@@ -8950,11 +8991,11 @@
         circ('Collares', h.x0, h.y0, D.perf.d / 2000);
         text('Etiquetas', h.x1 + 0.05, h.y1 + 0.05, 0.15, h.id + ' ' + h.len.toFixed(1) + 'm');
       });
-      if (R.Z && R.Z.hw) {
+      if (R.Z && R.Z.der) {
         var y0 = R.Z.y0 || 0,
           y1 = y0 + (R.Z.banco || b.H);
-        line('Veta', R.Z.fw(y0), y0, R.Z.fw(y1), y1);
-        line('Veta', R.Z.hw(y0), y0, R.Z.hw(y1), y1);
+        line('Veta', R.Z.izq(y0), y0, R.Z.izq(y1), y1);
+        line('Veta', R.Z.der(y0), y0, R.Z.der(y1), y1);
       }
     } else {
       perfil(D.geom, 0, 0, 'Perfil');
@@ -8976,6 +9017,72 @@
       a.remove();
     }, 500);
     toast('Plano DXF descargado');
+  }
+  /* ---------- boca y fondo de cada taladro ---------- */
+  function ubicacion() {
+    var loc = D.loc || {},
+      faltan = [
+        ['e', 'este'],
+        ['n', 'norte'],
+        ['z', 'cota']
+      ].filter(function (x) {
+        return loc[x[0]] == null || loc[x[0]] === '';
+      });
+    if (faltan.length === 3)
+      return (
+        'Sin ubicar en la mina: las coordenadas salen desde el centro del piso ' +
+        (LHm() ? 'de la galería inferior, donde empieza el tajo.' : 'del frente.') +
+        ' Para tenerlas en este, norte y cota, llena «Ubicación en la mina».'
+      );
+    if (faltan.length)
+      return (
+        'A la ubicación le falta ' +
+        faltan
+          .map(function (x) {
+            return x[1];
+          })
+          .join(' y ') +
+        ': por ahora las coordenadas salen desde el centro del piso.'
+      );
+    return (
+      'En coordenadas de la mina, con rumbo ' +
+      f0(LHm() ? +D.rumbo || 0 : +D.geom.rumbo || 0) +
+      '°' +
+      (LHm()
+        ? (D.loc.sentido === 'contra'
+            ? ' y los anillos en contra del rumbo'
+            : ' y los anillos en el sentido del rumbo') + '. Comprueba que sean los de tu tajo.'
+        : ' y gradiente ' +
+          f1(+D.geom.grad || 0) +
+          ' %. Comprueba el rumbo y actualiza la ubicación cuando avance el frente.')
+    );
+  }
+  function panelTaladros() {
+    return (
+      '<div class="panel noprint" id="pTal"><div class="ph"><h3>Coordenadas de los taladros</h3><small class="mute">' +
+      f0(E.TAL.taladros(R).length) +
+      ' taladros · boca y fondo</small></div><p class="note" style="margin-top:0">' +
+      ubicacion() +
+      (LHm()
+        ? ' Incluye todos los anillos del tajo; los taladros de la cuña no van porque no tienen posición en el diseño.'
+        : ' El contorno y las zapateras abren ' +
+          f2(R.dano.realce) +
+          ' m hacia afuera en el fondo para dejar sitio a la perforadora.') +
+      '</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn sm" data-a="talCsv">CSV para otro programa</button><button type="button" class="btn g sm" data-a="talExcel">CSV para Excel</button></div></div>'
+    );
+  }
+  function descargaTaladros(excel) {
+    var txt = E.TAL.csv(R, excel);
+    /* se vuelve a leer y se compara con el diseño antes de entregarlo */
+    if (!(E.TAL.diferencia(txt, R) <= E.TAL.TOLERANCIA)) {
+      toast('El archivo no coincide con el diseño y no se descargó. Revisa la ubicación y vuelve a intentarlo.');
+      return;
+    }
+    dlText(
+      'Taladros-' + (D.nombre || 'diseno').replace(/[^\w\-]+/g, '-').slice(0, 40) + '.csv',
+      (excel ? '\ufeff' : '') + txt
+    );
+    toast(f0(E.TAL.taladros(R).length) + ' taladros descargados y comprobados contra el diseño');
   }
   function dlText(name, txt) {
     var a = document.createElement('a');
